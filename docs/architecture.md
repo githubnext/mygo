@@ -5771,6 +5771,20 @@ make it work, and phones a fourth:
     in place of `orderFrontRegardless` on macOS, and on Windows the
     window goes right behind another process's foreground window
     (`behindForeground`) before and after `SW_SHOWNOACTIVATE`.
+    Until the app becomes active nothing activates it on macOS either: showing or focusing a window, a sheet, a dialog, a
+    popover, Quick Look or the About panel, `App.Activate` and
+    `SetActivationPolicy("regular")` all leave the active app alone
+    (`Backend.keepBehind`). `MYGO_BACKGROUND=1` does the same in any build,
+    production ones included, for tools that launch an app while someone
+    works; `MYGO_DEV_BACKGROUND=1` is honoured there too. A bundle never
+    activates itself as it launches: Launch Services already brings it to
+    the front for `open` and leaves it behind for `open -g`; only a plain
+    executable (`go run`) does. A bundle that is not active as it finishes
+    launching (`open -g`, a login item) shows what it shows without
+    activating itself until it becomes active (`Backend.background`);
+    `App.Activate` still brings it forward. `App.Relaunch` starts the new
+    instance behind (`open -g`, or `MYGO_BACKGROUND=1` for a plain
+    executable) unless the app was active as it was called.
   - *Windows' frames.* Desktop builds get `MYGO_DEV_WINDOWS`, a file in
     `.mygo/dev` that mygo dev removes as a session starts, taken out of
     the environment as `MYGO_DEV` (`window_state_dev.go`). The app keeps

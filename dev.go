@@ -50,15 +50,20 @@ var devRelaunchFile = func() string {
 	return f
 }()
 
-// devBackground tells that `mygo dev -background` launched the app, with
-// MYGO_DEV_BACKGROUND=1: it starts without coming to the front, and its
-// windows show without the focus until it takes it (backgroundShow), so
-// that the rebuild of a save leaves the focus in the editor. Production
-// builds ignore it.
+// devBackground tells that the app was launched to stay in the
+// background: with MYGO_BACKGROUND=1, which any build honours, or with
+// MYGO_DEV_BACKGROUND=1, which `mygo dev -background` sets. It starts
+// without coming to the front, and its windows, dialogs and popovers show
+// without the focus and without activating it until the user brings it
+// there (backgroundShow and the backends' own flag), so that a rebuild of
+// a save leaves the focus in the editor, and an agent can launch and test
+// an app, a signed bundle as much as `go run`, while someone works.
+// Neither is passed on to child processes.
 var devBackground = func() bool {
-	set := os.Getenv("MYGO_DEV_BACKGROUND") == "1"
+	set := os.Getenv("MYGO_BACKGROUND") == "1" || os.Getenv("MYGO_DEV_BACKGROUND") == "1"
+	os.Unsetenv("MYGO_BACKGROUND")
 	os.Unsetenv("MYGO_DEV_BACKGROUND")
-	return set && production != "1"
+	return set
 }()
 
 // launchedByDev reports whether `mygo dev` launched the app.

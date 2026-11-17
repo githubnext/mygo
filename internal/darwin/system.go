@@ -245,7 +245,7 @@ func (shell) PreviewItem(path string) error {
 		send(panel, "setDataSource:", uintptr(src))
 		send(panel, "reloadData")
 		if theBackend != nil {
-			send(theBackend.app, "activateIgnoringOtherApps:", 1)
+			theBackend.activateShowing()
 		}
 		send(panel, "makeKeyAndOrderFront:", 0)
 	})

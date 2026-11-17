@@ -1123,7 +1123,7 @@ func (w *window) Show() {
 		w.takeKeyWithoutActivating()
 		return
 	}
-	send(w.b.app, "activateIgnoringOtherApps:", 1)
+	w.b.activateShowing()
 }
 
 // A window modal to a flyout (modalToFlyout) is no sheet of it, which
@@ -1157,7 +1157,7 @@ func (w *window) showOverFlyout(key bool) {
 	p := w.parent
 	p.holdPopover()
 	if key {
-		send(w.b.app, "activateIgnoringOtherApps:", 1)
+		w.b.activateShowing()
 		send(w.win, "makeKeyAndOrderFront:", 0)
 	} else {
 		send(w.win, "orderFrontRegardless")
@@ -1211,7 +1211,7 @@ func (b *Backend) watchModalInput() {
 		}
 		switch sendInt(ev, "type") {
 		case 1, 3, 25: // NSEventTypeLeftMouseDown, RightMouseDown, OtherMouseDown
-			send(b.app, "activateIgnoringOtherApps:", 1)
+			b.activate()
 			send(m.win, "makeKeyAndOrderFront:", 0)
 		}
 		return 0
@@ -1486,7 +1486,7 @@ func (w *window) Focus() {
 		w.takeKeyWithoutActivating()
 		return
 	}
-	send(w.b.app, "activateIgnoringOtherApps:", 1)
+	w.b.activateShowing()
 }
 
 func (w *window) Blur() { send(w.win, "orderBack:", 0) }

@@ -20,10 +20,19 @@ type Backend struct {
 	source   uintptr
 	mainLoop uintptr
 
-	// background is AppOptions.Background: the app does not come to the
-	// front as it finishes launching, and while it is not the active app
-	// ShowInactive orders windows in behind the active app's.
+	// background tells that the app stays behind the active app until it
+	// becomes active, as the user clicks it: showing or focusing a window,
+	// a sheet, a dialog, a popover, Quick Look or the About panel does not
+	// activate it (activateShowing). It is AppOptions.Background, and a
+	// bundle Launch Services launched without activating it (open -g, a
+	// login item) is in it too. While it is not the active app,
+	// ShowInactive orders windows in behind the active app's. Main thread
+	// only.
 	background bool
+	// keepBehind is AppOptions.Background: as background, and App.Activate
+	// and a menu bar popover do not activate the app either (activate).
+	// Main thread only.
+	keepBehind bool
 
 	// Lookup tables for Objective-C callbacks. Main thread only.
 	byDelegate map[id]*window
@@ -117,7 +126,7 @@ func activationPolicy(p string) uintptr {
 
 func (b *Backend) Init(h platform.AppHandler, opts platform.AppOptions) error {
 	b.h = h
-	b.background = opts.Background
+	b.background, b.keepBehind = opts.Background, opts.Background
 	theBackend = b
 	registerClasses()
 
@@ -314,10 +323,18 @@ func registerAppDelegate() {
 			// Event that launched the app, which it delivers only after
 			// applicationWillFinishLaunching:.
 			b.openedAtLogin = launchedAsLoginItem()
-			if send(b.app, "activationPolicy") == nsApplicationActivationPolicyRegular && !b.background {
+			if inBundle() {
+				// A bundle is left where Launch Services put it: in front
+				// for open, behind for open -g, until the user activates it.
+				// Should it activate it after this, as it shows it, it
+				// becomes active and leaves the background.
+				if !sendBool(b.app, "isActive") {
+					b.background = true
+				}
+			} else if send(b.app, "activationPolicy") == nsApplicationActivationPolicyRegular {
 				// Plain executables (go run) do not come to the front on
 				// their own.
-				send(b.app, "activateIgnoringOtherApps:", 1)
+				b.activate()
 			}
 			b.h.Ready()
 		}),
@@ -360,6 +377,7 @@ func registerAppDelegate() {
 			return true
 		}),
 		method("applicationDidBecomeActive:", func(self id, _ objc.SEL, n id) {
+			theBackend.background, theBackend.keepBehind = false, false
 			theBackend.h.DidBecomeActive()
 		}),
 		method("applicationDidResignActive:", func(self id, _ objc.SEL, n id) {
@@ -414,11 +432,38 @@ func (a appController) SetActivationPolicy(p string) {
 		send(a.b.app, "setApplicationIconImage:", uintptr(a.b.dockIcon))
 	}
 	if p == "regular" {
-		send(a.b.app, "activateIgnoringOtherApps:", 1)
+		a.b.activateShowing()
 	}
 }
 
-func (a appController) Activate()                               { send(a.b.app, "activateIgnoringOtherApps:", 1) }
+// activate brings the app to the front, as the app asks, unless it was
+// launched to stay behind (Backend.keepBehind) and the user has not
+// brought it there yet.
+func (b *Backend) activate() {
+	if !b.keepBehind {
+		send(b.app, "activateIgnoringOtherApps:", 1)
+	}
+}
+
+// activateShowing brings the app to the front as it shows or focuses
+// something, unless it is in the background (Backend.background).
+func (b *Backend) activateShowing() {
+	if !b.background {
+		send(b.app, "activateIgnoringOtherApps:", 1)
+	}
+}
+
+// inBundle tells that the app runs from an app bundle, which Launch
+// Services launched, rather than as a plain executable.
+func inBundle() bool {
+	var ok bool
+	withPool(func() {
+		ok = strings.HasSuffix(goString(send(send(class("NSBundle"), "mainBundle"), "bundlePath")), ".app")
+	})
+	return ok
+}
+
+func (a appController) Activate()                               { a.b.activate() }
 func (a appController) AllowForeground()                        {}
 func (a appController) WithActivationToken(_ string, fn func()) { fn() }
 func (a appController) Hide()                                   { send(a.b.app, "hide:", 0) }
@@ -495,7 +540,7 @@ func (a appController) ShowAboutPanel(o platform.AboutPanelOptions) {
 		credits := autorelease(send(send(class("NSAttributedString"), "alloc"), "initWithString:", uintptr(nsString(o.Credits))))
 		send(dict, "setObject:forKey:", uintptr(credits), uintptr(nsString("Credits")))
 	}
-	send(a.b.app, "activateIgnoringOtherApps:", 1)
+	a.b.activateShowing()
 	send(a.b.app, "orderFrontStandardAboutPanelWithOptions:", uintptr(dict))
 }
 
