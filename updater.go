@@ -514,7 +514,7 @@ if [ -n "$relaunch" ]; then exec /usr/bin/open "$@"; fi
 // it has installed the update, with args, reporting whether there is one.
 func relaunchUpdated(args []string) bool {
 	p := pendingUpdate.Load()
-	return p != nil && os.WriteFile(filepath.Join(p.work, "relaunch"), []byte(setArgs(openArgs(p.target, args))), 0o644) == nil
+	return p != nil && os.WriteFile(filepath.Join(p.work, "relaunch"), []byte(setArgs(append(relaunchOpenFlags(), openArgs(p.target, args)...))), 0o644) == nil
 }
 
 // openArgs returns the arguments of /usr/bin/open that open the app bundle
@@ -683,6 +683,11 @@ func relaunchNow() {
 	// replaced.
 	cmd := exec.Command(startExe, args...)
 	cmd.Dir = startDir
+	if App.relaunchBehind {
+		// A plain executable comes to the front as it starts unless told
+		// to stay behind.
+		cmd.Env = append(os.Environ(), "MYGO_BACKGROUND=1")
+	}
 	if runtime.GOOS != "windows" {
 		// GUI executables on Windows have no standard streams to pass on.
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
@@ -728,7 +733,19 @@ func openBundle(args []string) bool {
 		return false
 	}
 	// -n: this instance still runs, and would only be brought forward.
-	return exec.Command("/usr/bin/open", append([]string{"-n"}, openArgs(bundle, args)...)...).Run() == nil
+	flags := append([]string{"-n"}, relaunchOpenFlags()...)
+	return exec.Command("/usr/bin/open", append(flags, openArgs(bundle, args)...)...).Run() == nil
+}
+
+// relaunchOpenFlags returns the flags of /usr/bin/open that start the
+// app again where this instance was: -g, behind the active app, unless
+// the app was active as Relaunch was called. Launch Services brings an
+// app it opens without -g to the front.
+func relaunchOpenFlags() []string {
+	if App.relaunchBehind {
+		return []string{"-g"}
+	}
+	return nil
 }
 
 // cleanUpdateLeftovers removes what an update could not remove while the

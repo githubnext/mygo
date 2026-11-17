@@ -107,6 +107,7 @@ func (a *Application) Relaunch(args ...string) {
 	}
 	postMain(func() {
 		a.relaunchArgs = args
+		a.relaunchBehind = !backend().App().IsActive()
 		if a.stopping {
 			// Quitting already, and not done: start again after all.
 			a.relaunch = true

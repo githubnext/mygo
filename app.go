@@ -74,6 +74,11 @@ type Application struct {
 	// relaunchArgs are Relaunch's arguments, nil for the ones the app
 	// started with (main thread).
 	relaunchArgs []string
+	// relaunchBehind tells that the app was not the active one as Relaunch
+	// was called: the new instance starts behind, as this one was
+	// (relaunchOpenFlags), so that an update installed in the background
+	// does not take the focus.
+	relaunchBehind bool
 
 	// Dock controls the Dock icon on macOS.
 	Dock *Dock
