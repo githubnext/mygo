@@ -71,9 +71,14 @@ func (ed *editor) wants(k keyEvent) bool {
 		// They type nothing: they go to shortcuts, as F3 finding the next
 		// match.
 		return false
-	case KeyA, KeyC, KeyX, KeyV, KeyZ, KeyY:
+	case KeyA, KeyC, KeyX, KeyV:
 		if m == Cmd {
 			return true
+		}
+	case KeyZ, KeyY:
+		// With nothing to take back, undo goes on to the window's shortcuts, as AppKit's shared undo manager.
+		if m == Cmd {
+			return ed.canTakeBack(k.key == KeyY || k.mods&Shift != 0)
 		}
 	}
 	if m == Ctrl && platform.MacKeys {

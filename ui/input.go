@@ -1696,7 +1696,7 @@ func (rt *engine) editEvent(ev editEvent) bool {
 		rt.commandKey(ev, nil)
 		return false
 	}
-	if s.editor.readOnly && rt.commandKey(ev, s.editor) {
+	if (s.editor.readOnly || ev.text == "undo" || ev.text == "redo") && rt.commandKey(ev, s.editor) {
 		return true
 	}
 	if ev.kind == editCommand && rt.textSelectionCommand(s, ev.text) {
@@ -1745,7 +1745,7 @@ func (rt *engine) commandEnabled(name string) bool {
 	if s == nil || s.editor == nil || s.flags&(flagEditable|flagSelectable) == 0 {
 		return rt.commandShortcut(name)
 	}
-	if k, ok := commandKeys[name]; ok && s.editor.readOnly && !s.editor.wants(k) || name == "copy" && rt.copiesNothing(s) {
+	if k, ok := commandKeys[name]; ok && (s.editor.readOnly || name == "undo" || name == "redo") && !s.editor.wants(k) || name == "copy" && rt.copiesNothing(s) {
 		return rt.commandShortcut(name)
 	}
 	return rt.editCommandOn(s, name)
