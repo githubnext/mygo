@@ -365,7 +365,10 @@ type engine struct {
 	frameAt time.Time
 
 	pointerX, pointerY float32
-	pointerIn          bool
+	// lock is the axis the touchpad gesture scrolling now locked to
+	// (lockScroll).
+	lock      scrollLock
+	pointerIn bool
 	// pointerType and pressure are the device of the last pointer event
 	// and how hard it pressed (InputEvent.Pressure), buttons the buttons
 	// down as the events tell, and pressureMoved that the last move

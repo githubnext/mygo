@@ -138,10 +138,13 @@ func (rt *engine) event(ev platform.SurfaceEvent) (taken bool) {
 		}
 	case platform.PointerScroll:
 		rt.pointerMove(x, y)
-		took, sideways := rt.scroll(float32(ev.DX), float32(ev.DY), Modifiers(ev.Mods), ev.Precise, ev.Momentum)
-		taken = took
-		if ev.Swipe {
-			taken = sideways
+		dx, dy := rt.lock.scroll(rt.now(), float32(ev.DX), float32(ev.DY), ev.Precise, ev.Momentum, ev.ScrollBegan)
+		if dx != 0 || dy != 0 {
+			took, sideways := rt.scroll(dx, dy, Modifiers(ev.Mods), ev.Precise, ev.Momentum)
+			taken = took
+			if ev.Swipe {
+				taken = sideways
+			}
 		}
 	case platform.PointerZoom:
 		rt.pointerMove(x, y)

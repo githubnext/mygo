@@ -158,7 +158,7 @@ func TestTextAreaNoWrapWheel(t *testing.T) {
 		t.Fatalf("the touchpad scrolled %v (area %v), want 120", scroll.X, ed.scrollX)
 	}
 	// The wheel turned sideways by Shift.
-	tt.send(platform.SurfaceEvent{Kind: platform.PointerScroll, X: float64(st.x + 50), Y: float64(st.y + 50), DY: 60, Mods: platform.ModShift, Precise: true})
+	tt.send(platform.SurfaceEvent{Kind: platform.PointerScroll, X: float64(st.x + 50), Y: float64(st.y + 50), DY: 60, Mods: platform.ModShift, Precise: true, ScrollBegan: true})
 	tt.Frame()
 	if scroll.X != 180 || ed.scrollX != 180 {
 		t.Errorf("Shift and the wheel scrolled to %v (area %v), want 180", scroll.X, ed.scrollX)

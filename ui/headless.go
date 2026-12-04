@@ -1019,9 +1019,19 @@ func (t *Tester) Move(x, y float32) {
 }
 
 // Scroll scrolls by dx, dy DIPs with the pointer at (x, y), as a touchpad
-// does: at once.
+// does: at once, as a gesture of its own (ScrollGesture).
 func (t *Tester) Scroll(x, y, dx, dy float32) {
-	t.send(platform.SurfaceEvent{Kind: platform.PointerScroll, X: float64(x), Y: float64(y), DX: float64(dx), DY: float64(dy), Precise: true})
+	t.send(platform.SurfaceEvent{Kind: platform.PointerScroll, X: float64(x), Y: float64(y), DX: float64(dx), DY: float64(dy), Precise: true, ScrollBegan: true})
+}
+
+// ScrollGesture scrolls by each of moves in turn, a frame (16 ms) apart,
+// as one touchpad gesture: as fingers that went down and moved, it locks
+// to the axis its first move takes (Scroll is a gesture of one move).
+func (t *Tester) ScrollGesture(x, y float32, moves ...Point) {
+	for i, m := range moves {
+		t.send(platform.SurfaceEvent{Kind: platform.PointerScroll, X: float64(x), Y: float64(y), DX: float64(m.X), DY: float64(m.Y), Precise: true, ScrollBegan: i == 0})
+		t.Advance(16 * time.Millisecond)
+	}
 }
 
 // DragFiles drags files from another app over (x, y) without dropping
