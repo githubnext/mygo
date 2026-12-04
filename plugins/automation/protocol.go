@@ -84,6 +84,8 @@ type driver interface {
 	capture(window int) ([]byte, error)
 	eval(window int, script string) (any, error)
 	idle(window int, timeout time.Duration) error
+	closeWindow(window int) error
+	reopen() error
 }
 
 // serve answers the connections of l until it closes.
@@ -215,6 +217,17 @@ func call(d driver, req request) (any, error) {
 			return nil, err
 		}
 		return evalResult{Value: v}, nil
+	case "closeWindow":
+		var p windowParams
+		if err := params(req, &p); err != nil {
+			return nil, err
+		}
+		return done{}, d.closeWindow(p.Window)
+	case "reopen":
+		if err := params(req, &struct{}{}); err != nil {
+			return nil, err
+		}
+		return done{}, d.reopen()
 	case "idle":
 		var p idleParams
 		if err := params(req, &p); err != nil {

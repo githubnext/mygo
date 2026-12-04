@@ -253,6 +253,11 @@ settled: a window it opened comes as `+` lines.
   awaited, or what statements `return`.
 - A web view inside native UI is one `webview` element: neither
   `snapshot` nor `eval` reaches its page.
+- `close-window [--window <w>]` closes the window as its close button
+  does: the app's `OnClose` listeners may keep it open, or hide it.
+- `reopen` reopens the app as a click on its Dock icon does (macOS;
+  `unsupported` elsewhere): the app's `OnActivate` listeners decide what
+  shows.
 
 ## Screenshots
 

@@ -264,6 +264,24 @@ func (a *app) eval(id int, script string) (any, error) {
 	return v, nil
 }
 
+// closeWindow closes the window as its close button does: OnClose listeners may keep it open.
+func (a *app) closeWindow(id int) error {
+	w, err := a.window(id)
+	if err != nil {
+		return err
+	}
+	return a.onMain(func() { performClose(w) })
+}
+
+// reopen reopens the app as a click on its Dock icon does.
+func (a *app) reopen() error {
+	var rerr error
+	if err := a.onMain(func() { rerr = reopenApp() }); err != nil {
+		return err
+	}
+	return rerr
+}
+
 // pollEvery is how often idle asks whether the window settled.
 const pollEvery = 5 * time.Millisecond
 

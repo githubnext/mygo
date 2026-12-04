@@ -143,6 +143,19 @@ func TestPerformClose(handle uintptr) {
 	send(id(handle), "performClose:", 0)
 }
 
+// TestReopen reopens the application as a click on its Dock icon does (applicationShouldHandleReopen:).
+func TestReopen() {
+	withPool(func() {
+		var visible uintptr
+		for _, w := range arrayItems(send(theBackend.app, "windows")) {
+			if sendBool(w, "isVisible") && !sendBool(w, "isKindOfClass:", uintptr(class("NSStatusBarWindow"))) {
+				visible = 1
+			}
+		}
+		send(send(theBackend.app, "delegate"), "applicationShouldHandleReopen:hasVisibleWindows:", uintptr(theBackend.app), visible)
+	})
+}
+
 // TestWindowOrder returns the app's windows on screen, panels too, front
 // to back.
 func TestWindowOrder() []uintptr {

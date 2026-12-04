@@ -46,6 +46,7 @@ Run "mygo-automation skills" for the guide: commands, selectors, refs, --settle.
   type <text>                key <key>...          menu <label>...
   eval <script>|-            wait [<sel>] [--text s] [--gone]
   screenshot <file.png>      skills                version
+  close-window               reopen                (the window's close button | the Dock icon's click)
 `
 
 // defaultTimeout is how long --settle and wait wait unless --timeout says.
@@ -101,27 +102,29 @@ func Commands() []string {
 func init() {
 	pointerFlags := flagSpec{"button": true, "clicks": true, "mods": true}
 	commands = map[string]*command{
-		"open":       {flags: flagSpec{"socket": true}, noSession: true, run: (*cmd).open},
-		"close":      {noSession: true, run: (*cmd).close},
-		"windows":    {flags: flagSpec{"json": false}, run: (*cmd).windows},
-		"window":     {run: (*cmd).window},
-		"snapshot":   {flags: with(windowFlag, flagSpec{"interactive": false, "full": false, "json": false}), run: (*cmd).snapshot},
-		"diff":       {flags: windowFlag, run: (*cmd).diff},
-		"press":      {flags: actFlags, run: func(c *cmd) error { return c.action("press", "press <sel>") }},
-		"focus":      {flags: actFlags, run: func(c *cmd) error { return c.action("focus", "focus <sel>") }},
-		"fill":       {flags: actFlags, run: func(c *cmd) error { return c.action("setValue", "fill <sel> <text>") }},
-		"act":        {flags: actFlags, run: (*cmd).act},
-		"click":      {flags: with(actFlags, pointerFlags), run: (*cmd).click},
-		"pointer":    {flags: with(actFlags, pointerFlags), run: (*cmd).pointer},
-		"wheel":      {flags: with(actFlags, flagSpec{"precise": false, "mods": true}), run: (*cmd).wheel},
-		"type":       {flags: actFlags, run: (*cmd).typeText},
-		"key":        {flags: with(actFlags, flagSpec{"down": false, "up": false}), run: (*cmd).key},
-		"menu":       {flags: actFlags, run: (*cmd).menu},
-		"eval":       {flags: with(windowFlag, flagSpec{"json": false}), run: (*cmd).eval},
-		"wait":       {flags: with(actFlags, flagSpec{"text": true, "gone": false}), run: (*cmd).wait},
-		"screenshot": {flags: windowFlag, run: (*cmd).screenshot},
-		"skills":     {noSession: true, run: func(c *cmd) error { _, err := c.stdout.Write(c.opts.Skill); return err }},
-		"version":    {noSession: true, run: func(c *cmd) error { fmt.Fprintln(c.stdout, Version()); return nil }},
+		"open":         {flags: flagSpec{"socket": true}, noSession: true, run: (*cmd).open},
+		"close":        {noSession: true, run: (*cmd).close},
+		"windows":      {flags: flagSpec{"json": false}, run: (*cmd).windows},
+		"window":       {run: (*cmd).window},
+		"snapshot":     {flags: with(windowFlag, flagSpec{"interactive": false, "full": false, "json": false}), run: (*cmd).snapshot},
+		"diff":         {flags: windowFlag, run: (*cmd).diff},
+		"press":        {flags: actFlags, run: func(c *cmd) error { return c.action("press", "press <sel>") }},
+		"focus":        {flags: actFlags, run: func(c *cmd) error { return c.action("focus", "focus <sel>") }},
+		"fill":         {flags: actFlags, run: func(c *cmd) error { return c.action("setValue", "fill <sel> <text>") }},
+		"act":          {flags: actFlags, run: (*cmd).act},
+		"click":        {flags: with(actFlags, pointerFlags), run: (*cmd).click},
+		"pointer":      {flags: with(actFlags, pointerFlags), run: (*cmd).pointer},
+		"wheel":        {flags: with(actFlags, flagSpec{"precise": false, "mods": true}), run: (*cmd).wheel},
+		"type":         {flags: actFlags, run: (*cmd).typeText},
+		"key":          {flags: with(actFlags, flagSpec{"down": false, "up": false}), run: (*cmd).key},
+		"menu":         {flags: actFlags, run: (*cmd).menu},
+		"close-window": {flags: windowFlag, run: (*cmd).closeWindow},
+		"reopen":       {run: (*cmd).reopen},
+		"eval":         {flags: with(windowFlag, flagSpec{"json": false}), run: (*cmd).eval},
+		"wait":         {flags: with(actFlags, flagSpec{"text": true, "gone": false}), run: (*cmd).wait},
+		"screenshot":   {flags: windowFlag, run: (*cmd).screenshot},
+		"skills":       {noSession: true, run: func(c *cmd) error { _, err := c.stdout.Write(c.opts.Skill); return err }},
+		"version":      {noSession: true, run: func(c *cmd) error { fmt.Fprintln(c.stdout, Version()); return nil }},
 	}
 }
 
@@ -832,6 +835,24 @@ func (c *cmd) menu() error {
 		return err
 	}
 	return c.done(window)
+}
+
+func (c *cmd) closeWindow() error {
+	if err := c.a.want(0, 0, "close-window [--window w]"); err != nil {
+		return err
+	}
+	window, err := c.targetWindow()
+	if err != nil {
+		return err
+	}
+	return c.c.call("closeWindow", map[string]any{"window": window}, nil)
+}
+
+func (c *cmd) reopen() error {
+	if err := c.a.want(0, 0, "reopen"); err != nil {
+		return err
+	}
+	return c.c.call("reopen", nil, nil)
 }
 
 func (c *cmd) eval() error {
