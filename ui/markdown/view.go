@@ -134,6 +134,11 @@ type Options struct {
 
 	// Reveal is how Stream shows text as it comes: DefaultReveal when nil.
 	Reveal *Reveal
+	// Find, when set, highlights the matches of a search in the view's
+	// text, as a find bar's (Find); Matches counts them without a view.
+	// The view reads it as it builds, so views sharing Options can each
+	// be given their own while they build.
+	Find *Find
 	// ShareSelection leaves the selection to a Selectable container around
 	// the view, as one across a chat's messages, rather than giving the
 	// view one of its own. Within another view, as a block Block builds,
@@ -251,6 +256,10 @@ type viewState struct {
 	// noted in.
 	nested []nestedView
 	cur    int
+	// found counts the matches of Options.Find highlighted so far in the
+	// frame; revealed is the Find's Reveal last scrolled to.
+	found    int
+	revealed uint64
 }
 
 // nestedView is a view sharing the selection of the view around it,
@@ -367,6 +376,7 @@ func build(c *ui.Context, src string, o *Options, streaming bool) ui.Element {
 	st.elems = st.elems[:0]
 	clear(st.nested)
 	st.nested, st.cur = st.nested[:0], 0
+	st.found = 0
 	st.numberNotes()
 	root.Children(func() {
 		prev := outerView(c)
@@ -687,6 +697,10 @@ func (st *viewState) sameResolved(i int, p *para) bool {
 func (st *viewState) paragraph(c *ui.Context, i int, base spanStyle) ui.Element {
 	p := st.para(i, base)
 	ps := p.pieces
+	found, reveal := st.findIn(p)
+	if found != nil {
+		ps = found
+	}
 	var el ui.Element
 	switch {
 	case len(ps) == 0:
@@ -712,6 +726,9 @@ func (st *viewState) paragraph(c *ui.Context, i int, base spanStyle) ui.Element 
 		})
 	}
 	st.note(el.ID(), i, -1)
+	if reveal {
+		el.ScrollIntoView(ui.ScrollIntoViewOptions{Block: ui.ScrollCenter})
+	}
 	return el
 }
 

@@ -176,7 +176,11 @@ func (b *CodeBlockView) Body(c *ui.Context) ui.Element {
 		col.Children(func() {
 			for k := range cs.chunks {
 				ch := &cs.chunks[k]
-				el := ui.RichText(c, ch.spans...)
+				spans, reveal := st.findCode(ch.spans)
+				el := ui.RichText(c, spans...)
+				if reveal {
+					el.ScrollIntoView(ui.ScrollIntoViewOptions{Block: ui.ScrollCenter})
+				}
 				if !st.o.WrapCode {
 					el.NoWrap()
 				}
