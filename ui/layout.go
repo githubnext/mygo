@@ -1785,6 +1785,7 @@ func attachedAt(c, e *node, t Rect, pw, ph, w, h float32) (x, y float32) {
 	edge := c.windowEdge()
 	x, fx := alongTarget(t.X, t.W, ax, sx, w, c.m(3)-c.m(1), c.c.w, edge)
 	y, fy := alongTarget(t.Y, t.H, ay, sy, h, c.m(0)-c.m(2), c.c.h, edge)
+	x, y, fx, fy = c.clearOfControls(t, x, y, w, h, fx, fy)
 	c.placed, c.flips = c.attach.flipped(fx, fy), 0
 	if fx {
 		c.flips |= flipAcross
@@ -1811,6 +1812,85 @@ func attachedAt(c, e *node, t Rect, pw, ph, w, h float32) (x, y float32) {
 	dx, dy := c.relative(pw, ph)
 	ox, oy := laidOutOrigin(e)
 	return x + dx - ox, y + dy - oy
+}
+
+// controlsRooms returns the rooms the window's controls take over its
+// content (TitleBar: the traffic lights on macOS, the window buttons on
+// Linux and Windows), with windowMargin round them: on the left, and on
+// the right. Each is empty where there are none, and in full screen.
+func (c *context) controlsRooms() [2]Rect {
+	b := c.titleBar
+	bottom := b.Bottom
+	if bottom == 0 {
+		bottom = b.Height
+	}
+	var rooms [2]Rect
+	if b.Left > 0 && bottom > 0 {
+		rooms[0] = Rect{0, 0, b.Left + windowMargin, bottom + windowMargin}
+	}
+	if b.Right > 0 && bottom > 0 {
+		rooms[1] = Rect{c.w - b.Right - windowMargin, 0, b.Right + windowMargin, bottom + windowMargin}
+	}
+	return rooms
+}
+
+// overlaps reports whether r and o share any area.
+func (r Rect) overlaps(o Rect) bool {
+	return r.W > 0 && r.H > 0 && o.W > 0 && o.H > 0 && r.X < o.X+o.W && o.X < r.X+r.W && r.Y < o.Y+o.H && o.Y < r.Y+r.H
+}
+
+// clearOfControls moves c, w×h at x, y in the window and attached to t,
+// out of the rooms the window's controls take (controlsRooms): they draw
+// above the window's content, so a tooltip over them would show under
+// them. It goes to the other side of t, down and then across, where that
+// is clear and in the window; else out of the controls' way, below them or
+// beside them, whichever moves it less. fx and fy say whether it went to
+// the other side of t, as alongTarget's.
+func (c *node) clearOfControls(t Rect, x, y, w, h float32, fx, fy bool) (float32, float32, bool, bool) {
+	rooms := c.c.controlsRooms()
+	clear := func(x, y float32) bool {
+		r := Rect{x, y, w, h}
+		return !r.overlaps(rooms[0]) && !r.overlaps(rooms[1])
+	}
+	if w <= 0 || h <= 0 || clear(x, y) {
+		return x, y, fx, fy // an empty one (a context menu's point) draws nothing
+	}
+	edge := c.windowEdge()
+	in := func(x, y float32) bool {
+		return x >= edge-0.5 && y >= edge-0.5 && x+w <= c.c.w-edge+0.5 && y+h <= c.c.h-edge+0.5
+	}
+	ax, ay, sx, sy := c.attachFractions()
+	// The other side of t along an axis from where it went: as asked if it
+	// had flipped, flipped if not.
+	other := func(t0, tsize, at, self, size, off float32, flipped bool) float32 {
+		if flipped {
+			return t0 + at*tsize - self*size + off
+		}
+		return t0 + (1-at)*tsize - (1-self)*size - off
+	}
+	if q := other(t.Y, t.H, ay, sy, h, c.m(0)-c.m(2), fy); q != y && clear(x, q) && in(x, q) {
+		return x, q, fx, !fy
+	}
+	if q := other(t.X, t.W, ax, sx, w, c.m(3)-c.m(1), fx); q != x && clear(q, y) && in(q, y) {
+		return q, y, !fx, fy
+	}
+	for _, k := range rooms {
+		if !(Rect{x, y, w, h}).overlaps(k) {
+			continue
+		}
+		below := k.Y + k.H
+		side := k.X + k.W // past the room on the left
+		if k.X > 0 {
+			side = k.X - w // before the room on the right
+		}
+		switch {
+		case below-y <= abs32(side-x) && in(x, below) || !in(side, y):
+			y = below
+		default:
+			x = side
+		}
+	}
+	return x, y, fx, fy
 }
 
 // attachFractions returns the points of its target's box and of its own
