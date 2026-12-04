@@ -238,6 +238,9 @@ type engine struct {
 	// a list's view take those of rows that went out of it.
 	free  []*state
 	frame uint64
+	// popupFrame is the last frame that built a popover, a popup menu, a
+	// combo box's options or a dialog (Context.PopupShown).
+	popupFrame uint64
 	// pass is the pass of the view building the frame: the last one
 	// builds the elements that stay.
 	pass int

@@ -697,6 +697,7 @@ func coreDialogBase(c *context, open *bool, fn func(backdrop, panel *node)) *nod
 		return nil
 	}
 	var panel *node
+	c.rt.popupFrame = c.rt.frame
 	coreOverlay(c, func() {
 		back := coreBox(c).Absolute().Left(0).Top(0).Right(0).Bottom(0).Center().Modal()
 		back.flags |= flagClickable

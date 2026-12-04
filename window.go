@@ -358,6 +358,10 @@ func (a *Application) ClearWindowStates() error { return onMainValue(clearWindow
 type Window struct {
 	id     int
 	parent *Window
+	// popups counts the popup menus asked for in the content (a context
+	// menu, a select's) that haven't closed yet: the system's menu waits for
+	// the user in a loop of its own (PopupMenuOpen).
+	popups atomic.Int32
 	// flyout places a window NewFlyout created, at flyoutSize, the size
 	// it asked for. Main thread only.
 	flyout     *platform.Flyout
@@ -2720,3 +2724,10 @@ func (w *Window) filesDropped(paths []string, x, y int) {
 		}
 	}
 }
+
+// PopupMenuOpen reports whether a popup menu the content asked for (a
+// context menu, a select's options) is open, or about to open: the
+// system's menu runs a loop of its own, during which the content's frames
+// may go on. A menu drawn in the window (ui.PopoverMenus) is the frame's
+// (ui.Context.PopupShown). Safe from any goroutine.
+func (w *Window) PopupMenuOpen() bool { return w != nil && w.popups.Load() > 0 }

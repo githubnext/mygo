@@ -34,6 +34,14 @@ func (c *Context) build() *context {
 	return &rt.c
 }
 
+// PopupShown reports whether the frame being built has, so far, built a
+// popover, a popup menu, a combo box's options or a dialog: asked after the
+// view is built, whether one is open. It is false outside a frame.
+func (c *Context) PopupShown() bool {
+	rt := c.runtime()
+	return rt != nil && rt.inFrame && rt.frame != 0 && rt.popupFrame == rt.frame
+}
+
 // Valid reports whether this context is building a view.
 func (c *Context) Valid() bool { return c.build() != nil }
 

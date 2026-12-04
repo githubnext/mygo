@@ -191,6 +191,7 @@ func (p *comboboxParts) Popup(fn func(panel *node)) *node {
 	}
 	b := p.anchor.Bounds()
 	var panel *node
+	c.rt.popupFrame = c.rt.frame
 	coreOverlay(c, func() {
 		// Keyed by the input: its identity is its own, not the place it
 		// shows in (toast.go).

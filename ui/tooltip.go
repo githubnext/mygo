@@ -114,6 +114,7 @@ func tooltipBase(c *context, anchor *node, fn func(tip *node)) (*node, bool) {
 // popupShows notes that a popup attached to e shows in the frame: its
 // menu, its popover or its options, while which its tip does not show.
 func (e *node) popupShows() {
+	e.c.rt.popupFrame = e.c.rt.frame
 	if e.hasState() {
 		e.st.popped = e.c.rt.frame
 	}
