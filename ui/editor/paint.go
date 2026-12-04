@@ -359,6 +359,9 @@ func (ed *editor) blocksInView(fn func(b *block, top float64)) {
 		return
 	}
 	y0, y1 := ed.buildRange()
+	if y1 < y0 {
+		return // out of view (fitRange)
+	}
 	ed.eachBlock(h.lineAt(y0), min(h.lineAt(y1), h.n-1), fn)
 }
 
@@ -387,15 +390,24 @@ func (ed *editor) buildRange() (y0, y1 float64) {
 
 // fitRange is the part of the content an editor as high as its content
 // builds the blocks of: what it showed as it painted last, a view's
-// height to either side for a scroll since, or all of it where it has not
-// painted since its last build, as out of view: else each frame would
-// build the blocks of every line, of a long file too. It counts builds,
-// not time, so that the first frame after a pause builds no more.
-func (ed *editor) fitRange() (y0, y1 float64) {
-	if ed.paintedBuild == 0 || ed.paintedBuild != ed.builds {
-		return 0, ed.view.heights.total()
+// height to either side for a scroll since, else (it has not painted
+// since its last build) all of it where its element e was within that
+// of the window's view in the frame before, or at its first build, and
+// none where it was further: else each frame would build the blocks of
+// every line, of a long file too, and of every viewer in a long list of
+// them out of view, as a review's files in one scroll (each frame of 300
+// files' diffs building every separator of each took 100 ms). As it comes
+// near the view, e's answer changes and another frame builds them. It
+// counts builds, not time, so that the first frame after a pause builds
+// no more.
+func (ed *editor) fitRange(e ui.Element) (y0, y1 float64) {
+	if ed.paintedBuild != 0 && ed.paintedBuild == ed.builds {
+		return ed.shownY[0] - ed.pad, ed.shownY[1] + ed.pad
 	}
-	return ed.shownY[0] - ed.pad, ed.shownY[1] + ed.pad
+	if ed.builds > 0 && !e.InViewMargin(float32(max(ed.pad, 800))) {
+		return 0, -1
+	}
+	return 0, ed.view.heights.total()
 }
 
 func (ed *editor) paintBlock(p *ui.Painter, r ui.Rect, b *block, top float64) {
