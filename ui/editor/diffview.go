@@ -342,7 +342,7 @@ func (d *DiffState) CollapsedLines() [][2]int {
 	o, _ := d.Old.snapshot()
 	n, _ := d.New.snapshot()
 	var out [][2]int
-	for _, g := range d.gaps(d.shownLines(o), d.shownLines(n)) {
+	for _, g := range d.gaps(d.shownLines(o, true), d.shownLines(n, false)) {
 		if g.hidden > 0 {
 			out = append(out, [2]int{g.hideB, g.hideB + g.hidden})
 		}
