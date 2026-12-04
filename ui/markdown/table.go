@@ -11,6 +11,41 @@ import (
 type tableState struct {
 	widths []float32
 	seen   bool
+	// avail is how wide the view's scroll box was in the last frame, 0 before it has one.
+	avail float32
+}
+
+// fitColumns narrows the widest columns of widths, which wrap their cells, until together they are avail wide,
+// none below floor (or its natural width, if less). Past that the table scrolls.
+func fitColumns(widths []float32, avail, floor float32) {
+	total := float32(0)
+	for _, w := range widths {
+		total += w
+	}
+	if avail <= 0 || total <= avail {
+		return
+	}
+	lo, hi := floor, float32(0)
+	for _, w := range widths {
+		hi = max(hi, w)
+	}
+	sum := func(l float32) (t float32) {
+		for _, w := range widths {
+			t += min(w, max(l, floor))
+		}
+		return t
+	}
+	for range 24 {
+		mid := (lo + hi) / 2
+		if sum(mid) > avail {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	for k, w := range widths {
+		widths[k] = min(w, max(lo, floor))
+	}
 }
 
 // table builds a table: rows of cells as wide as their column's widest,
@@ -61,7 +96,14 @@ func (st *viewState) table(c *ui.Context, i int, base spanStyle) ui.Element {
 		}
 	}
 	ts.widths = append(ts.widths[:0], widths...)
-	scroll := ui.ScrollHorizontal(c).AlignSelf(ui.Stretch)
+	fitColumns(widths, ts.avail-2, th.em(6)) // 2: the grid's own border
+	scroll := ui.ScrollHorizontal(c).AlignSelf(ui.Stretch).MinWidth(0)
+	if w := scroll.Bounds().W; w > 0 && w != ts.avail {
+		ts.avail = w
+		c.AnimationFrame() // laid out at its width: its columns fit to it at once
+	} else if w <= 0 {
+		c.AnimationFrame()
+	}
 	return scroll.Children(func() {
 		grid := ui.Column(c).Border(1, th.TableBorder).Radius(th.em(0.3)).Clip().Shrink(0).Role(ui.RoleTable)
 		grid.Children(func() {
