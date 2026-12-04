@@ -172,7 +172,10 @@ type MenuItem struct {
 	// without a background. Empty picks white or black for contrast with
 	// BadgeColor, or the menu's color when there is none.
 	BadgeTextColor string
-	Submenu        []*MenuItem
+	// badgeMuted draws Badge in the system's secondary text color: a
+	// ui.MenuItem's Trailing, in a context menu of the Content.
+	badgeMuted bool
+	Submenu    []*MenuItem
 	// Click is called on the main thread when the item is chosen. On Linux
 	// and Windows, win is the window whose menu bar or context menu was
 	// chosen. Other menus use the focused window, which may be nil.
@@ -635,6 +638,7 @@ func (it *MenuItem) snapshotLocked() *platform.MenuItem {
 		BadgeShape:     platform.BadgeShape(it.BadgeShape),
 		BadgeColor:     menuColor(it.BadgeColor),
 		BadgeTextColor: menuColor(it.BadgeTextColor),
+		BadgeMuted:     it.badgeMuted,
 		KeepOpen:       it.KeepOpen,
 		Role:           string(it.Role),
 		Accelerator:    it.Accelerator,

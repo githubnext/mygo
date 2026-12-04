@@ -1261,6 +1261,9 @@ type MenuItem struct {
 	BadgeShape     BadgeShape
 	BadgeColor     *Color
 	BadgeTextColor *Color
+	// BadgeMuted draws the badge in the system's secondary text color, as a
+	// value beside a name (ui.MenuItem.Trailing), when BadgeTextColor is nil.
+	BadgeMuted bool
 	KeepOpen       bool
 	Role           string
 	Accelerator    string

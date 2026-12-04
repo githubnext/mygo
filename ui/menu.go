@@ -466,12 +466,17 @@ func (it *MenuItem) Danger() *MenuItem {
 
 // Trailing shows s at the end of the item, before its shortcut, in the
 // color of the shortcuts, as a value beside a name: a file's size, a
-// count. Assistive technology reads it as part of the item's description.
-// PopoverMenu draws it; the system's menus show the label alone.
+// count, a submenu's current choice. Assistive technology reads it as part
+// of the item's description. PopoverMenu draws it; macOS's system menus
+// show it as the item's badge, in the secondary text color, in a column
+// at the menu's right; other systems' menus follow the label with it.
 //
 //	m.Item("Image.png").Trailing("2.4 MB")
 func (it *MenuItem) Trailing(s string) *MenuItem {
 	it.trailing = s
+	if it.p != nil {
+		it.p.Badge, it.p.BadgeMuted = s, s != ""
+	}
 	return it
 }
 
