@@ -141,6 +141,20 @@ func (v *WebView) Focus() {
 	})
 }
 
+// Unfocus gives the keyboard back to the window's content when the web
+// view's page has it, as a press on the content does: for a field of the
+// content that takes the focus over the page, as a popover opened by a
+// click in it. Platforms that can't do nothing.
+func (v *WebView) Unfocus() {
+	onMain(func() {
+		if n, ok := v.w.native.(*webViewNative); ok {
+			if r, ok := n.web.(interface{ ReleaseKeyboard() }); ok {
+				r.ReleaseKeyboard()
+			}
+		}
+	})
+}
+
 // SetBackgroundColor sets the color filling the web view until its page
 // paints, in the syntax of WebViewOptions.BackgroundColor, as when the
 // app's own theme changes; one given with light-dark follows the
