@@ -1,5 +1,7 @@
 package ui
 
+import "os"
+
 // Preferences are settings of the desktop that the system's own controls
 // follow. The default theme follows them, and Animate follows
 // ReduceMotion; a theme of your own (Context.SetTheme) and drawing of your
@@ -67,6 +69,11 @@ func (p Preferences) AnyHover() bool { return !p.NoAnyHover }
 // A frame follows their changes.
 func (c *context) Preferences() Preferences { return c.rt.preferences() }
 
+// reduceMotionForced is MYGO_REDUCE_MOTION=1: the app runs as under the desktop's Reduce Motion, whatever the
+// desktop says, so what an end-to-end test drives comes to rest in the frame it changes rather than after an
+// animation that each settle waits out.
+var reduceMotionForced = os.Getenv("MYGO_REDUCE_MOTION") == "1"
+
 // preferences returns the desktop's settings, read once until they change.
 func (rt *engine) preferences() Preferences {
 	if !rt.prefsKnown {
@@ -84,6 +91,9 @@ func (rt *engine) preferences() Preferences {
 		}
 		if rt.prefs.TextScale <= 0 {
 			rt.prefs.TextScale = 1
+		}
+		if reduceMotionForced {
+			rt.prefs.ReduceMotion = true
 		}
 		rt.prefsKnown = true
 	}
