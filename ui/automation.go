@@ -45,7 +45,9 @@ func (a automated) FramePending() bool {
 	case h.detached:
 		return false
 	case h.occluded():
-		return h.waitsOutOfSight()
+		// Out of sight, a frame held only for what moves later (a loop, a
+		// drawing's next step) is no change still to come, as loopOnly below.
+		return h.rt.held && !h.rt.heldLater || h.frameAsked && !h.unshown
 	}
 	// A frame asked for only by a Loop (a pulse, a spinner) is no change
 	// still to come: it asks again forever.

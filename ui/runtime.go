@@ -498,9 +498,14 @@ type engine struct {
 	// last frame asked for the next only for loops, so automation's settle
 	// (FramePending) doesn't wait on a pulse that never stops.
 	looping, loopOnly bool
-	repainting        bool
-	repaintAt         time.Time
-	redraw            bool
+	// heldLater tells that a window out of sight holds its next frame only
+	// for what moves later, a loop or a drawing's next step (Painter.After),
+	// with nothing owed now: automation's settle doesn't wait on it, as
+	// loopOnly for a window in sight.
+	heldLater  bool
+	repainting bool
+	repaintAt  time.Time
+	redraw     bool
 	// lookDue tells that the frame asked for since the last one only
 	// paints the last frame's elements again (repaintFrame), whole, for
 	// the elements whose look follows their hover as they paint (setHover,
@@ -1104,12 +1109,13 @@ func (rt *engine) frameTime() time.Time {
 // (SurfaceShown) rather than draw frames nobody sees, as browsers pause
 // the animation frames of windows out of sight.
 func (rt *engine) next() {
-	rt.redraw, rt.repaintDue, rt.held = false, time.Time{}, false
+	rt.redraw, rt.repaintDue, rt.held, rt.heldLater = false, time.Time{}, false, false
 	moving := rt.animating || rt.looping || rt.repainting || !rt.repaintAt.IsZero()
 	rt.loopOnly = rt.looping && !rt.animating && !rt.repainting && rt.repaintAt.IsZero()
 	switch {
 	case moving && rt.host.occluded():
 		rt.held = true
+		rt.heldLater = !rt.animating && !rt.repainting
 	case rt.animating || rt.looping:
 		rt.pace(0)
 		rt.askBuild()
@@ -1230,7 +1236,7 @@ func (rt *engine) holdFrame() bool {
 	if rt.input || rt.inFrame || !rt.host.occluded() {
 		return false
 	}
-	rt.held = true
+	rt.held, rt.heldLater = true, false
 	rt.repaintDue = time.Time{}
 	rt.buildNext()
 	// The time the display asked for this frame at, as one waiting for

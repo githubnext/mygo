@@ -100,7 +100,7 @@ func (rt *engine) event(ev platform.SurfaceEvent) (taken bool) {
 		rt.shown = rt.now()
 		if rt.held || rt.hiddenAsked {
 			// What moves goes on from where the time puts it.
-			rt.held = false
+			rt.held, rt.heldLater = false, false
 			rt.requestFrame()
 		}
 	case platform.SurfaceHidden:
