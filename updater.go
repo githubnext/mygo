@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -382,7 +383,40 @@ func installUpdate(ctx context.Context, get update.Getter, m update.Manifest, ke
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	// The manifest's version isn't what's signed; the bundle's own is (it's inside the signed archive). An older
+	// release under a newer manifest version is refused here.
+	if err := checkBundle(unpacked, current); err != nil {
+		return err
+	}
 	return swap(unpacked, target)
+}
+
+// checkBundle refuses an app bundle in dir whose own version isn't newer than current.
+func checkBundle(dir, current string) error {
+	if v, ok := bundleVersion(dir); ok && update.Compare(v, current) <= 0 {
+		return fmt.Errorf("the update is version %s, not newer than %s", v, current)
+	}
+	return nil
+}
+
+var plistVersion = regexp.MustCompile(`<key>CFBundleShortVersionString</key>\s*<string>([^<]*)</string>`)
+
+// bundleVersion is the version of the app bundle dir holds (its Info.plist's CFBundleShortVersionString); false
+// when it holds none.
+func bundleVersion(dir string) (string, bool) {
+	entries, err := os.ReadDir(dir)
+	if err != nil || len(entries) != 1 || !strings.HasSuffix(entries[0].Name(), ".app") {
+		return "", false
+	}
+	b, err := os.ReadFile(filepath.Join(dir, entries[0].Name(), "Contents", "Info.plist"))
+	if err != nil {
+		return "", false
+	}
+	m := plistVersion.FindSubmatch(b)
+	if m == nil {
+		return "", false
+	}
+	return strings.TrimSpace(string(m[1])), true
 }
 
 // workPattern returns the pattern of the directory an update of the app
