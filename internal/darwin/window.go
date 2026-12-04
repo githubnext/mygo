@@ -163,6 +163,8 @@ type window struct {
 	// pointerIn tells that the page of a web view has the pointer, where
 	// nothing the content painted covers it.
 	pointerIn bool
+	// automationButton holds an automation press on this page until its release (button + 1).
+	automationButton int
 	// accessParent is the element of the content showing a web view,
 	// which assistive technology finds its page in.
 	accessParent id

@@ -11,6 +11,7 @@ import (
 	"image/png"
 	"io"
 	"net"
+	"runtime"
 	"strconv"
 	"time"
 
@@ -157,7 +158,7 @@ func call(d driver, req request) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		return windowsResult{Windows: ws}, nil
+		return windowsResult{Windows: ws, EmbeddedWebInput: runtime.GOOS == "darwin"}, nil
 	case "tree":
 		var p windowParams
 		if err := params(req, &p); err != nil {
@@ -294,7 +295,8 @@ type idleParams struct {
 }
 
 type windowsResult struct {
-	Windows []windowInfo `json:"windows"`
+	EmbeddedWebInput bool         `json:"embeddedWebInput,omitempty"`
+	Windows          []windowInfo `json:"windows"`
 }
 
 // windowInfo describes a window.

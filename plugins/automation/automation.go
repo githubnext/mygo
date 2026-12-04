@@ -211,7 +211,13 @@ func (a *app) act(id int, ev platform.SurfaceEvent) error {
 func (a *app) input(id int, evs []platform.SurfaceEvent) error {
 	return a.content(id, func(w *mygo.Window, t target) error {
 		for _, ev := range evs {
-			t.conn.Event(ev)
+			handled, err := webInput(w, ev)
+			if err != nil {
+				return errorf(codeUnsupported, "%v", err)
+			}
+			if !handled {
+				t.conn.Event(ev)
+			}
 		}
 		t.content.Settle()
 		return nil
