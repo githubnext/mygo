@@ -71,14 +71,15 @@ func TestViewTableHeaderLinks(t *testing.T) {
 
 func TestViewCopyButton(t *testing.T) {
 	tt := ui.NewTester(func(c *ui.Context) { View(c, sample, nil) }, 600, 800)
-	if err := tt.Click("Copy"); err != nil {
+	// An icon button, named by its tooltip: Copy code, then Copied.
+	if err := tt.Click("Copy code"); err != nil {
 		t.Fatal(err)
 	}
 	if got := tt.Clipboard(); got != "func main() {}\n" {
 		t.Errorf("copied %q", got)
 	}
-	if !tt.HasText("Copied") {
-		t.Errorf("no Copied in %q", tt.Texts())
+	if _, ok := tt.AccessByRole(ui.RoleButton, "Copied"); !ok {
+		t.Error("the copy button is not named Copied once it copied")
 	}
 }
 

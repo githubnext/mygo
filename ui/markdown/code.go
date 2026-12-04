@@ -129,18 +129,19 @@ func (b *CodeBlockView) CopyButton(c *ui.Context) ui.Element {
 	cs := st.codeState(b.Index)
 	copied := !cs.copiedAt.IsZero() && c.Now().Sub(cs.copiedAt) < 2*time.Second
 	tx := l10n.In(c.Locale())
-	btn := ui.ButtonBase(c).Padding(th.em(0.2), th.em(0.45)).Radius(5).Gap(th.em(0.3)).Label(tx.CopyCode()).Disabled(b.Open)
+	// An icon button: copy, then a check while it shows it copied; its
+	// words are its tooltip and accessible name, not a label beside it.
+	icon, tip := copyIcon, tx.CopyCode()
+	if copied {
+		icon, tip = checkIcon, tx.Copied()
+	}
+	btn := ui.ButtonBase(c).Padding(th.em(0.3)).Radius(5).Label(tip).Tooltip(tip).Disabled(b.Open)
 	if btn.Hovered() && !b.Open {
 		btn.Background(th.Text.Alpha(0.08))
 	}
 	btn.Children(func() {
-		icon, label := copyIcon, tx.Copy()
-		if copied {
-			icon, label = checkIcon, tx.Copied()
-		}
 		size := th.em(0.95)
 		ui.Icon(c, icon).Size(size, size).TextColor(th.Muted)
-		ui.Text(c, label).FontSize(th.em(0.8)).TextColor(th.Muted)
 	})
 	if btn.Clicked() {
 		c.WriteClipboard(b.Code())
