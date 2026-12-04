@@ -61,6 +61,10 @@ func (d *fakeDriver) menu(window int, path []string) error {
 
 func (d *fakeDriver) capture(window int) ([]byte, error) { return d.png, nil }
 
+func (d *fakeDriver) closeWindow(window int) error { return nil }
+
+func (d *fakeDriver) reopen() error { return nil }
+
 func (d *fakeDriver) eval(window int, script string) (any, error) { return d.evalFn(script) }
 
 func (d *fakeDriver) idle(window int, timeout time.Duration) error {
