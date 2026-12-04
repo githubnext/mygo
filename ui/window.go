@@ -411,7 +411,23 @@ func (h *windowHost) event(ev platform.SurfaceEvent) bool {
 		h.framing = true
 		defer func() { h.framing = false }()
 	}
+	// A key or text that comes before the frame the input before it asked for is built first: the frame applies
+	// what that input changed, among it which element has the keyboard (a view switched to puts its own field in
+	// focus as it builds), so typing right after a key that switched views reaches the new view, not the old one,
+	// where it was lost. Frames otherwise come as before.
+	if keyOrText(ev.Kind) && h.rt.input && !h.rt.inFrame && !h.detached {
+		h.rt.runFrame()
+	}
 	return h.rt.event(ev)
+}
+
+// keyOrText says whether an event of kind k goes to the element with the keyboard.
+func keyOrText(k platform.SurfaceEventKind) bool {
+	switch k {
+	case platform.KeyPressed, platform.RawKeyPressed, platform.TextInput, platform.TextComposition, platform.SurfaceCommand:
+		return true
+	}
+	return false
 }
 
 // waitDisplay reports whether a frame paced by the display, asked for at,
