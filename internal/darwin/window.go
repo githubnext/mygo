@@ -610,8 +610,8 @@ func (w *window) createWebView(content NSRect) {
 	if respondsTo(w.web, "setInspectable:") {
 		send(w.web, "setInspectable:", boolArg(o.DevTools))
 	}
-	if o.NoBackgroundThrottling && respondsTo(w.web, "_setWindowOcclusionDetectionEnabled:") {
-		// A window behind others counts as visible.
+	if (o.NoBackgroundThrottling || drawCovered) && respondsTo(w.web, "_setWindowOcclusionDetectionEnabled:") {
+		// A window behind others counts as visible (MYGO_DRAW_COVERED: its pages paint while covered, as its frames do).
 		send(w.web, "_setWindowOcclusionDetectionEnabled:", 0)
 	}
 	// Both are off in a new WKWebView.
