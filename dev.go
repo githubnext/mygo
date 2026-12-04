@@ -68,6 +68,11 @@ var devBackground = func() bool {
 	return set
 }()
 
+// IsBackground reports whether the app was launched to stay in the background (MYGO_BACKGROUND=1, which is cleared
+// from the environment at start, so this is the only way to know). An app can leave out what would show a window of
+// its own over what someone is doing.
+func IsBackground() bool { return devBackground }
+
 // launchedByDev reports whether `mygo dev` launched the app.
 func launchedByDev() bool {
 	takeDevMarker()
