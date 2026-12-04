@@ -4,6 +4,8 @@ package darwin
 
 import (
 	"fmt"
+	"os"
+	"slices"
 	"sync"
 	"unicode"
 
@@ -15,7 +17,16 @@ import (
 // clipping, zoomed panes and UI drawn over the page. Never activate the app.
 func AutomationWebInput(handle uintptr, ev platform.SurfaceEvent) (bool, error) {
 	w := theBackend.byNSWindow[id(handle)]
-	if w == nil || len(w.webViews) == 0 {
+	if w == nil {
+		return false, nil
+	}
+	if automationNativeKeys && (ev.Kind == platform.KeyPressed || ev.Kind == platform.KeyReleased) &&
+		!slices.ContainsFunc(w.webViews, func(v *window) bool { return !v.foreign && v.hasKeyboard() }) {
+		// As the keyboard's: an NSEvent to the first responder, whose keyDown: has the input method interpret it
+		// (interpretKeyEvents:, insertText: into the focused field's text input client).
+		return true, w.automationKey(ev)
+	}
+	if len(w.webViews) == 0 {
 		return false, nil
 	}
 	switch ev.Kind {
@@ -51,6 +62,11 @@ func AutomationWebInput(handle uintptr, ev platform.SurfaceEvent) (bool, error) 
 	}
 	return false, nil
 }
+
+// automationNativeKeys (MYGO_AUTOMATION_NATIVE_KEYS=1) sends automation's keys to the window as NSEvents, the
+// keyboard's path through AppKit and the input method, rather than as the surface's events: what typing costs is
+// measured as a person's typing costs it.
+var automationNativeKeys = os.Getenv("MYGO_AUTOMATION_NATIVE_KEYS") == "1"
 
 func (w *window) automationKey(ev platform.SurfaceEvent) error {
 	flags := uint(ev.Mods) << 17 // NSEventModifierFlagShift through Command
