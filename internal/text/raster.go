@@ -218,15 +218,17 @@ func (s *System) makeRoom(color bool, want int, size image.Point, grow bool) {
 		}
 		keep = append(keep, e)
 	}
-	for k, e := range s.runs {
-		if e.inColor() != color {
-			continue
+	for _, fm := range s.runs {
+		for k, e := range fm {
+			if e.inColor() != color {
+				continue
+			}
+			if e.used != s.frame {
+				delete(fm, k)
+				continue
+			}
+			keep = append(keep, e)
 		}
-		if e.used != s.frame {
-			delete(s.runs, k)
-			continue
-		}
-		keep = append(keep, e)
 	}
 	rects := make([]image.Rectangle, len(keep))
 	for i, e := range keep {
@@ -247,9 +249,11 @@ func (s *System) makeRoom(color bool, want int, size image.Point, grow bool) {
 				delete(s.glyphs, k)
 			}
 		}
-		for k, e := range s.runs {
-			if e.inColor() == color {
-				delete(s.runs, k)
+		for _, fm := range s.runs {
+			for k, e := range fm {
+				if e.inColor() == color {
+					delete(fm, k)
+				}
 			}
 		}
 		if !color {

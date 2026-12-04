@@ -238,8 +238,10 @@ type spanCache struct {
 	key    string
 	paints bool
 	// inline holds the spans of a paragraph with elements inside it, its
-	// own and theirs, made again each frame (inlineSpans).
-	inline []Span
+	// own and theirs, made again each frame (inlineSpans), and inlineText
+	// their joined text from the last frame (inlineText).
+	inline     []Span
+	inlineText string
 }
 
 // spanCache returns the element's spanCache, making it the first time.

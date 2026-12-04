@@ -21,6 +21,7 @@ type CodeBlockView struct {
 	Index int
 
 	st *viewState
+	cs *codeState
 }
 
 // Code returns the block's code, its lines ending with newlines.
@@ -40,6 +41,7 @@ func (b *CodeBlockView) SourceLine() int {
 // and the spans of its chunks of lines, to highlight only what changed.
 type codeState struct {
 	lang     string
+	label    string
 	tok      editor.Tokenizer
 	lines    []string
 	ends     []uint64
@@ -47,6 +49,7 @@ type codeState struct {
 	chunks   []codeChunk
 	copiedAt time.Time
 	seen     bool
+	view     CodeBlockView
 }
 
 // codeChunk is chunkLines lines of a code block, laid out as one text, so
@@ -67,7 +70,7 @@ func (st *viewState) codeState(i int) *codeState {
 	cs := st.codes[b.Start]
 	lang := b.Language()
 	if cs == nil || cs.lang != lang {
-		cs = &codeState{lang: lang}
+		cs = &codeState{lang: lang, label: codeLabel(lang)}
 		if l := editor.LanguageNamed(lang); l != nil && lang != "" {
 			cs.tok = l.Tokenizer
 		}
@@ -80,7 +83,9 @@ func (st *viewState) codeState(i int) *codeState {
 // codeBlock builds code block i, through the hooks of the options.
 func (st *viewState) codeBlock(c *ui.Context, i int) ui.Element {
 	b := st.doc.Block(i)
-	cb := &CodeBlockView{Language: b.Language(), Info: b.Info(), Open: b.Open, Index: i, st: st}
+	cs := st.codeState(i)
+	cs.view = CodeBlockView{Language: cs.lang, Info: b.Info(), Open: b.Open, Index: i, st: st, cs: cs}
+	cb := &cs.view
 	if f := st.o.Code[cb.Language]; f != nil {
 		box := ui.Column(c)
 		return box.Children(func() { f(c, cb) })
@@ -96,8 +101,12 @@ func (st *viewState) codeBlock(c *ui.Context, i int) ui.Element {
 // with the language and a copy button above the highlighted code.
 func DefaultCodeBlock(c *ui.Context, b *CodeBlockView) ui.Element {
 	th := &b.st.th
+	label := codeLabel(b.Language)
+	if b.cs != nil {
+		label = b.cs.label
+	}
 	box := ui.Column(c).Direction(ui.LeftToRight).Background(th.CodeBlockBackground).Border(1, th.CodeBlockBorder).Radius(th.CodeBlockRadius).AlignSelf(ui.Stretch).Clip()
-	box.Role(ui.RoleGroup).Label(codeLabel(b.Language))
+	box.Role(ui.RoleGroup).Label(label)
 	return box.Children(func() {
 		head := ui.Row(c).AlignItems(ui.Center).Padding(th.em(0.35), th.em(0.4), 0, th.em(th.CodeBlockPadding))
 		head.Children(func() {

@@ -248,6 +248,9 @@ type viewState struct {
 	anchor        string
 	anchorVersion uint64
 	notes         map[string]int
+	notesList     []noteEntry
+	notesSrc      string
+	notesValid    bool
 	sb            spanBuilder
 	fade          func(src int) float32
 	// nested are the views with ShareSelection built within this one's
@@ -310,6 +313,11 @@ type paraCache struct {
 	p          para
 }
 
+type noteEntry struct {
+	block int
+	label string
+}
+
 type elemInfo struct {
 	id    uint64
 	block int
@@ -333,6 +341,7 @@ func build(c *ui.Context, src string, o *Options, streaming bool) ui.Element {
 	if documentChanged {
 		st.doc, st.ext = parser.New(ext), ext
 		st.paras, st.tasks = st.paras[:0], st.tasks[:0]
+		st.notesValid = false
 	}
 	st.theme(c)
 	th := &st.th
@@ -417,6 +426,7 @@ func (st *viewState) forget() {
 	clear(st.codes)
 	clear(st.tables)
 	clear(st.tasks)
+	st.notesValid = false
 }
 
 func (st *viewState) note(id uint64, block, line int) {
@@ -1012,7 +1022,13 @@ func lineAt(src string, off int) int {
 
 // numberNotes numbers the footnotes by the order of their definitions.
 func (st *viewState) numberNotes() {
+	src := st.doc.Source()
+	if st.notesValid && st.notesSrc == src {
+		return
+	}
+	st.notesSrc, st.notesValid = src, true
 	clear(st.notes)
+	st.notesList = st.notesList[:0]
 	n := 0
 	for i := 1; i < st.doc.Len(); i++ {
 		if b := st.doc.Block(i); b.Kind == parser.FootnoteDefinition {
@@ -1023,6 +1039,9 @@ func (st *viewState) numberNotes() {
 			if _, ok := st.notes[key]; !ok {
 				n++
 				st.notes[key] = n
+				if first, _ := st.doc.Footnote(b.Label()); first == i {
+					st.notesList = append(st.notesList, noteEntry{block: i, label: itoa(n) + "."})
+				}
 			}
 		}
 	}
@@ -1032,29 +1051,21 @@ func (st *viewState) noteNumber(label string) int { return st.notes[parser.Norma
 
 // footnotes builds the footnotes, below a rule, in order.
 func (st *viewState) footnotes(c *ui.Context) {
-	if len(st.notes) == 0 {
+	if len(st.notesList) == 0 {
 		return
 	}
-	d := st.doc
 	th := &st.th
 	ui.Box(c).Height(1).Background(th.Rule).AlignSelf(ui.Stretch).Margin(th.em(1.2), 0, th.em(0.6), 0)
 	base := spanStyle{color: th.Muted, size: th.em(0.875)}
-	for i := 1; i < d.Len(); i++ {
-		b := d.Block(i)
-		if b.Kind != parser.FootnoteDefinition {
-			continue
-		}
-		if first, _ := d.Footnote(b.Label()); first != i {
-			continue // a label defined again: the first definition holds
-		}
-		num := st.notes[parser.NormalizeLabel(b.Label())]
+	for _, ne := range st.notesList {
+		i := ne.block
 		row := ui.Row(c).AlignItems(ui.Start).Margin(th.em(0.25), 0, 0, 0)
 		if st.scrollTo == i {
 			row.ScrollIntoView()
 			st.scrollTo = -1
 		}
 		row.Children(func() {
-			ui.Text(c, itoa(num)+".").TextColor(th.Muted).FontSize(th.em(0.875)).Width(th.em(1.6)).Shrink(0).Unselectable()
+			ui.Text(c, ne.label).TextColor(th.Muted).FontSize(th.em(0.875)).Width(th.em(1.6)).Shrink(0).Unselectable()
 			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).TextColor(th.Muted).Children(func() { st.blocks(c, i, false, base) })
 		})
 	}

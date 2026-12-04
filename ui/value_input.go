@@ -125,7 +125,11 @@ func (rt *engine) finalizeInputs(all bool) {
 	}
 	act := func(i int) {
 		if a := rt.afterInputs[i]; a.node != nil && !a.node.disabled() {
-			a.fn()
+			if a.fn != nil {
+				a.fn()
+			} else {
+				finishLink(a.node, a.linkURL, a.router)
+			}
 		}
 	}
 	rt.waitingActions = slices.DeleteFunc(rt.waitingActions, func(i int) bool {
@@ -408,11 +412,17 @@ func (s *state) markTyping() { s.typing = true; s.notice() }
 type inputAction struct {
 	node     *node
 	fn       func()
+	linkURL  string
+	router   *Router
 	building int32
 }
 
 func (n *node) afterInput(fn func()) {
 	n.c.rt.afterInputs = append(n.c.rt.afterInputs, inputAction{node: n, fn: fn, building: n.c.rt.building})
+}
+
+func (n *node) afterLinkInput(url string, router *Router) {
+	n.c.rt.afterInputs = append(n.c.rt.afterInputs, inputAction{node: n, linkURL: url, router: router, building: n.c.rt.building})
 }
 
 // onBuilt runs fn once the view is built, after the input of every

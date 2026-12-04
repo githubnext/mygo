@@ -497,8 +497,9 @@ type System struct {
 
 	glyphs map[glyphKey]*atlasEntry
 	places map[placeKey]placement
-	// runs holds joined glyphs (GlyphRun).
-	runs  map[runKey]*atlasEntry
+	// runs holds joined glyphs (GlyphRun), keyed by font then encoded run key
+	// so cache hits look up with a stack buffer and no string allocation.
+	runs  map[*Font]map[string]*atlasEntry
 	masks map[uint64]*atlasEntry
 	// transient holds the masks drawn for the frame being painted alone,
 	// recent a frame each was requested in (failed requests too), and
@@ -521,7 +522,7 @@ type System struct {
 	// last could have room: a glyph a frame draws a thousand times counts
 	// once in want, which sizes the atlas, and is rasterized once.
 	outGlyphs map[glyphKey]struct{}
-	outRuns   map[runKey]struct{}
+	outRuns   map[*Font]map[string]struct{}
 	outMasks  map[uint64]struct{}
 	// subpixel tells that the system's settings ask for subpixel
 	// antialiasing (TextParams).
@@ -577,7 +578,7 @@ func newSystem() *System {
 		marks:     map[markKey]float32{},
 		glyphs:    map[glyphKey]*atlasEntry{},
 		places:    map[placeKey]placement{},
-		runs:      map[runKey]*atlasEntry{},
+		runs:      map[*Font]map[string]*atlasEntry{},
 		masks:     map[uint64]*atlasEntry{},
 		transient: map[uint64]GlyphImage{},
 		recent:    map[uint64]uint64{},

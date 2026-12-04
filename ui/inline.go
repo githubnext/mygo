@@ -24,9 +24,17 @@ func (e *node) inlineText() {
 	if !e.paragraph {
 		e.paragraph, e.ownText = true, e.text
 	}
-	var b strings.Builder
-	b.WriteString(e.ownText)
+	s := e.st
+	if s == nil {
+		s = e.c.rt.states[e.id]
+	}
+	var cached string
+	if s != nil && s.spans != nil {
+		cached = s.spans.inlineText
+	}
 	n := utf8.RuneCountInString(e.ownText)
+	total := len(e.ownText)
+	same := total <= len(cached) && cached[:total] == e.ownText
 	for ch := e.first; ch != nil; ch = ch.next {
 		if ch.hidden {
 			ch.runes = [2]int{n, n} // no text in the paragraph
@@ -35,9 +43,26 @@ func (e *node) inlineText() {
 		m := utf8.RuneCountInString(ch.text)
 		ch.runes = [2]int{n, n + m}
 		n += m
-		b.WriteString(ch.text)
+		end := total + len(ch.text)
+		same = same && end <= len(cached) && cached[total:end] == ch.text
+		total = end
+	}
+	if same && total == len(cached) && cached != "" {
+		e.text = cached
+		return
+	}
+	var b strings.Builder
+	b.Grow(total)
+	b.WriteString(e.ownText)
+	for ch := e.first; ch != nil; ch = ch.next {
+		if !ch.hidden {
+			b.WriteString(ch.text)
+		}
 	}
 	e.text = b.String()
+	if s != nil {
+		s.spanCache().inlineText = e.text
+	}
 }
 
 // accessText returns the text that names a text element for assistive
