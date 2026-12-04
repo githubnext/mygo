@@ -21,6 +21,8 @@ type buildOptions struct {
 	skipNotarize  bool
 	skipInstaller bool              // no Windows installer, nor NSIS for it
 	maxSize       int64             // the most bytes a compiled program may have (-max-size), 0 for no limit
+	compileOnly   string            // compile the target executable to this path and stop
+	binary        string            // package this prebuilt executable instead of compiling
 	pkg           string            // directory of the main package
 	work          string            // for generated files
 	overlay       map[string]string // go build -overlay entries (the frontend)
@@ -76,12 +78,32 @@ WebAssembly, named by its content: a static site, to serve from anywhere.`)
 	upload := flags.Bool("upload", false, "upload the installers and updates to the GitHub release of this version (updates.github), as a draft, or to the bucket of updates.s3")
 	version := flags.String("version", "", "the version of the build, in place of mygo.json's, as a release's tag gives it (a leading v is dropped)")
 	maxSize := flags.Float64("max-size", 0, "fail when a compiled program is larger than this many MB, as a budget of the app's size")
+	compileOnly := flags.String("compile-only", "", "compile the single target platform's executable to this path and stop (no bundle, signing or archive)")
+	binary := flags.String("binary", "", "package this precompiled executable instead of running go build")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
 	targets, err := buildPlatforms(*platforms)
 	if err != nil {
 		return err
+	}
+	if *compileOnly != "" && *binary != "" {
+		return fmt.Errorf("-compile-only and -binary cannot be used together")
+	}
+	if *compileOnly != "" || *binary != "" {
+		_, isMobile := mobilePlatform(targets[0])
+		if len(targets) != 1 || isWebPlatform(targets[0]) || isMobile || strings.HasSuffix(targets[0], "/universal") {
+			return fmt.Errorf("-compile-only and -binary require a single GOOS/GOARCH platform (not web, mobile or universal)")
+		}
+		if *binary != "" {
+			info, err := os.Stat(*binary)
+			if err != nil {
+				return fmt.Errorf("-binary %s: %w", *binary, err)
+			}
+			if info.IsDir() {
+				return fmt.Errorf("-binary %s is a directory", *binary)
+			}
+		}
 	}
 	c, err := loadConfig(dirArg(flags.Args()))
 	if err != nil {
@@ -107,7 +129,7 @@ WebAssembly, named by its content: a static site, to serve from anywhere.`)
 			return err
 		}
 	}
-	opts := buildOptions{debug: *debug, sign: c.MacOS.SigningIdentity, skipDMG: *skipDMG, skipNotarize: *skipNotarize, skipInstaller: *skipInstaller, maxSize: int64(*maxSize * (1 << 20))}
+	opts := buildOptions{debug: *debug, sign: c.MacOS.SigningIdentity, skipDMG: *skipDMG, skipNotarize: *skipNotarize, skipInstaller: *skipInstaller, maxSize: int64(*maxSize * (1 << 20)), compileOnly: *compileOnly, binary: *binary}
 	if *sign != "" {
 		opts.sign = *sign
 	}
@@ -185,7 +207,7 @@ WebAssembly, named by its content: a static site, to serve from anywhere.`)
 			return err
 		}
 	}
-	if c.Updates != nil {
+	if c.Updates != nil && opts.compileOnly == "" {
 		sums, err := writeChecksums(c.path(c.Out), built)
 		if err != nil {
 			return err
@@ -287,6 +309,16 @@ func buildPlatform(c *Config, goos, goarch string, opts buildOptions) ([]string,
 	}
 	ldflags += extraLDFlags()
 	compile := func(arch, out string) error {
+		if opts.binary != "" {
+			t := con.start("Using prebuilt " + goos + "/" + arch)
+			err := func() error {
+				if err := copyFile(opts.binary, out, 0o755); err != nil {
+					return err
+				}
+				return checkSize(out, opts.maxSize)
+			}()
+			return t.end(err, "Used prebuilt "+goos+"/"+arch)
+		}
 		t := con.start("Compiling " + goos + "/" + arch)
 		err := func() error {
 			if goos == "windows" {
@@ -312,9 +344,24 @@ func buildPlatform(c *Config, goos, goarch string, opts buildOptions) ([]string,
 		}()
 		return t.end(err, "Compiled "+goos+"/"+arch)
 	}
+	if opts.compileOnly != "" {
+		dst := opts.compileOnly
+		if !filepath.IsAbs(dst) {
+			dst = c.path(dst)
+		}
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return nil, err
+		}
+		if err := compile(goarch, dst); err != nil {
+			return nil, err
+		}
+		return []string{dst}, nil
+	}
 
-	if err := prepareNative(c, goos, goarch, nativeRelease); err != nil {
-		return nil, err
+	if opts.compileOnly == "" {
+		if err := prepareNative(c, goos, goarch, nativeRelease); err != nil {
+			return nil, err
+		}
 	}
 	defer func() { c.native = nil }()
 	name := c.executableName()
