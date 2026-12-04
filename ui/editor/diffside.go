@@ -270,6 +270,16 @@ func (s *diffSide) paintDeleted(p *ui.Painter, ed *editor, b *block, r ui.Rect) 
 				if ry > p.Visible().Y+p.Visible().H || ry+lh < p.Visible().Y {
 					continue
 				}
+				for _, tb := range d.OldBackgrounds {
+					if tb.Start >= tb.End || tb.Color.A <= 0 || tb.End <= l.start || tb.Start >= l.start+len(l.text) {
+						continue
+					}
+					a, z := runeAt(l.text, max(tb.Start-l.start, 0)), runeAt(l.text, min(tb.End-l.start, len(l.text)))
+					rects = mergeRects(ov.rangeRects(l, row, l.toDisp(a, false), l.toDisp(z, false), rects[:0]))
+					for _, rc := range rects {
+						p.Fill(ui.Rect{X: ox + rc.X, Y: ry, W: rc.W, H: lh}, tb.Color, 0)
+					}
+				}
 				if d.Inline != DiffInlineNone {
 					for _, w := range words.oldWords[pl.line] {
 						rects = mergeRects(ov.rangeRects(l, row, l.toDisp(w.start, false), l.toDisp(w.end, false), rects[:0]))
