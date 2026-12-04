@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"image"
 	pngenc "image/png"
+	"os"
 	"slices"
 	"strings"
 	"structs"
@@ -601,9 +602,18 @@ func (s *surface) metalLayer() id {
 // get display link ticks.
 func (s *surface) Occluded() bool { return !s.visible() }
 
-// visible reports whether some of the window shows on screen.
+// drawCovered is MYGO_DRAW_COVERED=1: a window covered by others draws its frames as one on screen does, so a
+// picture of it taken by window (screencapture -l), which shows what it last drew, is what it shows now. For a test
+// copy behind someone's windows; an app on its own draws nothing nobody sees.
+var drawCovered = os.Getenv("MYGO_DRAW_COVERED") == "1"
+
+// visible reports whether some of the window shows on screen (always, under MYGO_DRAW_COVERED=1, unless hidden or
+// minimized).
 func (s *surface) visible() bool {
 	const occlusionStateVisible = 1 << 1
+	if drawCovered && sendBool(s.w.win, "isVisible") && !sendBool(s.w.win, "isMiniaturized") {
+		return true
+	}
 	return sendInt(s.w.win, "occlusionState")&occlusionStateVisible != 0
 }
 
