@@ -105,6 +105,12 @@ type DiffState struct {
 	// as a minimap beside it follows it by painting again. It runs as the
 	// frame lays out, before it paints.
 	OnView func()
+	// OldBackgrounds and NewBackgrounds fill ranges of the old and the new
+	// text with colors, as State's TextBackgrounds, as an app's find
+	// highlights its matches: the old text's where its lines show, as
+	// those a unified view shows deleted.
+	OldBackgrounds []TextBackground
+	NewBackgrounds []TextBackground
 
 	// RenderSeparator, RenderHunkActions and RenderGutterButton build the
 	// viewer's separators, the actions on a change and the gutter's
@@ -370,6 +376,22 @@ func (d *DiffState) CollapseAll() {
 	d.ExpandUnchanged = false
 	d.revealed = nil
 	d.expandV++
+}
+
+// CollapsedLines returns the runs of the new text's unchanged lines the
+// viewer collapses into separators, each from its first line to past its
+// last: the lines it shows are the others.
+func (d *DiffState) CollapsedLines() [][2]int {
+	d.ensure()
+	o, _ := d.Old.snapshot()
+	n, _ := d.New.snapshot()
+	var out [][2]int
+	for _, g := range d.gaps(d.shownLines(o, true), d.shownLines(n, false)) {
+		if g.hidden > 0 {
+			out = append(out, [2]int{g.hideB, g.hideB + g.hidden})
+		}
+	}
+	return out
 }
 
 // SelectedLines returns the lines selected by their numbers, and whether
@@ -664,6 +686,10 @@ func (d *DiffState) sideOptions(old bool) options {
 		scrollPastEnd:  d.ScrollPastEnd && !d.FitContent,
 		keepScrollbars: d.KeepScrollbars, hideScrollbars: d.NoScrollbars,
 		renderFindBar: d.RenderFindBar, renderGoToLine: d.RenderGoToLine,
+		textBgs: d.NewBackgrounds,
+	}
+	if old {
+		o.textBgs = d.OldBackgrounds
 	}
 	o.scrollMargin = defaultScrollMargin
 	if d.NoLineNumbers {
