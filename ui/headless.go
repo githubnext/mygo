@@ -1043,16 +1043,6 @@ func (t *Tester) ScrollGesture(x, y float32, moves ...Point) {
 	}
 }
 
-// DragFiles drags files from another app over (x, y) without dropping
-// them, as from Finder, and reports whether an element there takes them:
-// the frame it draws then shows FileDragOver on that element. DragFilesOut
-// drags them out of the window again, and DropFiles drops them.
-func (t *Tester) DragFiles(x, y float32) bool {
-	taken := t.rt.event(platform.SurfaceEvent{Kind: platform.FileDragOver, X: float64(x), Y: float64(y)})
-	t.settle()
-	return taken
-}
-
 // DragFilesOut drags the files DragFiles dragged over the window out of it,
 // without dropping them, so that no element shows FileDragOver.
 func (t *Tester) DragFilesOut() {
@@ -1084,6 +1074,54 @@ func (t *Tester) DropData(x, y float32, d transfer.Data) bool {
 	taken := t.rt.event(platform.SurfaceEvent{Kind: platform.DataDrop, X: float64(x), Y: float64(y), Drag: testDataDrag(d)})
 	t.settle()
 	return taken
+}
+
+// DragFiles drags files from another app over (x, y) without dropping
+// them, as from Finder, and reports whether an element there takes them:
+// the frame it draws then shows FileDragOver on that element. DragFilesOut
+// drags them out of the window again, and DropFiles drops them.
+//
+// Given paths, it drags them as a window hands over a native drag of them
+// (Finder's): as data offering a file list, and as files (FileDragOver)
+// where no element takes that data (DropData, DataDragOver);
+// DropDraggedFiles drops them so and LeaveDrag takes them out.
+func (t *Tester) DragFiles(x, y float32, paths ...string) bool {
+	if len(paths) == 0 {
+		taken := t.rt.event(platform.SurfaceEvent{Kind: platform.FileDragOver, X: float64(x), Y: float64(y)})
+		t.settle()
+		return taken
+	}
+	d, _ := transfer.FileData(paths...)
+	taken := t.rt.event(platform.SurfaceEvent{Kind: platform.DataDragOver, X: float64(x), Y: float64(y), Drag: testDataDrag(d)})
+	if !taken {
+		taken = t.rt.event(platform.SurfaceEvent{Kind: platform.FileDragOver, X: float64(x), Y: float64(y)})
+	}
+	t.settle()
+	return taken
+}
+
+// DropDraggedFiles drags files from another app over (x, y) and drops
+// them there, as a window hands over the native drop: as data, and as
+// files (DroppedFiles) when no element takes the data. It reports
+// whether an element took them.
+func (t *Tester) DropDraggedFiles(x, y float32, paths ...string) bool {
+	t.DragFiles(x, y, paths...)
+	d, _ := transfer.FileData(paths...)
+	taken := t.rt.event(platform.SurfaceEvent{Kind: platform.DataDrop, X: float64(x), Y: float64(y), Drag: testDataDrag(d)})
+	if !taken {
+		taken = t.rt.event(platform.SurfaceEvent{Kind: platform.FileDrop, X: float64(x), Y: float64(y), Files: paths})
+	}
+	t.settle()
+	return taken
+}
+
+// LeaveDrag takes a drag from another app out of the window, without
+// dropping it, as a window hands that over: the data drag leaves, and
+// the file drag with it.
+func (t *Tester) LeaveDrag() {
+	t.rt.event(platform.SurfaceEvent{Kind: platform.DataDragLeave})
+	t.rt.event(platform.SurfaceEvent{Kind: platform.FileDragLeave})
+	t.settle()
 }
 
 // testDataDrag is a native drag of d from another app, offering its

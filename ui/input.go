@@ -210,9 +210,19 @@ func (rt *engine) event(ev platform.SurfaceEvent) (taken bool) {
 		taken = rt.fileDrop(x, y, ev.Files)
 	case platform.DataDragOver:
 		taken = rt.dataDragOver(x, y, ev.Drag)
+		if taken {
+			// A data target has it: no element has it as a file drag any more
+			// (FileDragOver). The window makes a native drag of files one only
+			// where no data target takes it, and sends nothing to end it here.
+			rt.fileDrag(-1, -1)
+		}
 	case platform.DataDragLeave:
 		rt.clearDataOver()
 	case platform.DataDrop:
+		// The drag ends here, wherever it lands. A data target that takes the
+		// drop leaves the window no FileDrop to send, which would have ended the
+		// file drag before it.
+		rt.fileDrag(-1, -1)
 		taken = rt.dataDrop(x, y, ev.Drag)
 	case platform.AccessibilityOn:
 		rt.accessibilityOn()
