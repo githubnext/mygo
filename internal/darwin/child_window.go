@@ -60,12 +60,15 @@ func (w *window) showAboveParent(key bool) {
 		if key {
 			send(w.win, "makeKeyWindow")
 		}
+	case !w.b.inFront():
+		// Behind another app (behind.go): ShowInactive orders it in
+		// behind that app's windows rather than over them, as mygo dev
+		// -background (AppOptions.Background) wants for the editor.
+		if !sendBool(w.win, "isVisible") && !w.IsMinimized() {
+			w.orderBehindFront()
+		}
 	case key:
 		send(w.win, "makeKeyAndOrderFront:", 0)
-	case w.b.background && !sendBool(w.b.app, "isActive"):
-		// mygo dev -background: over the app's other windows but not
-		// over the active app's, as the editor the user types in.
-		send(w.win, "orderFront:", 0)
 	default:
 		send(w.win, "orderFrontRegardless")
 	}

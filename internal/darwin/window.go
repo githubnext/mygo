@@ -1118,6 +1118,13 @@ func (w *window) Show() {
 		send(w.parent.win, "beginSheet:completionHandler:", uintptr(w.win), 0)
 		return
 	}
+	if !w.b.inFront() {
+		// Behind another app: shown without coming in front of it, and
+		// the key window once the user brings the app forward.
+		traceBehind("show window")
+		w.showBehind(!w.opts.Panel)
+		return
+	}
 	w.showAboveParent(true)
 	if w.opts.Panel {
 		w.takeKeyWithoutActivating()
@@ -1156,10 +1163,14 @@ func (w *window) showOverFlyout(key bool) {
 	w.applyLevel() // a popover's window is made as it shows
 	p := w.parent
 	p.holdPopover()
-	if key {
+	switch {
+	case !w.b.inFront():
+		traceBehind("show window over a flyout")
+		w.orderOver(p)
+	case key:
 		w.b.activateShowing()
 		send(w.win, "makeKeyAndOrderFront:", 0)
-	} else {
+	default:
 		send(w.win, "orderFrontRegardless")
 	}
 	if !p.closed && p.win != 0 && sendBool(p.win, "isVisible") && send(w.win, "parentWindow") == 0 {
@@ -1223,7 +1234,12 @@ func (b *Backend) watchModalInput() {
 // gives it the keyboard when it takes it. Showing it does not activate
 // the app: it shows over a parent the user is using.
 func (w *window) showFlyout(key bool) {
-	if key {
+	if !w.b.inFront() {
+		// Behind another app, over its parent where that is, without the
+		// keyboard.
+		traceBehind("show flyout")
+		w.orderOver(w.parent)
+	} else if key {
 		w.b.watchOutsideClicks()
 		send(w.win, "makeKeyAndOrderFront:", 0)
 	} else {
@@ -1481,6 +1497,11 @@ func (w *window) Focus() {
 		return
 	}
 	w.hiddenWithParent, w.hidMiniaturized = false, false
+	if !w.b.inFront() {
+		traceBehind("focus window")
+		w.focusBehind()
+		return
+	}
 	send(w.win, "makeKeyAndOrderFront:", 0)
 	if w.opts.Panel {
 		w.takeKeyWithoutActivating()
