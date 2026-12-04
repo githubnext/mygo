@@ -37,8 +37,10 @@ type view struct {
 	tabSize    int
 	wrap       bool
 	wrapWidth  float32
-	scale      float32
-	theme      *Theme
+	// wrapped is the last long line's rows, to wrap it again (rewrap).
+	wrapped wrapMemo
+	scale   float32
+	theme   *Theme
 	// sys is the text system of the window the editor draws in, which
 	// build sets of the context each frame: a Tester's window shapes
 	// apart from the others' shared system (#1722). A view styled before
@@ -459,6 +461,7 @@ func (v *view) setStyle(f ui.Font, lineHeight, scale float32, tabSize int) {
 	a, d, _ := sys.Metrics(style)
 	v.ascent, v.descent = a, d
 	v.widths.reset(style, sys)
+	v.wrapped = wrapMemo{}
 	v.charWidth = v.widths.of('0')
 	// Another font, tab size or line height, which replacements' elements
 	// are as wide as, makes lines of other widths.
@@ -500,6 +503,7 @@ func (v *view) setWrap(on bool, width float32) {
 		return
 	}
 	v.wrap, v.wrapWidth = on, width
+	v.wrapped = wrapMemo{}
 	v.stylesDirty = true
 	v.heights.wraps.reset(v.text.LineCount(), on)
 	v.heights.dirty = true
@@ -1268,21 +1272,125 @@ func (v *view) wrapBreaks(s string, faces []faceRun, fit bool) []int {
 	if len(faces) == 0 && v.widths.mono > 0 && float32(len(s))*v.widths.mono <= v.wrapWidth && (!fit || isASCII(s)) {
 		return nil
 	}
-	var breaks []int
-	indent := float32(0)
-	for start := 0; ; {
-		end := v.rowEnd(s, faces, start, indent)
+	if len(s) < wrapMemoBytes || len(faces) > 0 || fit {
+		breaks, _ := v.wrapFrom(s, faces, fit, nil, nil)
+		return breaks
+	}
+	// A long line, as a minified file's: wrapped again after an edit from
+	// where its rows change (rewrap).
+	m := &v.wrapped
+	if m.s == s && m.width == v.wrapWidth {
+		return m.breaks
+	}
+	var breaks, reads []int
+	if m.s != "" && m.width == v.wrapWidth {
+		breaks, reads = v.rewrap(s, m.s, m.breaks, m.reads)
+	} else {
+		breaks, reads = v.wrapFrom(s, nil, false, nil, nil)
+	}
+	*m = wrapMemo{s: s, width: v.wrapWidth, breaks: breaks, reads: reads}
+	return breaks
+}
+
+// commonEnds returns how many bytes s and o start with and, after those,
+// end with in common: by blocks compared whole, then bytes.
+func commonEnds(s, o string) (p, q int) {
+	const block = 4 << 10
+	n := min(len(s), len(o))
+	for p+block <= n && s[p:p+block] == o[p:p+block] {
+		p += block
+	}
+	for p < n && s[p] == o[p] {
+		p++
+	}
+	for q+block <= n-p && s[len(s)-q-block:len(s)-q] == o[len(o)-q-block:len(o)-q] {
+		q += block
+	}
+	for q < n-p && s[len(s)-1-q] == o[len(o)-1-q] {
+		q++
+	}
+	return p, q
+}
+
+// wrapMemoBytes is the shortest line whose breaks are kept to wrap it
+// again after an edit from where it changed, rather than from its start:
+// a line of megabytes took 28 ms a keystroke to wrap again.
+const wrapMemoBytes = 64 << 10
+
+// wrapMemo is the breaks of the last long line wrapped (wrapBreaks), at
+// width, and where each row's characters read to decide it ended (reads).
+type wrapMemo struct {
+	s             string
+	width         float32
+	breaks, reads []int
+}
+
+// wrapFrom wraps s on from the rows of breaks and reads, which it
+// appends to, as wrapBreaks does: their last break is where it starts.
+// It returns the breaks and where each row's characters read to.
+func (v *view) wrapFrom(s string, faces []faceRun, fit bool, breaks, reads []int) ([]int, []int) {
+	indent, start := float32(0), 0
+	if len(breaks) > 0 {
+		indent, start = v.wrapIndent(s), breaks[len(breaks)-1]
+	}
+	for {
+		end, read := v.rowEndRead(s, faces, start, indent)
 		if fit {
 			end = v.fitRow(s, faces, start, end, indent)
 		}
 		if end >= len(s) {
-			return breaks
+			return breaks, reads
 		}
 		if len(breaks) == 0 {
 			indent = v.wrapIndent(s)
 		}
-		breaks = append(breaks, end)
+		breaks, reads = append(breaks, end), append(reads, read)
 		start = end
+	}
+}
+
+// rewrap wraps s, an edit of o, whose breaks and the reads that decided
+// them are ob and oreads: as wrapFrom would, keeping the rows before the
+// edit (those whose characters read ended before it), wrapping from
+// there, and once a break falls where one of o's did after the edit, the
+// rest are o's, moved by what the edit added. Greedy rows from one place
+// in one text end where they did.
+func (v *view) rewrap(s, o string, ob, oreads []int) ([]int, []int) {
+	p, q := commonEnds(s, o)
+	// Rows' indent is that of the line's leading spaces: an edit in them
+	// moves every row.
+	if p <= len(s)-len(strings.TrimLeft(s, " ")) || p <= len(o)-len(strings.TrimLeft(o, " ")) {
+		return v.wrapFrom(s, nil, false, nil, nil)
+	}
+	k := 0
+	for k < len(ob) && oreads[k] <= p {
+		k++
+	}
+	breaks, reads := slices.Clone(ob[:k]), slices.Clone(oreads[:k])
+	delta := len(s) - len(o)
+	sameFrom := len(s) - q // s[sameFrom:] is o[sameFrom-delta:]
+	indent, start := float32(0), 0
+	if len(breaks) > 0 {
+		indent, start = v.wrapIndent(s), breaks[len(breaks)-1]
+	}
+	for {
+		end, read := v.rowEndRead(s, nil, start, indent)
+		if end >= len(s) {
+			return breaks, reads
+		}
+		if len(breaks) == 0 {
+			indent = v.wrapIndent(s)
+		}
+		breaks, reads = append(breaks, end), append(reads, read)
+		start = end
+		if end >= sameFrom {
+			if j, ok := slices.BinarySearch(ob, end-delta); ok {
+				for ; j+1 < len(ob); j++ {
+					breaks, reads = append(breaks, ob[j+1]+delta), append(reads, oreads[j+1]+delta)
+				}
+				return breaks, reads
+			}
+		}
 	}
 }
 
@@ -1291,6 +1399,13 @@ func (v *view) wrapBreaks(s string, faces []faceRun, fit bool) []int {
 // break before the first character past the wrap width, else before that
 // character, or at the end of s.
 func (v *view) rowEnd(s string, faces []faceRun, start int, x float32) int {
+	end, _ := v.rowEndRead(s, faces, start, x)
+	return end
+}
+
+// rowEndRead is rowEnd, and where the characters it read end: the row's
+// end depends on nothing of s from there on.
+func (v *view) rowEndRead(s string, faces []faceRun, start int, x float32) (end, read int) {
 	fi := sort.Search(len(faces), func(k int) bool { return faces[k].end > start })
 	cw := &v.widths
 	var obj float32
@@ -1315,15 +1430,16 @@ func (v *view) rowEnd(s string, faces []faceRun, start int, x float32) int {
 			w = obj
 		}
 		if x+w > v.wrapWidth && i > start {
+			read = i + utf8.RuneLen(r)
 			if last > start {
-				return last
+				return last, read
 			}
-			return i
+			return i, read
 		}
 		x += w
 		prev = r
 	}
-	return len(s)
+	return len(s), len(s)
 }
 
 // fitBytes is the longest line whose rows are shaped to fit as it is laid
