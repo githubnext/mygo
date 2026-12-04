@@ -7965,6 +7965,22 @@ func (_handle Element) Scale(x float32, y float32) Element {
 	return wrapElement(_node.Scale(x, y))
 }
 
+// ScrollFreely gives the element's handler (HandleInput) a touchpad
+// gesture's scrolls as the fingers move, both ways at once, rather than
+// locked to the axis the gesture starts on as every other view's are: for
+// a surface that pans in two dimensions, as a canvas or a map, where a
+// diagonal move should go diagonally however it starts. Scroll containers
+// inside or around it are locked still.
+func (_handle Element) ScrollFreely() Element {
+	_node := _handle.node()
+	if _node == nil {
+		return Element{}
+	}
+	_ctx := _node.c
+	_ = _ctx
+	return wrapElement(_node.ScrollFreely())
+}
+
 // ScrollIntoView scrolls the containers around the element as little as
 // shows it, once the frame is laid out: an element added in this frame
 // comes into view with it, and one with the keyboard focus with room for

@@ -13,8 +13,9 @@ import (
 // drift of the fingers scrolled code, diffs and tables sideways as they
 // were read down. A wheel's notches aren't locked (Shift turning one
 // sideways is the app's, in scroll). Every scroll goes through it, before
-// handlers see it, so an editor or a canvas that scrolls itself is locked
-// as containers are.
+// handlers see it, so an editor that scrolls itself is locked as
+// containers are; a handler of ScrollFreely, as a canvas that pans both
+// ways, gets the scroll unlocked.
 type scrollLock struct {
 	axis scrollAxis
 	// at is when the last touchpad scroll came; held is what a gesture

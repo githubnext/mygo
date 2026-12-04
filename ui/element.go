@@ -492,6 +492,9 @@ type node struct {
 	// passClick marks an EditableText outside a list, which leaves the
 	// first click of a series to what is around it, as a Text does.
 	passClick bool
+	// scrollFreely gives its handler a touchpad gesture's scrolls as the
+	// fingers move, not locked to the axis it starts on (ScrollFreely).
+	scrollFreely bool
 	// accessHidden leaves it and the elements inside it out of what
 	// assistive technology reads, while they still show and take input
 	// (AccessHidden).
@@ -2279,6 +2282,14 @@ func (e *node) TabStop(stop bool) *node {
 // title bar of a frameless window. A double click on it maximizes the
 // window, as on a title bar.
 func (e *node) DragWindow() *node { e.flags |= flagDragWindow; return e }
+
+// ScrollFreely gives the element's handler (HandleInput) a touchpad
+// gesture's scrolls as the fingers move, both ways at once, rather than
+// locked to the axis the gesture starts on as every other view's are: for
+// a surface that pans in two dimensions, as a canvas or a map, where a
+// diagonal move should go diagonally however it starts. Scroll containers
+// inside or around it are locked still.
+func (e *node) ScrollFreely() *node { e.scrollFreely = true; return e }
 
 // WindowDoubleClicked reports a double click on a DragWindow handle,
 // which then no longer maximizes the window: the view does what a double

@@ -1860,6 +1860,7 @@ func (rt *engine) commitElement(e *node, clip Rect, hidden bool) {
 	s.ignoreInput = e.ignoreInput || e.parent != nil && e.parent.st.ignoreInput
 	s.handleDoubleClick = e.handleDoubleClick
 	s.passClick = e.passClick
+	s.scrollFreely = e.scrollFreely
 	s.accessHidden = e.accessHidden || e.flags&flagInert != 0 || e.parent != nil && e.parent.st.accessHidden
 	s.accessDisabled = e.accessDisabled || e.parent != nil && e.parent.st.accessDisabled
 	s.activeDescendant = e.activeDescendant.id

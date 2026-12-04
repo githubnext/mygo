@@ -935,6 +935,9 @@ type state struct {
 	// leaves the first click of a series to the interactive element
 	// around it, and takes the second, which makes its double click.
 	passClick bool
+	// scrollFreely tells that its handler takes scrolls unlocked
+	// (ScrollFreely).
+	scrollFreely bool
 	// activeDescendant is the element that has the keyboard focus while
 	// this one does (ActiveDescendant), 0 for none.
 	activeDescendant uint64

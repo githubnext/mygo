@@ -138,9 +138,10 @@ func (rt *engine) event(ev platform.SurfaceEvent) (taken bool) {
 		}
 	case platform.PointerScroll:
 		rt.pointerMove(x, y)
-		dx, dy := rt.lock.scroll(rt.now(), float32(ev.DX), float32(ev.DY), ev.Precise, ev.Momentum, ev.ScrollBegan)
-		if dx != 0 || dy != 0 {
-			took, sideways := rt.scroll(dx, dy, Modifiers(ev.Mods), ev.Precise, ev.Momentum)
+		rawX, rawY := float32(ev.DX), float32(ev.DY)
+		dx, dy := rt.lock.scroll(rt.now(), rawX, rawY, ev.Precise, ev.Momentum, ev.ScrollBegan)
+		if rawX != 0 || rawY != 0 {
+			took, sideways := rt.scroll(dx, dy, rawX, rawY, Modifiers(ev.Mods), ev.Precise, ev.Momentum)
 			taken = took
 			if ev.Swipe {
 				taken = sideways
@@ -959,8 +960,10 @@ func (s *state) quietClick(mods Modifiers) {
 // scroll gives a scroll to the elements under the pointer, and reports
 // whether a handler took it or a container moved, and sideways whether a
 // handler took it or a container moved sideways: a touchpad's swipe
-// between pages goes on where nothing did.
-func (rt *engine) scroll(dx, dy float32, mods Modifiers, precise, momentum bool) (took, sideways bool) {
+// between pages goes on where nothing did. dx, dy are locked to the
+// gesture's axis (scrollLock); rawX, rawY are as the fingers moved, which
+// a handler of ScrollFreely takes.
+func (rt *engine) scroll(dx, dy, rawX, rawY float32, mods Modifiers, precise, momentum bool) (took, sideways bool) {
 	chain := rt.appendHitChain(rt.chain[:0], rt.pointerX, rt.pointerY)
 	rt.chain = chain[:0]
 	// From the innermost element out, the first handling its input to
@@ -970,10 +973,23 @@ func (rt *engine) scroll(dx, dy float32, mods Modifiers, precise, momentum bool)
 	// only when no handler takes it, so a handler around one, as a canvas
 	// that zooms with Ctrl and the wheel, still sees it first.
 	ev := InputEvent{Kind: InputScroll, DX: dx, DY: dy, Mods: mods, Precise: precise, Momentum: momentum}
+	free := ev
+	free.DX, free.DY = rawX, rawY
 	for _, id := range chain {
-		if s := rt.states[id]; s != nil && s.input != nil && s.flags&flagDisabled == 0 && rt.deliver(s, ev) {
+		s := rt.states[id]
+		if s == nil || s.input == nil || s.flags&flagDisabled != 0 {
+			continue
+		}
+		if s.scrollFreely {
+			if rt.deliver(s, free) {
+				return true, true
+			}
+		} else if (dx != 0 || dy != 0) && rt.deliver(s, ev) {
 			return true, true
 		}
+	}
+	if dx == 0 && dy == 0 {
+		return false, false
 	}
 	// Shift turns the wheel sideways: down is toward the end, which is
 	// to the left right to left.
