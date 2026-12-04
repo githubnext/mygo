@@ -56,6 +56,27 @@ func (w *widgetTextInput) publish() {
 	w.rt.blinkStart = w.rt.now()
 }
 
+// hasPendingTextInput reports whether any text field has queued input or a
+// native edit not yet committed by a build.
+func (rt *engine) hasPendingTextInput() bool {
+	for _, s := range rt.states {
+		if ed := s.editor; ed != nil && (len(ed.queue) > 0 || ed.nativeDirty || ed.bufferDirty) {
+			return true
+		}
+	}
+	return false
+}
+
+// drainTextInput takes every text field's input still queued, as a query would
+// (prepare), so a final build commits it.
+func (rt *engine) drainTextInput() {
+	for _, s := range rt.states {
+		if s.editor != nil && s.editor.client != nil {
+			s.editor.client.prepare()
+		}
+	}
+}
+
 // A navigation key may precede another native callback without a frame.
 // Drain the widget's queue before queries too, so every callback sees the
 // latest selection. Reentrant native queries must not process it twice.

@@ -932,7 +932,14 @@ func (h *windowHost) fit() bool {
 }
 
 func (h *windowHost) detach() {
+	// What was typed into a text field and not yet taken by a frame reaches its bound value before the window goes:
+	// an app that keeps what's written as it closes (a draft) read the value without it.
+	wasDetached := h.detached
 	h.detached = true
+	if !wasDetached && !h.rt.inFrame && h.last != nil && h.rt.hasPendingTextInput() {
+		h.rt.drainTextInput()
+		h.rt.runFrame()
+	}
 	if h.stopFonts != nil {
 		h.stopFonts()
 	}
@@ -952,6 +959,9 @@ func (h *windowHost) detach() {
 }
 
 func (h *windowHost) requestFrame() {
+	if h.detached {
+		return
+	}
 	h.frameAsked, h.unshown = true, false
 	h.conn.Surface.RequestFrame()
 }
