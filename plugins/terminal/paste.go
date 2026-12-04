@@ -299,6 +299,13 @@ func (t *Terminal) readsClipboard() bool {
 // a shell takes them as arguments and an agent as files it attaches. A
 // program that reads the clipboard itself (mode 5522) is offered them as a
 // file list too, when the paths make one.
+// DropFiles pastes paths as files dropped on the terminal paste them:
+// each quoted for the shell (or the program) running in it, a space
+// between, with the files themselves for a program that reads the
+// clipboard. For an app whose own element takes a drop over the
+// terminal's view.
+func (t *Terminal) DropFiles(paths []string) { t.dropFiles(paths) }
+
 func (t *Terminal) dropFiles(paths []string) {
 	if len(paths) == 0 {
 		return

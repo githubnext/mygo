@@ -1049,6 +1049,32 @@ func (t *Tester) DropFiles(x, y float32, paths ...string) bool {
 	return taken
 }
 
+// DragDataOver drags d from another app over (x, y), as from a browser's
+// address bar or Finder, without dropping it, and reports whether an
+// element takes it there (DropData, DataDragOver).
+func (t *Tester) DragDataOver(x, y float32, d transfer.Data) bool {
+	taken := t.rt.event(platform.SurfaceEvent{Kind: platform.DataDragOver, X: float64(x), Y: float64(y), Drag: testDataDrag(d)})
+	t.settle()
+	return taken
+}
+
+// DropData drags d from another app over (x, y) and drops it there, and
+// reports whether an element took it (DropData).
+func (t *Tester) DropData(x, y float32, d transfer.Data) bool {
+	t.DragDataOver(x, y, d)
+	taken := t.rt.event(platform.SurfaceEvent{Kind: platform.DataDrop, X: float64(x), Y: float64(y), Drag: testDataDrag(d)})
+	t.settle()
+	return taken
+}
+
+// testDataDrag is a native drag of d from another app, offering its
+// formats to copy, as a backend reports one.
+func testDataDrag(d transfer.Data) *platform.DataDragEvent {
+	formats := d.Formats()
+	return &platform.DataDragEvent{Offer: transfer.Offer{Formats: formats, Operations: transfer.Copy},
+		Data: d, HasFiles: slices.Contains(formats, transfer.FileList)}
+}
+
 // Wheel scrolls by dx, dy DIPs with the pointer at (x, y), as a notch of
 // a mouse wheel does: a scroll container glides there over a moment,
 // which advancing the clock (Advance) shows.
