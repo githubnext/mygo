@@ -454,7 +454,10 @@ func (s *surface) RequestFrame() {
 	// a pass of the run loop: drawn at once each (drawSoon), the frames of
 	// a view that asks for one in each would keep the backend's queue from
 	// ever emptying, and the main thread in it.
-	if s.link != 0 && sendBool(s.w.win, "isVisible") {
+	// A covered window that draws all the same (MYGO_DRAW_COVERED) gets no
+	// ticks: the link ticks only while some of the window shows, and a
+	// frame left to it would never draw. Its frames come from the timer.
+	if s.link != 0 && sendBool(s.w.win, "isVisible") && !s.drawsCovered() {
 		switch {
 		case s.linkRunning:
 			s.due = true
@@ -644,6 +647,14 @@ func (s *surface) visible() bool {
 		return true
 	}
 	return sendInt(s.w.win, "occlusionState")&occlusionStateVisible != 0
+}
+
+// drawsCovered reports whether the window is covered and draws all the same
+// (MYGO_DRAW_COVERED=1): visible says it shows, but the display link,
+// which ticks only while some of it does, gives it no frames.
+func (s *surface) drawsCovered() bool {
+	const occlusionStateVisible = 1 << 1
+	return drawCovered && s.visible() && sendInt(s.w.win, "occlusionState")&occlusionStateVisible == 0
 }
 
 // refresh returns the time between two refreshes of the window's display.
