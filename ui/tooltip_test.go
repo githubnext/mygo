@@ -41,10 +41,10 @@ func TestTooltipBase(t *testing.T) {
 	if r := tip.Bounds(); r.Y+r.H > s.Y+0.5 || abs32(r.X+r.W/2-(s.X+s.W/2)) > 0.5 {
 		t.Errorf("the tip is at %v, not above the anchor %v", r, s)
 	}
-	// Moving to the next one shows its tip at once.
+	// Moving to the next one shows its tip after tooltipSwitch (120 ms).
 	o, _ := tt.Find("open")
 	tt.Move(o.X+o.W/2, o.Y+o.H/2)
-	tick(16 * time.Millisecond)
+	tick(150 * time.Millisecond)
 	if !tt.HasText("Opens a file") || tt.HasText("Saves the file") {
 		t.Errorf("moving along: texts %q", tt.Texts())
 	}

@@ -361,6 +361,7 @@ var elementChains = map[string]bool{
 	"RowWidth":             true,
 	"Rows":                 true,
 	"Scale":                true,
+	"ScrollFreely":         true,
 	"ScrollIntoView":       true,
 	"ScrollSnap":           true,
 	"ScrollWith":           true,
