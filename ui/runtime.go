@@ -488,11 +488,16 @@ type engine struct {
 	// that an event other than a frame's came since the last frame built.
 	// aheadDone tells that the frame asked for the next ahead, or found
 	// it should not (frameAhead).
-	animating  bool
-	aheadDone  bool
-	repainting bool
-	repaintAt  time.Time
-	redraw     bool
+	animating bool
+	aheadDone bool
+	// looping is set as a frame builds when a Loop runs, an animation with no
+	// end, which asks for frames as animating does; loopOnly tells that the
+	// last frame asked for the next only for loops, so automation's settle
+	// (FramePending) doesn't wait on a pulse that never stops.
+	looping, loopOnly bool
+	repainting        bool
+	repaintAt         time.Time
+	redraw            bool
 	// lookDue tells that the frame asked for since the last one only
 	// paints the last frame's elements again (repaintFrame), whole, for
 	// the elements whose look follows their hover as they paint (setHover,
@@ -804,7 +809,7 @@ func (rt *engine) runFrame() {
 	rt.paths.switching, rt.paths.spill.last = false, false
 	rt.gen = rt.text.Generation()
 	rt.painted = [3]float32{w, h, scale}
-	rt.animating, rt.repainting, rt.repaintAt = false, false, time.Time{}
+	rt.animating, rt.looping, rt.repainting, rt.repaintAt = false, false, false, time.Time{}
 	rt.aheadDone = false
 	rt.repaintRate, rt.repaintFull, rt.untracked = 0, false, false
 	rt.routeKeys()
@@ -1058,7 +1063,7 @@ func (rt *engine) runFrame() {
 // coalesces; rt.animating, once set, stays set to the frame's end, so this
 // asks for no frame that next would not.
 func (rt *engine) frameAhead() {
-	if !rt.inFrame || rt.aheadDone || !rt.animating {
+	if !rt.inFrame || rt.aheadDone || !rt.animating && !rt.looping {
 		return
 	}
 	rt.aheadDone = true
@@ -1097,11 +1102,12 @@ func (rt *engine) frameTime() time.Time {
 // the animation frames of windows out of sight.
 func (rt *engine) next() {
 	rt.redraw, rt.repaintDue, rt.held = false, time.Time{}, false
-	moving := rt.animating || rt.repainting || !rt.repaintAt.IsZero()
+	moving := rt.animating || rt.looping || rt.repainting || !rt.repaintAt.IsZero()
+	rt.loopOnly = rt.looping && !rt.animating && !rt.repainting && rt.repaintAt.IsZero()
 	switch {
 	case moving && rt.host.occluded():
 		rt.held = true
-	case rt.animating:
+	case rt.animating || rt.looping:
 		rt.pace(0)
 		rt.askBuild()
 	case rt.repainting:

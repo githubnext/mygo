@@ -79,7 +79,10 @@ func (e *node) Loop(key any, period time.Duration, ease Easing) float32 {
 		a = &anim{start: now}
 		st.anims[key] = a
 	}
-	e.c.AnimationFrame()
+	// A frame like any animation's, but one settling (automation's) doesn't
+	// wait for: a loop has no end.
+	e.c.rt.looping = true
+	e.c.rt.frameAhead()
 	p := max(period, time.Millisecond)
 	t := float32(now.Sub(a.start)%p) / float32(p)
 	return ease(t)

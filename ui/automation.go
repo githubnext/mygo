@@ -47,7 +47,9 @@ func (a automated) FramePending() bool {
 	case h.occluded():
 		return h.waitsOutOfSight()
 	}
-	return h.frameAsked
+	// A frame asked for only by a Loop (a pulse, a spinner) is no change
+	// still to come: it asks again forever.
+	return h.frameAsked && !h.rt.loopOnly
 }
 
 // Settle builds the frame that waits to build in a window none of which
