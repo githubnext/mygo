@@ -4,6 +4,7 @@ package darwin
 
 import (
 	"strings"
+	"time"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
@@ -20,19 +21,21 @@ type Backend struct {
 	source   uintptr
 	mainLoop uintptr
 
-	// background tells that the app stays behind the active app until it
-	// becomes active, as the user clicks it: showing or focusing a window,
-	// a sheet, a dialog, a popover, Quick Look or the About panel does not
-	// activate it (activateShowing). It is AppOptions.Background, and a
-	// bundle Launch Services launched without activating it (open -g, a
-	// login item) is in it too. While it is not the active app,
-	// ShowInactive orders windows in behind the active app's. Main thread
-	// only.
-	background bool
-	// keepBehind is AppOptions.Background: as background, and App.Activate
-	// and a menu bar popover do not activate the app either (activate).
-	// Main thread only.
+	// mayFront tells that the app came to the front as it launched (a
+	// bundle opened with open, a plain executable not launched to stay
+	// behind) and has not left it since: until it resigns active, or
+	// launchFrontFor after it finished launching, what it shows comes in
+	// front and activates it while the activation Launch Services or
+	// activate asked for is still on its way. Otherwise the app shows
+	// nothing in front of another app (behind.go). Main thread only.
+	mayFront bool
+	// keepBehind is AppOptions.Background: App.Activate and a menu bar
+	// popover do not activate the app either (activate) until the user
+	// brings it forward. Main thread only.
 	keepBehind bool
+	// keyOnActivate is the window the app focused while it was behind
+	// another app, made key as it becomes active (keyOnActivated).
+	keyOnActivate id
 
 	// Lookup tables for Objective-C callbacks. Main thread only.
 	byDelegate map[id]*window
@@ -126,7 +129,7 @@ func activationPolicy(p string) uintptr {
 
 func (b *Backend) Init(h platform.AppHandler, opts platform.AppOptions) error {
 	b.h = h
-	b.background, b.keepBehind = opts.Background, opts.Background
+	b.keepBehind = opts.Background
 	theBackend = b
 	registerClasses()
 
@@ -326,15 +329,15 @@ func registerAppDelegate() {
 			if inBundle() {
 				// A bundle is left where Launch Services put it: in front
 				// for open, behind for open -g, until the user activates it.
-				// Should it activate it after this, as it shows it, it
-				// becomes active and leaves the background.
-				if !sendBool(b.app, "isActive") {
-					b.background = true
-				}
+				b.mayFront = sendBool(b.app, "isActive")
 			} else if send(b.app, "activationPolicy") == nsApplicationActivationPolicyRegular {
 				// Plain executables (go run) do not come to the front on
 				// their own.
+				b.mayFront = !b.keepBehind
 				b.activate()
+			}
+			if b.mayFront {
+				time.AfterFunc(launchFrontFor, func() { b.runOnMain(func() { b.mayFront = false }) })
 			}
 			b.h.Ready()
 		}),
@@ -377,10 +380,12 @@ func registerAppDelegate() {
 			return true
 		}),
 		method("applicationDidBecomeActive:", func(self id, _ objc.SEL, n id) {
-			theBackend.background, theBackend.keepBehind = false, false
+			theBackend.keepBehind = false
+			theBackend.keyOnActivated()
 			theBackend.h.DidBecomeActive()
 		}),
 		method("applicationDidResignActive:", func(self id, _ objc.SEL, n id) {
+			theBackend.mayFront = false
 			theBackend.h.DidResignActive()
 		}),
 		method("application:openURLs:", func(self id, _ objc.SEL, app id, urls id) {
@@ -446,12 +451,20 @@ func (b *Backend) activate() {
 }
 
 // activateShowing brings the app to the front as it shows or focuses
-// something, unless it is in the background (Backend.background).
+// something, only while it is there already, or launched there and may
+// still be on its way (inFront). Nothing the app does by itself brings it
+// in front of another app (behind.go).
 func (b *Backend) activateShowing() {
-	if !b.background {
+	if b.inFront() {
 		send(b.app, "activateIgnoringOtherApps:", 1)
+	} else {
+		traceBehind("activate")
 	}
 }
+
+// inFront tells that what the app shows may come in front: it is the
+// front app, or it launched there (mayFront).
+func (b *Backend) inFront() bool { return b.mayFront || b.frontmost() }
 
 // inBundle tells that the app runs from an app bundle, which Launch
 // Services launched, rather than as a plain executable.
