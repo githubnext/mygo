@@ -266,7 +266,7 @@ func (a *Application) prepareQuit() bool {
 	if a.quitting {
 		return false
 	}
-	before := &QuitEvent{}
+	before := &QuitEvent{Relaunch: a.relaunch}
 	fire1(&a.onBeforeQuit, before)
 	if before.prevented {
 		fire(&a.onQuitCanceled)
@@ -280,7 +280,7 @@ func (a *Application) prepareQuit() bool {
 			return false
 		}
 	}
-	will := &QuitEvent{}
+	will := &QuitEvent{Relaunch: a.relaunch}
 	fire1(&a.onWillQuit, will)
 	if will.prevented {
 		a.quitting = false
