@@ -1609,6 +1609,13 @@ type Secrets interface {
 	DeleteSecret(service, account string) error
 }
 
+// NoUISecrets is what a Secrets that can promise no UI also has: the same calls, failing where the store would ask
+// the user anything (to unlock it, to let this app read an item, that there's no keychain) rather than asking.
+type NoUISecrets interface {
+	SetSecretNoUI(service, account string, secret []byte) error
+	SecretNoUI(service, account string) ([]byte, error)
+}
+
 // TrayHandler receives tray icon events.
 type TrayHandler interface {
 	Clicked()
