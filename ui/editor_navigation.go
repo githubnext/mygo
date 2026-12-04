@@ -63,7 +63,8 @@ func (ed *editor) wants(k keyEvent) bool {
 		}
 		return m == Alt && platform.MacKeys
 	case KeyEnter:
-		return m == 0
+		// Alt+Enter breaks a text area's line too, as in macOS's text views.
+		return m == 0 || m == Alt && ed.multiline
 	case KeyTab, KeyEscape:
 		return false
 	case KeyF1, KeyF2, KeyF3, KeyF4, KeyF5, KeyF6, KeyF7, KeyF8, KeyF9, KeyF10, KeyF11, KeyF12, KeyBack, KeyForward:
