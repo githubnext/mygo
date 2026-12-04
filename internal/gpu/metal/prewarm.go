@@ -39,10 +39,11 @@ func Prewarm() {
 		warm.making = r // before the goroutine: takeWarm reads it
 		go func() {
 			defer close(warm.done)
+			// Metal and the runtime load first: pool calls objc_autoreleasePoolPush, which load looks up.
+			if load() != nil {
+				return
+			}
 			pool(func() {
-				if load() != nil {
-					return
-				}
 				if r.init() != nil {
 					release(&r.device)
 					return
