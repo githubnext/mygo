@@ -667,6 +667,10 @@ func (r *Renderer) initGPU() error {
 
 // makePipelines makes the pipelines of f's format, or none.
 func (r *Renderer) makePipelines(f *formatState) (err error) {
+	if r.takeWarm(f) {
+		r.startPipelines(f)
+		return nil
+	}
 	if r.lib == 0 {
 		var errObj id
 		var lib id
