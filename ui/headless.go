@@ -88,8 +88,12 @@ type headless struct {
 	// reading runs once as the clipboard is next read, as GTK's nested
 	// event loop may draw a frame then.
 	reading func()
-	// last is the scene of the last frame, which tests inspect.
+	// last is the scene of the last frame, which tests inspect. drawn
+	// tells that img shows it: a frame is rasterized only when its pixels
+	// are read (image), as most frames of a test never are, and drawing
+	// them all on the CPU was most of a UI test suite's time.
 	last        *scene.Scene
+	drawn       bool
 	dragData    transfer.Data
 	dragLocal   any
 	dragOptions transfer.DragOptions
@@ -125,8 +129,7 @@ func (h *headless) textSystem() *text.System {
 	return h.text
 }
 func (h *headless) present(s *scene.Scene) {
-	h.last = s
-	h.img.Render(s)
+	h.last, h.drawn = s, false
 }
 func (h *headless) afterTimer(at time.Time) {
 	h.afterAt = at
@@ -256,6 +259,12 @@ func (h *headless) placeGlass([]platform.GlassPlacement)           {}
 func (h *headless) tabIntoWebView(v NativeWebView, back bool)      { h.tabbedInto, h.tabbedBack = v, back }
 func (h *headless) platformWebView(NativeWebView) platform.WebView { return nil }
 func (h *headless) image() *image.RGBA {
+	if !h.drawn && h.last != nil {
+		// The engine builds each frame into the same scene, so last is
+		// the newest frame presented: what a window would show now.
+		h.img.Render(h.last)
+		h.drawn = true
+	}
 	m := &h.img.Image
 	return &image.RGBA{Pix: m.RGBA(), Stride: 4 * m.W, Rect: image.Rect(0, 0, m.W, m.H)}
 }
