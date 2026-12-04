@@ -364,6 +364,16 @@ func (w *window) TabInto(back bool) {
 	})
 }
 
+// ReleaseKeyboard gives the content the keyboard back when the web view, or
+// a view in it, has it (mygo.WebView.Unfocus).
+func (w *window) ReleaseKeyboard() {
+	s := w.host.surface
+	if s == nil || w.host.closed || !w.hasKeyboard() {
+		return
+	}
+	send(w.win, "makeFirstResponder:", uintptr(s.view))
+}
+
 // tabOut gives the content the keyboard back as Tab leaves the page of the
 // web view w past its last element, or Shift+Tab past its first.
 func (w *window) tabOut(back bool) {
