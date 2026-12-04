@@ -99,6 +99,7 @@ func (v *Content) AttachContent(conn *surface.Conn) {
 		rt.changed()
 	}
 	conn.Capture = h.capture
+	conn.CaptureSettled = h.captureSettled
 	conn.Detach = h.detach
 	if conn.ContentSize != nil && conn.FitWidth != nil {
 		rt.fit = newFitter(conn.FitWidth, conn.ContentSize)
@@ -898,6 +899,34 @@ func (h *windowHost) capture() (int, int, []byte) {
 	if h.last == nil || h.rt.held || h.frameAsked && !h.unshown || atlasGenerations(h.last) != h.rt.atlases {
 		h.rt.runFrame()
 	}
+	s := h.last
+	if s == nil {
+		return 0, 0, nil
+	}
+	var img raster.Image
+	img.Resize(s.Width, s.Height)
+	raster.Render(&img, s)
+	return img.W, img.H, img.RGBA()
+}
+
+// captureSettled builds a frame for the capture and renders it: the
+// content as it would rest, without what passes over it. Nothing is under
+// the pointer (no hover, no tooltip), the values that animate go to their
+// targets (as DisableAnimations), the copies of elements leaving with an
+// Exit are left out, and the view reads Capturing to leave out its own
+// passing things. The window then builds its next frame anew, with the
+// hover back; what the capture settled stays settled.
+func (h *windowHost) captureSettled() (int, int, []byte) {
+	rt := h.rt
+	if rt.inFrame || rt.closed {
+		return h.capture()
+	}
+	hover := rt.hover
+	rt.hover, rt.capturing = nil, true
+	rt.instantFrame = rt.frame + 1
+	rt.runFrame()
+	rt.hover, rt.capturing = hover, false
+	rt.requestFrame()
 	s := h.last
 	if s == nil {
 		return 0, 0, nil

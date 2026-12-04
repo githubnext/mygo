@@ -195,6 +195,10 @@ func (rt *engine) buildTooltips(c *context) {
 // keyboard, whichever came last.
 func (rt *engine) showTooltip(c *context) uint64 {
 	t := &rt.tips
+	if rt.capturing {
+		// Window.CaptureSettled: no tip, and the tips' timing as it was.
+		return 0
+	}
 	if t.frame == rt.frame && t.pass == rt.pass {
 		return t.shown
 	}

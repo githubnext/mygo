@@ -207,16 +207,24 @@ func (w *Window) contentChanged() {
 	}
 }
 
-// captureContent renders the Content into a PNG image.
-func (w *Window) captureContent() ([]byte, error) {
+// captureContent renders the Content into a PNG image: as it is, or a
+// frame built for it as it rests (settled, CaptureSettled).
+func (w *Window) captureContent(settled bool) ([]byte, error) {
 	var (
 		width, height int
 		pix           []byte
 	)
 	ok := false
 	onMain(func() {
-		if w.conn != nil && w.conn.Capture != nil {
-			width, height, pix = w.conn.Capture()
+		if w.conn == nil {
+			return
+		}
+		capture := w.conn.Capture
+		if settled && w.conn.CaptureSettled != nil {
+			capture = w.conn.CaptureSettled
+		}
+		if capture != nil {
+			width, height, pix = capture()
 			ok = true
 		}
 	})

@@ -120,6 +120,10 @@ type Conn struct {
 	LocaleChanged func()
 	// Capture renders the content as it is now into premultiplied RGBA.
 	Capture func() (width, height int, rgba []byte)
+	// CaptureSettled renders a frame built for the capture as the content
+	// would rest: nothing hovered, no tooltip, every animation at its end
+	// and no copies of elements leaving (Window.CaptureSettled).
+	CaptureSettled func() (width, height int, rgba []byte)
 	// ToggleDevTools opens or closes the content's inspector, for the
 	// Toggle Developer Tools menu item, when DevTools is set.
 	ToggleDevTools func()

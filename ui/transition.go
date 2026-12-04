@@ -1003,6 +1003,13 @@ func (rt *engine) animateExits(root *node, now time.Time, still, instant bool) {
 		}
 		going = append(going, exit{id, r, p})
 	}
+	if rt.capturing {
+		// Window.CaptureSettled shows none of the copies, which go on
+		// leaving in the frames after it.
+		clear(going)
+		rt.going = going[:0]
+		return
+	}
 	// The copies go under their parents in the order the elements had,
 	// not the map's, which changes from run to run: an insertion sort, as
 	// few go at once.

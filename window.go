@@ -1975,7 +1975,7 @@ func (p *Page) Print() { p.w.page(platform.Window.Print) }
 // the window closes before the screenshot is ready.
 func (w *Window) CapturePage() ([]byte, error) {
 	if w.content {
-		return w.captureContent()
+		return w.captureContent(false)
 	}
 	type result struct {
 		png []byte
@@ -2002,6 +2002,20 @@ func (w *Window) CapturePage() ([]byte, error) {
 		off()
 	}
 	return r.png, r.err
+}
+
+// CaptureSettled returns a PNG screenshot of the window as it rests, for a
+// report about what it shows (a bug report's picture): for a window
+// showing Content, a frame built for the capture with nothing under the
+// pointer (no hover, no tooltip), every animation at its end, no copies of
+// elements leaving, and what the view leaves out while ui's
+// Context.Capturing reports true. The window's next frame is built anew,
+// with the hover back. A page window's is CapturePage's.
+func (w *Window) CaptureSettled() ([]byte, error) {
+	if w.content {
+		return w.captureContent(true)
+	}
+	return w.CapturePage()
 }
 
 var errDestroyed = errors.New("mygo: window has been destroyed")

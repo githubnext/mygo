@@ -696,6 +696,12 @@ func (rt *engine) instant() bool { return rt.instantFrame == rt.frame && rt.fram
 // frames where its animations are disabled.
 func (c *context) Instant() bool { return c.rt.instant() }
 
+// Capturing reports whether this frame is built for Window.CaptureSettled,
+// a picture of the window as it rests: views leave out what only passes
+// over it, as a toast or a menu held up by a key, which the capture
+// should not show.
+func (c *context) Capturing() bool { return c.rt.capturing }
+
 // After asks for another frame after d, for something that changes with
 // time, such as a clock.
 func (c *context) After(d time.Duration) { c.rt.scheduleAt(c.now.Add(d)) }

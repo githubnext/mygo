@@ -325,6 +325,9 @@ type engine struct {
 	matches matcher
 	// instantFrame is the frame that DisableAnimations shows at once.
 	instantFrame uint64
+	// capturing is set while the frame built for Window.CaptureSettled
+	// builds (Context.Capturing).
+	capturing bool
 	// paints counts the frames painted, those painting the last frame's
 	// elements again included.
 	paints uint64

@@ -345,6 +345,18 @@ func (_handle *Context) Announce(text string) {
 	_ctx.Announce(text)
 }
 
+// Capturing reports whether this frame is built for Window.CaptureSettled,
+// a picture of the window as it rests: views leave out what only passes
+// over it, as a toast or a menu held up by a key, which the capture
+// should not show.
+func (_handle *Context) Capturing() bool {
+	_ctx := _handle.build()
+	if _ctx == nil {
+		return false
+	}
+	return _ctx.Capturing()
+}
+
 // CloseToast closes the toast with id, or every toast when id is empty,
 // and runs their OnClose.
 func (_handle *Context) CloseToast(id string) {
