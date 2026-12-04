@@ -86,6 +86,16 @@ func (secrets) Secret(service, account string) ([]byte, error) {
 	return append([]byte(nil), unsafe.Slice(c.CredentialBlob, c.CredentialBlobSize)...), nil
 }
 
+// SetSecretNoUI is SetSecret: the Credential Manager never asks the user anything.
+func (s secrets) SetSecretNoUI(service, account string, secret []byte) error {
+	return s.SetSecret(service, account, secret)
+}
+
+// SecretNoUI is Secret: the Credential Manager never asks the user anything.
+func (s secrets) SecretNoUI(service, account string) ([]byte, error) {
+	return s.Secret(service, account)
+}
+
 func (secrets) DeleteSecret(service, account string) error {
 	if r, _, err := procCredDeleteW.Call(uintptr(unsafe.Pointer(credTarget(service, account))), credTypeGeneric, 0); r == 0 {
 		if err := credErr("delete", err); !errors.Is(err, platform.ErrSecretNotFound) {

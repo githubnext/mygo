@@ -14,6 +14,8 @@ import (
 type SecretsModule struct {
 	// service is the store's service, "" for the app's identifier.
 	service string
+	// noUI: Get and Set never show the user anything (NoUI).
+	noUI bool
 }
 
 // Secrets keeps small secrets in the system's credential store: the
@@ -69,7 +71,27 @@ const maxSecretKeyLen = 256
 // is the app's.
 //
 //	token, err := mygo.Secrets.Service("MyApp").Get("refresh-token") // keytar.getPassword("MyApp", "refresh-token")
-func (SecretsModule) Service(service string) SecretsModule { return SecretsModule{service: service} }
+func (s SecretsModule) Service(service string) SecretsModule {
+	return SecretsModule{service: service, noUI: s.noUI}
+}
+
+// NoUI returns Secrets whose Get and Set never show the user anything: where the store would ask (on macOS, to
+// unlock the keychain, to let a rebuilt app read what it stored, or that there's no keychain at all, as in a HOME
+// of its own), they fail instead, with an error. Where a store can't promise that (the Secret Service on Linux,
+// which may ask to unlock the keyring; browsers), they fail with an error for which errors.Is(err,
+// errors.ErrUnsupported) holds. For a secret the app can do without, or keep elsewhere, when the store would have
+// to ask: a key it reads at launch, a copy run by a script or a test.
+//
+//	key, err := mygo.Secrets.NoUI().Get("seal-key")
+func (s SecretsModule) NoUI() SecretsModule { return SecretsModule{service: s.service, noUI: true} }
+
+// noUIStore is the backend's store without UI, or an error when it can't promise that.
+func noUIStore() (platform.NoUISecrets, error) {
+	if n, ok := backend().Secrets().(platform.NoUISecrets); ok {
+		return n, nil
+	}
+	return nil, fmt.Errorf("this platform's secret store can't promise to ask nothing: %w", errors.ErrUnsupported)
+}
 
 // serviceName returns the store's service, after checking it.
 func (s SecretsModule) serviceName() (string, error) {
@@ -90,6 +112,13 @@ func (s SecretsModule) Set(key string, value []byte) error {
 	if len(value) > MaxSecretSize {
 		return fmt.Errorf("mygo: secret %q has %d bytes, more than MaxSecretSize (%d)", key, len(value), MaxSecretSize)
 	}
+	if s.noUI {
+		n, err := noUIStore()
+		if err != nil {
+			return wrapSecretErr(err)
+		}
+		return wrapSecretErr(n.SetSecretNoUI(service, key, value))
+	}
 	return offMain(func() error { return wrapSecretErr(backend().Secrets().SetSecret(service, key, value)) })
 }
 
@@ -102,6 +131,14 @@ func (s SecretsModule) Get(key string) ([]byte, error) {
 	type result struct {
 		v   []byte
 		err error
+	}
+	if s.noUI {
+		n, err := noUIStore()
+		if err != nil {
+			return nil, wrapSecretErr(err)
+		}
+		v, err := n.SecretNoUI(service, key)
+		return v, wrapSecretErr(err)
 	}
 	r := offMain(func() result {
 		v, err := backend().Secrets().Secret(service, key)
