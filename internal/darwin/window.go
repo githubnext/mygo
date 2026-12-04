@@ -144,6 +144,8 @@ type window struct {
 	closed        bool
 	sheet         bool
 	trafficLights *platform.Point
+	// hiddenButtons is the minimize and zoom buttons ShowWindowButtons hid, shown again in full screen.
+	hiddenButtons [2]bool
 	// surface shows the content MyGo draws, in place of the web view.
 	surface *surface
 	// webViews are the web views under the surface (webview.go), and host
@@ -1911,6 +1913,30 @@ func (w *window) Close() {
 	send(w.win, "close")
 }
 
+// ShowWindowButtons hides or shows the minimize and zoom buttons (close
+// always shows): hidden, AppKit gives their clicks and hovers to the content.
+func (w *window) ShowWindowButtons(minimize, zoom bool) {
+	if w.closed || !w.hiddenTitleBar() || w.opts.HideWindowButtons {
+		return
+	}
+	w.hiddenButtons = [2]bool{!minimize, !zoom}
+	if w.IsFullScreen() {
+		return // full screen's title bar shows them all
+	}
+	w.applyWindowButtons(w.hiddenButtons)
+}
+
+func (w *window) applyWindowButtons(hidden [2]bool) {
+	for i, h := range hidden {
+		if btn := send(w.win, "standardWindowButton:", uintptr(i+1)); btn != 0 {
+			send(btn, "setHidden:", boolArg(h))
+		}
+	}
+	// AppKit lays the title bar out again when a button hides or shows, now and on its next pass.
+	w.layoutTrafficLights()
+	w.b.post(w.layoutTrafficLights)
+}
+
 // layoutTrafficLights puts the top-left corner of the close button at the
 // requested position, and the other buttons after it, in a title bar that
 // leaves as much room below them as above. AppKit lays the title bar out
@@ -2810,6 +2836,7 @@ func registerWindowClasses() {
 			}),
 			method("windowDidEnterFullScreen:", func(self id, _ objc.SEL, n id) {
 				if w := b().windowFor(self); w != nil {
+					w.applyWindowButtons([2]bool{})
 					w.h.EnteredFullScreen()
 					if w.hiddenTitleBar() {
 						w.h.TitleBarChanged() // the traffic lights hid
@@ -2819,7 +2846,7 @@ func registerWindowClasses() {
 			method("windowDidExitFullScreen:", func(self id, _ objc.SEL, n id) {
 				if w := b().windowFor(self); w != nil {
 					w.leftFullScreen()
-					w.layoutTrafficLights()
+					w.applyWindowButtons(w.hiddenButtons)
 					w.h.LeftFullScreen()
 					if w.hiddenTitleBar() {
 						w.h.TitleBarChanged()

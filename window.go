@@ -1179,6 +1179,20 @@ func (w *Window) ToggleMaximize() {
 	})
 }
 
+// ShowWindowButtons shows or hides the window's own minimize and zoom
+// buttons in a window with a hidden title bar (macOS), its close button
+// always shown, as an app shows them only when its layout has room for them
+// or the pointer comes to them. Hidden, a button takes no clicks or hovers:
+// the page under it gets them. It does nothing where the window's buttons
+// are the desktop's (Linux, Windows) or hidden (HideWindowButtons).
+func (w *Window) ShowWindowButtons(minimize, zoom bool) {
+	w.do(func(n platform.Window) {
+		if s, ok := n.(platform.WindowButtonsShower); ok {
+			s.ShowWindowButtons(minimize, zoom)
+		}
+	})
+}
+
 // IsMaximized reports whether the window is maximized.
 func (w *Window) IsMaximized() bool { return get(w, platform.Window.IsMaximized) }
 

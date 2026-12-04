@@ -230,6 +230,14 @@ type WindowButtonsBackend interface {
 	WindowButtons() (start, end []string)
 }
 
+// WindowButtonsShower is a window whose system window buttons can be hidden
+// and shown one by one (macOS: minimize and zoom, with close always shown).
+// Hidden, a button takes no clicks or hovers: the page under it gets them.
+// Main thread only.
+type WindowButtonsShower interface {
+	ShowWindowButtons(minimize, zoom bool)
+}
+
 // ExitBackend releases what the native application must not take into the
 // process's exit (Windows: its windows, whose window procedure is Go's and
 // cannot run once the process exits). The app calls Exiting once, on the
