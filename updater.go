@@ -514,7 +514,10 @@ if [ -n "$relaunch" ]; then exec /usr/bin/open "$@"; fi
 // it has installed the update, with args, reporting whether there is one.
 func relaunchUpdated(args []string) bool {
 	p := pendingUpdate.Load()
-	return p != nil && os.WriteFile(filepath.Join(p.work, "relaunch"), []byte(setArgs(append(relaunchOpenFlags(), openArgs(p.target, args)...))), 0o644) == nil
+	// -n: by then this instance has exited, so it changes nothing for the app alone; with another copy of the
+	// app running (the same bundle id elsewhere), open would bring that one forward instead.
+	flags := append([]string{"-n"}, relaunchOpenFlags()...)
+	return p != nil && os.WriteFile(filepath.Join(p.work, "relaunch"), []byte(setArgs(append(flags, openArgs(p.target, args)...))), 0o644) == nil
 }
 
 // openArgs returns the arguments of /usr/bin/open that open the app bundle
@@ -741,11 +744,38 @@ func openBundle(args []string) bool {
 // app again where this instance was: -g, behind the active app, unless
 // the app was active as Relaunch was called. Launch Services brings an
 // app it opens without -g to the front.
+//
+// Launch Services starts the app with its own environment, not this
+// instance's, so the variables MYGO_RELAUNCH_ENV names (comma-separated)
+// go with it as --env, and MYGO_RELAUNCH_ENV too, for the relaunch after
+// that: a copy of an app run on state of its own (another HOME, say) stays
+// on it across updates.
 func relaunchOpenFlags() []string {
+	var flags []string
 	if App.relaunchBehind {
-		return []string{"-g"}
+		flags = append(flags, "-g")
 	}
-	return nil
+	return append(flags, relaunchEnvFlags()...)
+}
+
+// relaunchEnvFlags are the --env flags of the variables MYGO_RELAUNCH_ENV
+// names that are set, and of MYGO_RELAUNCH_ENV itself.
+func relaunchEnvFlags() []string {
+	keep := os.Getenv("MYGO_RELAUNCH_ENV")
+	if keep == "" {
+		return nil
+	}
+	flags := []string{"--env", "MYGO_RELAUNCH_ENV=" + keep}
+	for _, name := range strings.Split(keep, ",") {
+		name = strings.TrimSpace(name)
+		if name == "" || name == "MYGO_RELAUNCH_ENV" || strings.Contains(name, "=") {
+			continue
+		}
+		if v, ok := os.LookupEnv(name); ok {
+			flags = append(flags, "--env", name+"="+v)
+		}
+	}
+	return flags
 }
 
 // cleanUpdateLeftovers removes what an update could not remove while the
