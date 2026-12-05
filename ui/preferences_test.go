@@ -167,6 +167,36 @@ func TestAnimateWithoutMotion(t *testing.T) {
 	}
 }
 
+func TestSetReduceMotionOverridesTheDesktop(t *testing.T) {
+	defer SetReduceMotion(ReduceMotionSystem)
+	target := float32(0)
+	var got float32
+	var prefs Preferences
+	tt := coreNewTester(func(c *context) {
+		prefs = c.Preferences()
+		got = coreBox(c).Size(10, 10).Animate("x", target, time.Second)
+	}, 200, 100)
+	SetReduceMotion(ReduceMotionOn)
+	target = 1
+	tt.Frame()
+	if !prefs.ReduceMotion || got != 1 {
+		t.Fatalf("ReduceMotionOn: ReduceMotion %v, Animate at %v; want true, 1", prefs.ReduceMotion, got)
+	}
+	tt.SetPreferences(Preferences{ReduceMotion: true})
+	SetReduceMotion(ReduceMotionOff)
+	target = 2
+	tt.Frame()
+	if prefs.ReduceMotion || got == 2 {
+		t.Fatalf("ReduceMotionOff under the desktop's Reduce Motion: ReduceMotion %v, Animate at %v; want false, moving", prefs.ReduceMotion, got)
+	}
+	SetReduceMotion(ReduceMotionSystem)
+	target = 3
+	tt.Frame()
+	if !prefs.ReduceMotion || got != 3 {
+		t.Fatalf("ReduceMotionSystem: ReduceMotion %v, Animate at %v; want the desktop's true, 3", prefs.ReduceMotion, got)
+	}
+}
+
 func TestOwnThemeIgnoresPreferences(t *testing.T) {
 	var accent Color
 	tt := coreNewTester(func(c *context) {

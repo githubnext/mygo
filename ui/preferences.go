@@ -1,6 +1,9 @@
 package ui
 
-import "os"
+import (
+	"os"
+	"sync/atomic"
+)
 
 // Preferences are settings of the desktop that the system's own controls
 // follow. The default theme follows them, and Animate follows
@@ -74,8 +77,48 @@ func (c *context) Preferences() Preferences { return c.rt.preferences() }
 // animation that each settle waits out.
 var reduceMotionForced = os.Getenv("MYGO_REDUCE_MOTION") == "1"
 
-// preferences returns the desktop's settings, read once until they change.
+// ReduceMotionMode is an app's own choice of motion, over the desktop's
+// (SetReduceMotion).
+type ReduceMotionMode int32
+
+const (
+	// ReduceMotionSystem follows the desktop's Reduce Motion: the default.
+	ReduceMotionSystem ReduceMotionMode = iota
+	// ReduceMotionOn asks for less motion whatever the desktop says.
+	ReduceMotionOn
+	// ReduceMotionOff moves in full whatever the desktop says.
+	ReduceMotionOff
+)
+
+// reduceMotionMode is the app's choice (SetReduceMotion).
+var reduceMotionMode atomic.Int32
+
+// SetReduceMotion sets Preferences.ReduceMotion for every window from the
+// app's own setting, as an app with a Reduce motion setting of its own
+// offers: ReduceMotionOn and ReduceMotionOff override the desktop, and
+// ReduceMotionSystem follows it again. Every animation that follows
+// ReduceMotion (Animate, transitions, scrolling, lists' moves) and
+// Context.Preferences follow it from the next frame; the app asks for that
+// frame (Window.Invalidate or a state change). MYGO_REDUCE_MOTION=1 still
+// wins. Safe from any goroutine.
+func SetReduceMotion(m ReduceMotionMode) { reduceMotionMode.Store(int32(m)) }
+
+// preferences returns the desktop's settings, read once until they change,
+// with the app's own motion over them (SetReduceMotion).
 func (rt *engine) preferences() Preferences {
+	p := rt.desktopPreferences()
+	switch ReduceMotionMode(reduceMotionMode.Load()) {
+	case ReduceMotionOn:
+		p.ReduceMotion = true
+	case ReduceMotionOff:
+		p.ReduceMotion = reduceMotionForced
+	}
+	return p
+}
+
+// desktopPreferences returns the desktop's settings, read once until they
+// change.
+func (rt *engine) desktopPreferences() Preferences {
 	if !rt.prefsKnown {
 		p := rt.host.preferences()
 		rt.prefs = Preferences{
