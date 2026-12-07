@@ -117,12 +117,13 @@ func TestViewCopyButton(t *testing.T) {
 	if got := tt.Clipboard(); got != "func main() {}\n" {
 		t.Errorf("copied %q", got)
 	}
-	if !tt.HasText("Copied") {
-		t.Errorf("no Copied in %q", tt.Texts())
+	// An icon button, named by its tooltip: Copy code, then Copied.
+	if _, ok := tt.AccessByRole(ui.RoleButton, "Copied"); !ok {
+		t.Error("the copy button is not named Copied once it copied")
 	}
 	tt.Advance(2 * time.Second)
-	if tt.HasText("Copied") || !tt.HasText("Copy") {
-		t.Errorf("two seconds later: %q", tt.Texts())
+	if _, ok := tt.AccessByRole(ui.RoleButton, "Copy code"); !ok {
+		t.Error("two seconds later, the copy button is not named Copy code")
 	}
 }
 

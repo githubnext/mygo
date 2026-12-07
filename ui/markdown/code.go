@@ -237,12 +237,20 @@ func (b *CodeBlockView) CopyButton() ui.Element {
 	th := &b.st.th
 	cs := b.cs
 	tx := l10n.In(c.Locale())
-	copyLabel, copiedLabel := tx.Copy(), tx.Copied()
-	btn := ui.Row().Style(style.Align(style.Center), style.Padding(th.em(0.2), th.em(0.45)), style.Radius(5), style.Gap(th.em(0.3)),
+	// An icon button: copy, then a check while it shows it copied; its
+	// words are its tooltip and accessible name, not a label beside it.
+	copyLabel, copiedLabel := tx.CopyCode(), tx.Copied()
+	tip := func() string {
+		if cs.copied.Get() {
+			return copiedLabel
+		}
+		return copyLabel
+	}
+	btn := ui.Row().Style(style.Align(style.Center), style.Padding(th.em(0.3)), style.Radius(5),
 		style.Cursor(style.CursorPointer), style.TextColor(th.Muted), style.FontSize(th.em(0.8)),
 		style.Hover(style.Background(th.Text.Alpha(0.08))),
 		style.Disabled(style.Opacity(0.5), style.Background(style.Transparent))).
-		Role(ui.RoleButton).Label(tx.CopyCode()).Focusable().Disabled(cs.open)
+		Role(ui.RoleButton).Label(tip).Tooltip(tip).Focusable().Disabled(cs.open)
 	var cancel func()
 	ui.OnCleanup(func() {
 		if cancel != nil {
@@ -263,12 +271,6 @@ func (b *CodeBlockView) CopyButton() ui.Element {
 			ui.Icon(checkIcon).Style(style.Width(size), style.Height(size))
 		}, func() {
 			ui.Icon(copyIcon).Style(style.Width(size), style.Height(size))
-		})
-		ui.Text(func() string {
-			if cs.copied.Get() {
-				return copiedLabel
-			}
-			return copyLabel
 		})
 	})
 }
