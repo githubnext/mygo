@@ -694,6 +694,10 @@ type SurfaceEvent struct {
 	Precise  bool
 	Momentum bool
 	Swipe    bool
+	// ScrollBegan marks a touchpad gesture's first scroll, where the
+	// platform says so (macOS's NSEventPhaseBegan); elsewhere a pause
+	// between scrolls starts one.
+	ScrollBegan bool
 	// Scale is PointerZoom's, and Rotation the radians clockwise two fingers
 	// turned since the last, on touch screens.
 	Scale, Rotation float64

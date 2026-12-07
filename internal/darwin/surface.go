@@ -914,6 +914,9 @@ func scrollWheel(s *surface, ev id) {
 	dx, dy := msgFloat(ev, sel("scrollingDeltaX")), msgFloat(ev, sel("scrollingDeltaY"))
 	precise := sendBool(ev, "hasPreciseScrollingDeltas")
 	momentum := sendInt(ev, "momentumPhase") != 0
+	// NSEventPhaseBegan: the fingers' first move, where a gesture locks to
+	// its axis (engine.lockScroll).
+	began := sendInt(ev, "phase")&1 != 0
 	if !precise {
 		// A mouse wheel scrolls by lines: 40 DIPs, as in browsers.
 		dx, dy = dx*40, dy*40
@@ -924,7 +927,7 @@ func scrollWheel(s *surface, ev id) {
 	}
 	swipe := s.swipe.swiping(phase)
 	mods := eventMods(ev)
-	taken := s.send(platform.SurfaceEvent{Kind: platform.PointerScroll, X: x, Y: y, DX: -dx, DY: -dy, Precise: precise, Momentum: momentum, Swipe: swipe, Mods: mods})
+	taken := s.send(platform.SurfaceEvent{Kind: platform.PointerScroll, X: x, Y: y, DX: -dx, DY: -dy, Precise: precise, Momentum: momentum, ScrollBegan: began, Swipe: swipe, Mods: mods})
 	if !swipe {
 		return
 	}

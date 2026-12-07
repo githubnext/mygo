@@ -261,8 +261,11 @@ type engine struct {
 	focusVisible bool
 	pointer      Point
 	pointerIn    bool
-	mods         Modifiers
-	cursor       style.CursorShape
+	// lock is the axis the touchpad gesture scrolling now locked to
+	// (scrollLock).
+	lock   scrollLock
+	mods   Modifiers
+	cursor style.CursorShape
 	// keyTypes says the key down being handled was taken by an element
 	// taking text itself, and types still (key).
 	keyTypes bool

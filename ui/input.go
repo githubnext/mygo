@@ -419,9 +419,15 @@ func (e *engine) event(ev platform.SurfaceEvent) bool {
 		e.endPress()
 	case platform.PointerScroll:
 		e.setMods(Modifiers(ev.Mods))
-		e.wheel = ScrollEvent{X: float32(ev.X), Y: float32(ev.Y), DX: float32(ev.DX), DY: float32(ev.DY),
+		// Locked to the axis its touchpad gesture started on, before any
+		// handler sees it (scrollLock).
+		dx, dy := e.lock.scroll(e.clock(), float32(ev.DX), float32(ev.DY), ev.Precise, ev.Momentum, ev.ScrollBegan)
+		if dx == 0 && dy == 0 && (ev.DX != 0 || ev.DY != 0) {
+			return false
+		}
+		e.wheel = ScrollEvent{X: float32(ev.X), Y: float32(ev.Y), DX: dx, DY: dy,
 			Precise: ev.Precise, Momentum: ev.Momentum, Mods: Modifiers(ev.Mods)}
-		took, sideways := e.scroll(Point{float32(ev.X), float32(ev.Y)}, float32(ev.DX), float32(ev.DY), ev.Precise)
+		took, sideways := e.scroll(Point{float32(ev.X), float32(ev.Y)}, dx, dy, ev.Precise)
 		if ev.Swipe {
 			// A touchpad's swipe between pages goes on where nothing took
 			// it sideways, as over a list it scrolled down.

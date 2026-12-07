@@ -147,7 +147,9 @@ func surfaceEvents(evs []inputEvent) ([]platform.SurfaceEvent, error) {
 			}
 		case "wheel":
 			ev := pointer(platform.PointerScroll, 0)
-			ev.DX, ev.DY, ev.Precise = e.DX, e.DY, e.Precise
+			// Each a gesture of its own, as Tester.Scroll's: it locks to its axis
+			// (ui's scrollLock) without a pause before it.
+			ev.DX, ev.DY, ev.Precise, ev.ScrollBegan = e.DX, e.DY, e.Precise, true
 			out = append(out, ev)
 		case "keyDown", "keyUp", "key":
 			k, mods, err := parseKey(e.Key)

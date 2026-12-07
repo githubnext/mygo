@@ -677,15 +677,31 @@ func (t *Tester) Drag(from, to Point) {
 	t.Frame()
 }
 
-// Scroll scrolls by (dx, dy) DIPs at p, the pointer moved there first.
+// Scroll scrolls by (dx, dy) DIPs at p, the pointer moved there first,
+// as a touchpad gesture of its own (ScrollGesture).
 func (t *Tester) Scroll(p Point, dx, dy float32) {
+	t.scrollAt(p, dx, dy, true)
+	t.Frame()
+}
+
+// ScrollGesture scrolls by each of moves in turn at p, a frame (16 ms)
+// apart, as one touchpad gesture: as fingers that went down and moved, it
+// locks to the axis its first move takes (Scroll is a gesture of one
+// move).
+func (t *Tester) ScrollGesture(p Point, moves ...Point) {
+	for i, m := range moves {
+		t.scrollAt(p, m.X, m.Y, i == 0)
+		t.Advance(16 * time.Millisecond)
+	}
+}
+
+func (t *Tester) scrollAt(p Point, dx, dy float32, began bool) {
 	// The pointer is where it scrolls, as a real one would have moved
 	// there first.
 	if e := t.e; !e.pointerIn || e.pointer != p {
 		t.pev(platform.SurfaceEvent{Kind: platform.PointerMove, X: float64(p.X), Y: float64(p.Y), Mods: platform.Modifiers(t.held)})
 	}
-	t.e.event(platform.SurfaceEvent{Kind: platform.PointerScroll, X: float64(p.X), Y: float64(p.Y), DX: float64(dx), DY: float64(dy), Precise: true, Mods: platform.Modifiers(t.held)})
-	t.Frame()
+	t.e.event(platform.SurfaceEvent{Kind: platform.PointerScroll, X: float64(p.X), Y: float64(p.Y), DX: float64(dx), DY: float64(dy), Precise: true, ScrollBegan: began, Mods: platform.Modifiers(t.held)})
 }
 
 // Key presses key with mods and lets go of it. While an input method
