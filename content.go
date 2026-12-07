@@ -96,7 +96,9 @@ func (w *Window) attachContent(content Content) {
 			menu := NewMenu(contentMenu(m, chosen))
 			// The menu waits for the user in a loop of its own: not in the
 			// event that asked for it, which the surface is handling.
+			w.popups.Add(1)
 			postMain(func() {
+				defer w.popups.Add(-1)
 				if w.native != nil {
 					menu.popup(w, pos, m.RightToLeft)
 				}
