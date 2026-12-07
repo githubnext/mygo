@@ -24,6 +24,7 @@ import (
 // does.
 type Tester struct {
 	desktopMotion bool
+	motionMode    ReduceMotionMode
 	e             *engine
 	h             *testHost
 	now           time.Time

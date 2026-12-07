@@ -108,7 +108,8 @@ func (e *engine) setPreferences(pr Preferences) {
 // next frame paints with them.
 func (t *Tester) SetPreferences(pr Preferences) {
 	t.desktopMotion = pr.ReduceMotion
-	pr.ReduceMotion = motionOver(pr.ReduceMotion)
+	t.motionMode = ReduceMotionMode(reduceMotionMode.Load())
+	pr.ReduceMotion = t.motionMode.over(pr.ReduceMotion)
 	t.e.setPreferences(pr)
 	t.SetDark(t.e.theme.Dark)
 }
