@@ -323,14 +323,15 @@ func TestShiftWheelScrollsSideways(t *testing.T) {
 	if st.ed.scrollX != 40 || st.ed.scrollY != 0 {
 		t.Errorf("Shift and the wheel up scrolled to (%v, %v), want (40, 0)", st.ed.scrollX, st.ed.scrollY)
 	}
-	tt.Scroll(250, 200, 10, 30)
-	if st.ed.scrollX != 50 || st.ed.scrollY != 30 {
-		t.Errorf("Shift and a diagonal move scrolled to (%v, %v), want (50, 30)", st.ed.scrollX, st.ed.scrollY)
+	// Diagonal enough that the touchpad locks it to neither axis (scrollLock).
+	tt.Scroll(250, 200, 20, 30)
+	if st.ed.scrollX != 60 || st.ed.scrollY != 30 {
+		t.Errorf("Shift and a diagonal move scrolled to (%v, %v), want (60, 30)", st.ed.scrollX, st.ed.scrollY)
 	}
 	tt.HoldModifiers(0)
 	tt.Scroll(250, 200, 0, 30)
-	if st.ed.scrollX != 50 || st.ed.scrollY != 60 {
-		t.Errorf("the wheel alone scrolled to (%v, %v), want (50, 60)", st.ed.scrollX, st.ed.scrollY)
+	if st.ed.scrollX != 60 || st.ed.scrollY != 60 {
+		t.Errorf("the wheel alone scrolled to (%v, %v), want (60, 60)", st.ed.scrollX, st.ed.scrollY)
 	}
 }
 

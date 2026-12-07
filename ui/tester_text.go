@@ -136,10 +136,11 @@ func (t *Tester) Command(name string) bool {
 }
 
 // Wheel scrolls by (dx, dy) at p as the platform tells it, with mods:
-// precise as a touchpad, else in lines (40 DIPs a line, as on macOS).
+// precise as a touchpad, a gesture of its own (ScrollGesture), else in
+// lines (40 DIPs a line, as on macOS).
 func (t *Tester) Wheel(p Point, dx, dy float32, precise bool, mods Modifiers) {
 	t.e.event(platform.SurfaceEvent{Kind: platform.PointerScroll, X: float64(p.X), Y: float64(p.Y), DX: float64(dx), DY: float64(dy),
-		Precise: precise, Mods: platform.Modifiers(mods)})
+		Precise: precise, ScrollBegan: precise, Mods: platform.Modifiers(mods)})
 	t.Frame()
 }
 
