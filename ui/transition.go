@@ -1650,7 +1650,7 @@ func (t *Tester) Animating() bool {
 // the frames that laid out or painted something (a frame with nothing to
 // do counts none).
 func (t *Tester) FrameRequested() bool {
-	return t.h.asked || t.h.pending() || t.e.reduceMotion != motionOver(t.desktopMotion)
+	return t.h.asked || t.h.pending() || t.motionMode != ReduceMotionMode(reduceMotionMode.Load())
 }
 
 // SetReduceMotion says whether the desktop asks for less motion, as
@@ -1658,7 +1658,8 @@ func (t *Tester) FrameRequested() bool {
 func (t *Tester) SetReduceMotion(on bool) {
 	pr := t.e.preferences()
 	t.desktopMotion = on
-	pr.ReduceMotion = motionOver(on)
+	t.motionMode = ReduceMotionMode(reduceMotionMode.Load())
+	pr.ReduceMotion = t.motionMode.over(on)
 	t.e.setPreferences(pr)
 }
 

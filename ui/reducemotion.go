@@ -47,7 +47,11 @@ func SetReduceMotion(m ReduceMotionMode) {
 // desktop asking for it or not: the app's choice over the desktop's for
 // the windows that follow it.
 func motionOver(desktop bool) bool {
-	switch ReduceMotionMode(reduceMotionMode.Load()) {
+	return ReduceMotionMode(reduceMotionMode.Load()).over(desktop)
+}
+
+func (m ReduceMotionMode) over(desktop bool) bool {
+	switch m {
 	case ReduceMotionOn:
 		return true
 	case ReduceMotionOff:
@@ -58,7 +62,12 @@ func motionOver(desktop bool) bool {
 
 // followMotion applies the app setting on the Tester's own thread.
 func (t *Tester) followMotion() {
+	m := ReduceMotionMode(reduceMotionMode.Load())
+	if m == t.motionMode {
+		return
+	}
+	t.motionMode = m
 	pr := t.e.preferences()
-	pr.ReduceMotion = motionOver(t.desktopMotion)
+	pr.ReduceMotion = m.over(t.desktopMotion)
 	t.e.setPreferences(pr)
 }

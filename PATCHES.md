@@ -11,7 +11,7 @@ are in [docs/proposals/mygo-1.0-trial.md](docs/proposals/mygo-1.0-trial.md)
 | # | Commit | 0.x commit | Summary |
 |---|---|---|---|
 | 6 | `ccf0c156`, `4422aa11` | `a9a2fe6a` | Markdown: find in a view's text (`Options.Find`, `Matches`, `TextMatches`, `ViewElement.Matches`) |
-| 47 | `e7400e09`, `f7bd22c5` | `2b08155b` | App-wide reduced motion through the existing window list |
+| 47 | `e7400e09`, `f7bd22c5`, `119aa7e7` | `2b08155b` | App-wide reduced motion through the existing window list |
 
 ### #6: what changed from 0.x
 
