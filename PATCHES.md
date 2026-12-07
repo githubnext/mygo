@@ -4,7 +4,7 @@ This repository (`github.com/githubnext/mygo`) is Hive's fork of [`github.com/eg
 
 - **Upstream base:** `e577a4d76f94326295a74b8d543c10faebe784f0` (`fix(website): keep workers.dev preview URLs on with custom domains`, `v0.11.1` + 36 commits; rebased from `cbcc8976fabb`, +205 upstream commits)
 - **`upstream` branch:** tracks `github.com/egoist/mygo` `main` at `e577a4d76f94326295a74b8d543c10faebe784f0`
-- **`main` branch:** `upstream` + 46 active Hive patches (plus test/API-table upkeep commit)
+- **`main` branch:** `upstream` + 47 active Hive patches (plus test/API-table upkeep commit)
 
 ## Dropped / Superseded Patches
 
@@ -63,6 +63,7 @@ This repository (`github.com/githubnext/mygo`) is Hive's fork of [`github.com/eg
 | 46 | `19dfb52f` | Eliminate per-frame allocations in `GlyphRun`, `inlineText`, `coreLink`, and Markdown views |
 | 47 | `2b08155b` | `ui.SetReduceMotion`: an app's own Reduce motion setting over the desktop's ([ISSUE-47](ISSUE-47-reduce-motion-override.md)) |
 | 48 | `3cb10388` | Terminal output repaints the terminal without building the window (`Services.Repaint`, `Painter.Repaintable`) ([ISSUE-48](ISSUE-48-terminal-repaint-only.md)) |
+| 49 | `30bbef00` | A typed character builds the view once (typed text reaches its binding before the view builds), and a key's release builds no frame nothing asked for ([ISSUE-49](ISSUE-49-keystroke-one-pass.md)) |
 
 Upkeep commit:
 - `ee87a456`: Update upstream tests (`ui/layoutcache_test.go`, `ui/tooltip_test.go`) and `internal/uimigrate/uiapi.go` for Hive patches.
