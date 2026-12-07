@@ -230,8 +230,17 @@ func platformPreferences(p platform.Preferences) Preferences {
 	if pr.TextScale <= 0 {
 		pr.TextScale = 1
 	}
+	if reduceMotionForced {
+		pr.ReduceMotion = true
+	}
 	return pr
 }
+
+// reduceMotionForced is MYGO_REDUCE_MOTION=1: the app runs as under the
+// desktop's Reduce Motion, whatever the desktop says, so that what an
+// end-to-end test drives comes to rest in the frame it changes rather
+// than after an animation each settle waits out.
+var reduceMotionForced = os.Getenv("MYGO_REDUCE_MOTION") == "1"
 
 // The themes a window follows the system's appearance with.
 var lightTheme, darkTheme = LightTheme(), DarkTheme()
