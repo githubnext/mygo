@@ -84,6 +84,10 @@ type Theme struct {
 
 	// Mark is the background of text marked with <mark>.
 	Mark Color
+	// Found is the background of the matches of a search (Options.Find),
+	// and FoundSelected that of the selected one: amber and orange, read
+	// under light text and dark alike, when zero.
+	Found, FoundSelected Color
 	// Checkbox colors the check boxes of task lists that are checked.
 	Checkbox Color
 }
@@ -196,6 +200,8 @@ func DefaultTheme(t *ui.Theme) *Theme {
 		TableCellPadding:    [2]float32{0.6, 0.4},
 		TableMaxColumn:      24,
 		Mark:                style.RGBA(250, 204, 21, 0.35),
+		Found:               style.RGBA(250, 204, 21, 0.4),
+		FoundSelected:       style.RGBA(249, 115, 22, 0.7),
 		Checkbox:            p.Accent,
 	}
 	if t.FontSize == 0 {
@@ -288,6 +294,8 @@ func resolve(th *Theme, def *Theme) Theme {
 	f(&out.TableCellPadding[1], def.TableCellPadding[1])
 	f(&out.TableMaxColumn, def.TableMaxColumn)
 	c(&out.Mark, def.Mark)
+	c(&out.Found, def.Found)
+	c(&out.FoundSelected, def.FoundSelected)
 	c(&out.Checkbox, def.Checkbox)
 	return out
 }
