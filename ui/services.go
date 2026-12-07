@@ -26,6 +26,20 @@ func (s Services) Invalidate() {
 		rt.host.invalidate()
 	}
 }
+
+// Repaint asks for a frame that paints the drawings that change outside
+// the view again (Painter.Repaintable) without building the view, as a
+// terminal's screen does as its program prints: their Draw callbacks run
+// alone, as they did in the last frame, unless a frame built anew was
+// asked for or an event came since the last one, when the frame builds the
+// view anew as Invalidate's does. It is safe from any goroutine; calls
+// made before the frame make one.
+func (s Services) Repaint() {
+	if rt := s.owner.Value(); rt != nil && rt.repaintPosted.CompareAndSwap(false, true) {
+		rt.host.post(rt.repaintAsked)
+	}
+}
+
 func (s Services) ReadClipboard() string {
 	if rt := s.owner.Value(); rt != nil && !rt.closed {
 		return rt.host.readClipboard()

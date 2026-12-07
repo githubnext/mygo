@@ -209,6 +209,14 @@ func (p *Painter) AnimationFrameRate(fps float32) {
 	p.asks()
 }
 
+// Repaintable has the frames that only paint again (Services.Repaint)
+// run this Draw or DrawOver callback, for a drawing whose content changes
+// outside the view and is read as it paints, as a terminal's screen: the
+// element is painted again alone, as one moving with AnimationFrame is. It
+// asks for no frame. Called in a layer or a canvas, as within Cache, it
+// has those frames paint the window whole, still without building it.
+func (p *Painter) Repaintable() { p.asks() }
+
 // After asks for the element to be painted again after d, for a drawing
 // that changes then, as a spinner's next step: unless something else
 // changed meanwhile, that frame paints the elements of this one again

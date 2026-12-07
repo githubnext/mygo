@@ -4,6 +4,7 @@ import (
 	"os"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 	"weak"
 
@@ -509,6 +510,9 @@ type engine struct {
 	repainting bool
 	repaintAt  time.Time
 	redraw     bool
+	// repaintPosted tells that Services.Repaint posted repaintAsked, which
+	// has yet to run: calls meanwhile make the one frame. Any goroutine.
+	repaintPosted atomic.Bool
 	// lookDue tells that the frame asked for since the last one only
 	// paints the last frame's elements again (repaintFrame), whole, for
 	// the elements whose look follows their hover as they paint (setHover,
@@ -802,6 +806,9 @@ func (rt *engine) runFrame() {
 	defer rt.endFrame()
 
 	rt.buildAsked, rt.lookDue, rt.viewMoved = false, false, false
+	// The frame paints what Services.Repaint asked for, whether or not
+	// the host ran what it posted (windowHost.post without a Post).
+	rt.repaintPosted.Store(false)
 	rt.frame++
 	rt.input = false
 	rt.focusRead, rt.activeRead, rt.withinRead, rt.keysRead = false, false, false, false

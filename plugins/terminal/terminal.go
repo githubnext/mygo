@@ -579,7 +579,12 @@ type Terminal struct {
 	held      bool
 	heldSince time.Time
 
-	draw     atomic.Pointer[func()] // asks for a frame of the view
+	draw atomic.Pointer[func()] // asks for a frame of the view
+	// repaint asks for a frame painting the view again without building
+	// the window (ui.Services.Repaint), for output that changed only the
+	// screen; settle builds the window once that output stops (write).
+	repaint  atomic.Pointer[func()]
+	settle   *time.Timer
 	done     chan struct{}
 	doneOnce sync.Once
 	code     atomic.Int64
@@ -847,24 +852,59 @@ func (t *Terminal) read() {
 }
 
 // write processes output, then runs the callbacks of what it did.
+//
+// Output asks only for the view to be painted again, not for the window
+// to be built, as the view paints the screen from the emulator; what the
+// view's build reads of the output catches up as the output stops, in one
+// frame built anew (settleAfter), and the paint asks for one at once when
+// the cursor starts blinking or the program changes the pointer (paint).
+// A search, which follows the output as the view builds, and a
+// synchronized update starting or ending, whose end is timed as it
+// builds, have each piece of output build it.
 func (t *Terminal) write(p []byte) {
 	t.mu.Lock()
 	var ev events
 	var title string
+	build := true
 	if t.term != nil {
 		if t.opts.ShellIntegration {
 			t.prompt.feed(p)
 		}
 		t.resetLeftModes()
+		held := t.holding()
 		t.term.Write(p)
 		ev, t.events = t.events, events{}
 		if ev.title {
 			title = t.term.Title()
 		}
+		build = t.find.s != nil || held != t.holding()
+		if !build && !t.closed {
+			if t.settle == nil {
+				t.settle = time.AfterFunc(settleAfter, t.redraw)
+			} else {
+				t.settle.Reset(settleAfter)
+			}
+		}
 	}
 	t.mu.Unlock()
 	t.fire(ev, title)
-	t.redraw()
+	if f := t.repaint.Load(); !build && f != nil {
+		(*f)()
+	} else {
+		t.redraw()
+	}
+}
+
+// settleAfter is how long after output that only painted the view the
+// window is built, for what the build reads of the screen: where the
+// cursor is, for input methods, and the link under the pointer.
+var settleAfter = 50 * time.Millisecond
+
+// holding reports whether a synchronized update holds the frames.
+func (t *Terminal) holding() bool {
+	t.rmu.Lock()
+	defer t.rmu.Unlock()
+	return t.held
 }
 
 // leftModes turns off what a program asks of the terminal for itself, as
@@ -1195,6 +1235,9 @@ func (t *Terminal) Close() error {
 	t.launch = nil
 	if t.timer != nil {
 		t.timer.Stop()
+	}
+	if t.settle != nil {
+		t.settle.Stop()
 	}
 	t.mu.Unlock()
 	var err error

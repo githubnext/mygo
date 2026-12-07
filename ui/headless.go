@@ -407,6 +407,10 @@ func (t *Tester) Advance(d time.Duration) {
 			t.rt.repaintNow()
 		}
 		if t.asked() {
+			// What Services.Repaint posted, which post leaves to the Tester.
+			if t.rt.repaintPosted.Load() {
+				t.rt.repaintAsked()
+			}
 			// Built anew after invalidate, as a window's.
 			if t.h.invalidated.Swap(false) {
 				t.rt.buildNext()

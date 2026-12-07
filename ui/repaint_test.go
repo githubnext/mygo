@@ -2,6 +2,7 @@ package ui
 
 import (
 	"bytes"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -666,5 +667,62 @@ func TestRepaintPartsContentTransition(t *testing.T) {
 		if !bytes.Equal(parts.Image().Pix, whole.Image().Pix) {
 			t.Fatalf("frame %d, %v into the transition: painted in parts differs from painted whole", i, time.Duration(i+1)*16*time.Millisecond)
 		}
+	}
+}
+
+// Services.Repaint paints the drawings that asked to be (Painter.Repaintable)
+// again with what they read now, without building the view or running the
+// other drawings; a frame built anew still comes after an event.
+func TestServicesRepaint(t *testing.T) {
+	blue := RGB(0, 0, 255)
+	var x atomic.Int32
+	draws, others := 0, 0
+	tt := newRepaintTester(func(c *context) {
+		coreBox(c).Size(100, 20).Draw(func(p *Painter, r Rect) {
+			draws++
+			p.Repaintable()
+			p.Fill(Rect{r.X + float32(x.Load()), r.Y, 2, r.H}, blue, 0)
+		})
+		coreBox(c).Size(100, 20).Draw(func(p *Painter, r Rect) { others++ })
+	})
+	at := func(x int) bool {
+		r, g, b, _ := tt.Image().At(x, 10).RGBA()
+		return r == 0 && g == 0 && b == 0xffff
+	}
+	s := Services{owner: tt.rt.owner}
+	repaint := func() (built bool) {
+		done := make(chan struct{})
+		go func() { s.Repaint(); s.Repaint(); close(done) }() // from another goroutine, as a terminal's reader
+		<-done
+		if !tt.rt.repaintPosted.Load() {
+			t.Fatal("Repaint posted nothing")
+		}
+		tt.rt.repaintAsked() // what the window's main thread runs
+		built, _ = tt.frame(16 * time.Millisecond)
+		return built
+	}
+	for _, to := range []int32{20, 40} {
+		d, o := draws, others
+		x.Store(to)
+		if repaint() {
+			t.Fatal("Repaint built the view")
+		}
+		if draws != d+1 || others != o {
+			t.Fatalf("Repaint ran the drawing %d times and the others %d, want 1 and 0", draws-d, others-o)
+		}
+		if !at(int(to) + 1) {
+			t.Fatalf("the drawing does not show at %d", to)
+		}
+	}
+	// An event since the last frame built may have changed what the view
+	// shows: the frame builds it anew.
+	tt.rt.input = true
+	if !repaint() {
+		t.Fatal("Repaint after an event did not build the view")
+	}
+	// A frame built anew asked for stays one.
+	tt.rt.requestFrame()
+	if !repaint() {
+		t.Fatal("Repaint turned a frame built anew into one only painting")
 	}
 }

@@ -143,3 +143,24 @@ func (rt *engine) repaintParts() bool {
 	rt.finishSpills()
 	return true
 }
+
+// repaintAsked has the next frame paint the drawings of the last one
+// again (Services.Repaint), on the main thread. A frame built anew paints
+// them too: one asked for, or one an event since the last needs, as the
+// event may have changed what the view shows.
+func (rt *engine) repaintAsked() {
+	rt.repaintPosted.Store(false)
+	switch {
+	case rt.closed || rt.buildAsked:
+	case rt.inFrame:
+		// The frame may have painted them already: the next is built.
+		rt.host.invalidate()
+	case rt.input || rt.c.root == nil:
+		rt.requestFrame()
+	default:
+		rt.redraw = true
+		// Now, not at the pace of a drawing moving slowly (paceSkips).
+		rt.pace(0)
+		rt.host.requestFrame()
+	}
+}

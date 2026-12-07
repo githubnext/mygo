@@ -126,6 +126,8 @@ const asciiPrintable = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUV
 // paint updates the rows that changed and draws the terminal.
 func (v *view) paint(p *ui.Painter, r ui.Rect) {
 	t := v.t
+	// Output paints the view again alone (Terminal.write).
+	p.Repaintable()
 	v.layout(r, p.Scale())
 	bg := v.theme.Background
 	t.mu.Lock()
@@ -156,6 +158,7 @@ func (v *view) paint(p *ui.Painter, r ui.Rect) {
 	contrast := t.opts.MinimumContrast
 	tc, tr := t.term.Size()
 	v.matches, v.matchBuf = t.viewportMatches(v.matches, v.matchBuf, tc, tr)
+	now := builtState{shape: t.term.MouseShape(), tracking: t.term.MouseTracking()}
 	if !held {
 		v.readImages(t.term)
 	}
@@ -174,6 +177,10 @@ func (v *view) paint(p *ui.Painter, r ui.Rect) {
 	}
 	all := prev == nil || rs.Dirty() == vt.Full
 	v.colors, v.contrast, v.cursor = colors, contrast, rs.Cursor()
+	now.blinks = v.focused && v.cursor.Blinking && v.cursor.Visible
+	if v.needsBuild(now) {
+		v.services.Invalidate()
+	}
 	v.updateRows(rs, prev, all, cols, rows)
 	rs.Clean()
 	v.draw(p, r)

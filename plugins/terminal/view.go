@@ -137,8 +137,9 @@ func (t *Terminal) viewOf(c *ui.Context) *view {
 	v := t.v
 	if v.services != c.Services() {
 		v.services = c.Services()
-		draw := v.services.Invalidate
+		draw, repaint := v.services.Invalidate, v.services.Repaint
 		t.draw.Store(&draw)
+		t.repaint.Store(&repaint)
 	}
 	return v
 }
@@ -235,6 +236,9 @@ type view struct {
 	// (OSC 22) is still modeOSC, the one it had then.
 	pointerAt ui.Cursor
 	tracking  bool
+	// built is what the last build read of the screen that a frame only
+	// painting it again can't apply (needsBuild).
+	built     builtState
 	modeShape int
 	modeOSC   int
 	// opening is the link a click asked to open, opened once t.mu is
@@ -322,6 +326,7 @@ func (v *view) build(c *ui.Context, e ui.Element) {
 			v.hoverLink, v.hoverPath, v.hover = v.linkUnder(c.Modifiers(), v.pointer[0], v.pointer[1])
 		}
 		v.pointerAt = v.pointerShape(t.term, c.Modifiers())
+		v.built.shape, v.built.tracking = t.term.MouseShape(), t.term.MouseTracking()
 		v.inView = e.Hovered()
 		v.barHover = v.inView && v.overScrollbar(v.pointer[0], v.pointer[1])
 		if v.barHover || v.barHeld {
@@ -380,7 +385,8 @@ func (v *view) build(c *ui.Context, e ui.Element) {
 		}
 	}
 	// The cursor blinks, every 600 ms, while the terminal has the focus.
-	if v.focused && v.cursor.Blinking && v.cursor.Visible {
+	v.built.blinks = v.focused && v.cursor.Blinking && v.cursor.Visible
+	if v.built.blinks {
 		since := c.Now().Sub(v.blinkStart)
 		c.After(blinkPeriod - since%blinkPeriod)
 	}
@@ -1655,4 +1661,23 @@ func shiftedText(k ui.Key, unshifted rune) string {
 		return string(unshifted - 'a' + 'A')
 	}
 	return string(unshifted)
+}
+
+// builtState is what a build of the view reads of the screen for more than
+// its painting: whether the cursor blinks, which times its blinking, and
+// the pointer the program asked for. A frame painting the view again
+// without building it, as output asks for (Terminal.write), asks for one
+// built anew when it changed.
+type builtState struct {
+	blinks   bool
+	shape    int
+	tracking bool
+}
+
+// needsBuild reports whether the screen changed what the last build read
+// of it: a cursor that stopped blinking needs none, as the blink's timer
+// builds the view.
+func (v *view) needsBuild(now builtState) bool {
+	b := v.built
+	return now.blinks && !b.blinks || now.shape != b.shape || now.tracking != b.tracking
 }
