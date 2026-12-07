@@ -37,6 +37,17 @@ func hits(t *testing.T, v *ViewElement) []hit {
 			n := len([]rune(sp.Text))
 			if k := spanAt(ls.raw, pos); k >= 0 && sp.Style != ls.raw[k].Style {
 				lit++
+				for _, m := range ls.marks {
+					if pos >= m[0] && pos < m[1] {
+						bg := v.st.find.found
+						if m[2] == 1 {
+							bg = v.st.find.selected
+						}
+						if style.Resolve(sp.Style).Background() != style.Resolve(bg).Background() {
+							t.Errorf("wrong match style for %q", sp.Text)
+						}
+					}
+				}
 			}
 			pos += n
 		}
@@ -111,8 +122,8 @@ func TestFindAcrossBlocks(t *testing.T) {
 	want := []hit{
 		{"Needle", false},                    // heading
 		{"needle", false}, {"NEEDLE", false}, // paragraph, bold
-		{"needle", false},                   // the link
-		{"needle", true},                    // the list item
+		{"needle", false},                    // the link
+		{"needle", true},                     // the list item
 		{"needle", false}, {"needle", false}, // table: header, cell
 		{"needle", false}, {"needle", false}, // code
 		{"needle", false}, // the footnote, last
@@ -325,9 +336,20 @@ func TestFindStreaming(t *testing.T) {
 		plainText.Update(func(s string) string { return s + tok })
 		tt.Frame()
 		plain.Frame()
+		if got, want := v.Matches().Get(), Matches(text.Peek(), 0, f.query.Peek()); got != want {
+			t.Fatalf("delta %d: count %d, want %d", i, got, want)
+		}
+		if i == 0 {
+			f.query.Set("one")
+			tt.Frame()
+			if v.Matches().Get() != 1 {
+				t.Fatal("query change missed growing paragraph")
+			}
+			f.query.Set("needle")
+		}
 		n, pn := tt.Stats().Shaped-before.Shaped, plain.Stats().Shaped-pb.Shaped
 		t.Logf("token %d: shaped %d, %d without a find", i, n, pn)
-		if n > pn {
+		if i > 1 && n > pn {
 			t.Errorf("token %d shaped %d texts, %d without a find", i, n, pn)
 		}
 	}
@@ -340,7 +362,7 @@ func TestFindStreaming(t *testing.T) {
 	}
 	got := hits(t, v)
 	if len(got) != want || !got[0].sel || got[30].text != "needle" || got[31].text != "needle" {
-		t.Errorf("highlights after streaming: %v", got[29:])
+		t.Errorf("highlights after streaming: %v", got)
 	}
 	for _, u := range v.st.find.units[:30] {
 		if u.r.fu.stale || firsts[u.r.fu] != u.r.fu.text {
@@ -369,9 +391,10 @@ func TestFindReveal(t *testing.T) {
 	}
 	src := b.String()
 	f := newFinder("target", 0)
+	var v *ViewElement
 	tt := ui.NewTester(func() {
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Scroll)).Children(func() {
-			View(src, &Options{Find: f.find})
+			v = View(src, &Options{Find: f.find})
 		})
 	}, 600, 300)
 	tt.Frame()
@@ -384,5 +407,68 @@ func TestFindReveal(t *testing.T) {
 	r, ok := tt.Find("Far below, the target sits.")
 	if !ok || r.Y < 0 || r.Y+r.H > 300 {
 		t.Errorf("Reveal left the target at %v (shown %v)", r, ok)
+	}
+	// Resetting the token permits the same first step in a new search.
+	f.reveal.Set(0)
+	tt.Frame()
+	if v.st.find.revealed != 0 {
+		t.Fatal("zero did not reset the reveal sequence")
+	}
+
+}
+
+func TestFindVirtualRowLifetime(t *testing.T) {
+	items := make([]int, 100)
+	for i := range items {
+		items[i] = i
+	}
+	var list *ui.ListElement[int, int]
+	var view *ViewElement
+	f := newFinder("target", 0)
+	reads := 0
+	tt := ui.NewTester(func() {
+		list = ui.List(items, func(i int) int { return i }, func(i int, _ ui.ListRow) {
+			if i != 80 {
+				ui.Text("filler")
+				return
+			}
+			ui.Column().Style(style.Height(120), style.Overflow(style.Scroll)).Children(func() {
+				view = View(strings.Repeat("filler paragraph\n\n", 18)+"virtual target", &Options{Find: func() Find { reads++; return f.find() }})
+			})
+		}).RowHeight(120)
+	}, 400, 200)
+	f.reveal.Set(1)
+	if view != nil {
+		t.Fatal("target mounted outside viewport")
+	}
+	list.ScrollTo(80, style.Center)
+	tt.Frame()
+	tt.Frame()
+	if r, ok := tt.Find("virtual target"); !ok || r.Y < 0 || r.Y+r.H > 200 || view.Matches().Get() != 1 {
+		t.Fatalf("target missing at %v", r)
+	}
+	list.ScrollTo(0, style.Start)
+	tt.Frame()
+	before := reads
+	f.query.Set("other")
+	tt.Frame()
+	if reads != before {
+		t.Fatal("unmounted row still observes find")
+	}
+}
+
+func TestFindDropsRemovedRows(t *testing.T) {
+	text := ui.NewSignal("one\n\ntwo\n\nthree")
+	var v *ViewElement
+	tt := ui.NewTester(func() {
+		v = Stream(text, false, &Options{Find: newFinder("one", 0).find, Reveal: &Reveal{Unit: AtOnce}})
+	}, 300, 200)
+	old := v.st.find.units
+	text.Set("one")
+	tt.Frame()
+	for _, u := range old[len(v.st.find.units):] {
+		if u != (findRef{}) {
+			t.Fatal("find retains a removed row")
+		}
 	}
 }

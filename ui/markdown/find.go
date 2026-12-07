@@ -232,6 +232,7 @@ func (st *viewState) startFind(find func() Find) {
 func (st *viewState) findStart() {
 	f := st.find
 	f.cur = f.get()
+	clear(f.units)
 	f.units, f.n, f.sel, f.passing = f.units[:0], 0, findRef{}, true
 }
 
@@ -240,7 +241,11 @@ func (st *viewState) findEnd() {
 	f := st.find
 	f.passing = false
 	f.count.Set(f.n)
-	if f.cur.Reveal == 0 || f.cur.Reveal == f.revealed || f.sel == (findRef{}) {
+	if f.cur.Reveal == 0 {
+		f.revealed = 0
+		return
+	}
+	if f.cur.Reveal == f.revealed || f.sel == (findRef{}) {
 		return
 	}
 	f.revealed = f.cur.Reveal
@@ -261,7 +266,11 @@ func (st *viewState) findEnd() {
 	}
 	// Its row is made as the batch ends.
 	r, ch := f.sel.r, f.sel.ch
+	request := f.cur
 	st.c.After(0, func() {
+		if f.cur != request || f.sel != (findRef{r, ch}) {
+			return
+		}
 		switch {
 		case ch != nil && ch.el.Valid():
 			reveal(ch.el)
