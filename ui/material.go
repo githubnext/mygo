@@ -107,6 +107,8 @@ func (e *engine) setPreferences(pr Preferences) {
 // change of the system's does: the default themes follow them, and the
 // next frame paints with them.
 func (t *Tester) SetPreferences(pr Preferences) {
+	t.desktopMotion = pr.ReduceMotion
+	pr.ReduceMotion = motionOver(pr.ReduceMotion)
 	t.e.setPreferences(pr)
 	t.SetDark(t.e.theme.Dark)
 }

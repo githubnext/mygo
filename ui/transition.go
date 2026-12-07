@@ -1649,13 +1649,16 @@ func (t *Tester) Animating() bool {
 // budget of frames, compare Stats().Frames before and after, which counts
 // the frames that laid out or painted something (a frame with nothing to
 // do counts none).
-func (t *Tester) FrameRequested() bool { return t.h.asked || t.h.pending() }
+func (t *Tester) FrameRequested() bool {
+	return t.h.asked || t.h.pending() || t.e.reduceMotion != motionOver(t.desktopMotion)
+}
 
 // SetReduceMotion says whether the desktop asks for less motion, as
 // Preferences.ReduceMotion does.
 func (t *Tester) SetReduceMotion(on bool) {
 	pr := t.e.preferences()
-	pr.ReduceMotion = on
+	t.desktopMotion = on
+	pr.ReduceMotion = motionOver(on)
 	t.e.setPreferences(pr)
 }
 

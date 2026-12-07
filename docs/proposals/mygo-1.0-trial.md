@@ -62,8 +62,8 @@ Of the 46 active patches in `PATCHES.md` (and the two unnumbered commits):
 |---|---|
 | **(a) In 1.0 or moot** | #10, #13, #18, #22, #46, #48, and the Tester half of #7 |
 | **(b) Still needed, ported, on the branch** | #1, #2, #4, #5, #7 (Terminal half), #8, #9, #12, #15, #16, #20, #21, #23, #25 (Window half), #26, #27, #28, #29, #31, #33, #34, #35, #36, #37, #38, #40, #41, #44, #45, and `f2e3ffc8` |
-| **(c) Still needed, redesigned and on the branch** | #17 |
-| **(c) Still needed, needs a redesign (not on the branch)** | #6, #14, #19, #24, #25 (Context half), #30, #39, #43, #47 |
+| **(c) Still needed, redesigned and on the branch** | #17, #47 |
+| **(c) Still needed, needs a redesign (not on the branch)** | #6, #14, #19, #24, #25 (Context half), #30, #39, #43 |
 | **Not ported: no Hive caller** | #11, #42 |
 | **Upkeep, moot** | `ee87a456` (its test files and table are gone; 1.0's table is generated) |
 
@@ -116,7 +116,7 @@ Of the 46 active patches in `PATCHES.md` (and the two unnumbered commits):
 | 44 | `WebView.Unfocus` | b, clean | `webview.go:136` has `Focus` only | `internal/app/annotate.go:143` | `b6d47ec5` |
 | 45 | Timer instead of display link under `MYGO_DRAW_COVERED` | b, clean on #40 | `internal/darwin/surface.go:456` | with #40 | `d9bfaad9` |
 | 46 | No per-frame allocations in `GlyphRun`, Markdown | **a** | `GlyphRun` has no callers in 1.0; the per-frame rebuild is gone (`b3f534cb`) | — | — |
-| 47 | `ui.SetReduceMotion` over the desktop's | **c** | 1.0 has only the test helper `Tester.SetReduceMotion(bool)` (`ui/transition.go:1656`); preferences are pushed per window (`ui/window.go:318`). Upstream issue [#2949](https://github.com/egoist/mygo/issues/2949) asks for the same | `internal/app/settings_accessibility.go:42` (`ui.SetReduceMotion(ui.ReduceMotionSystem…)`) | no: sketch below |
+| 47 | `ui.SetReduceMotion` over the desktop's | **c** | 1.0 has only the test helper `Tester.SetReduceMotion(bool)` (`ui/transition.go:1656`); preferences are pushed per window (`ui/window.go:318`). Upstream issue [#2949](https://github.com/egoist/mygo/issues/2949) asks for the same | `internal/app/settings_accessibility.go:42` (`ui.SetReduceMotion(ui.ReduceMotionSystem…)`) | redesigned on branch `v1-redesign-47`: the same API; each window's engine joins a registry as it attaches (`ui/reducemotion.go`), and `SetReduceMotion` posts to each |
 | 48 | Terminal output repaints without building the window | **a** | output invalidates rows, which repaint (`plugins/terminal/view.go:391,660-672`; `e0265cb8`) | — | — |
 
 Where the Hive port and this triage disagreed, this is what the code says:
@@ -198,6 +198,18 @@ test shows; #9 is on the branch.
   a registry of `windowHost`s (added in `AttachContent`, removed in `detach`,
   `ui/window.go:837`); 1.0 has none. Upstream #2949 wants the same API: worth
   proposing there rather than carrying.
+  **Done, on branch `v1-redesign-47`** (not merged into this branch yet). The
+  override is laid over in `engine.setPreferences`, so every engine that
+  follows the app's choice keeps its desktop's `ReduceMotion`
+  (`desktopMotion`) and re-derives from it; windows (`AttachContent`,
+  removed in `detach`) and Testers (removed when collected) join the
+  registry; Recorders and `Render` don't, keeping the Preferences they're
+  given. `SetReduceMotion` posts to each on its main loop, and does nothing
+  if the mode didn't change. Hive's call compiles unchanged; its
+  `Window.Invalidate` after it is no longer needed. Tests:
+  `ui/reducemotion_test.go`. Cost to an app that never calls it: 741 B of
+  symbols in `examples/counter-native` (the registry); `examples/hello`
+  unchanged.
 
 ## 2. The beta's state
 
@@ -366,8 +378,8 @@ From MyGo, for the port to ship:
      `find_conversation.go`) has no 1.0 equivalent; the largest piece.
    - #24 `AttachTo` clear of the title bar, and #25's `PopupShown`: every
      popover near the window controls, and the extension theme.
-   - #47 `ui.SetReduceMotion`: propose it upstream for #2949 rather than
-     carry it.
+   - #47 `ui.SetReduceMotion`: redesigned (branch `v1-redesign-47`);
+     propose it upstream for #2949 rather than carry it.
    - #19 `CaptureSettled`/`Capturing`: screenshots for the agents' "see" tools.
    - #39 undo passing through, #30 tables fitting, #43 tooltips: smaller.
    - #14 settle with endless loops: check whether Hive's e2e needs it at all
