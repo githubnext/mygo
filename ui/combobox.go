@@ -88,7 +88,7 @@ func newCombobox(c *Context, text *Signal[string], in *TextInputElement) *Combob
 		changes: NewSignal(0).OwnedWrite(), empties: NewSignal(0).OwnedWrite(),
 	}
 	cb.sel = NewSelector[nodeID](cb.hi)
-	cb.l = layer{flags: layerOutside | layerEscape | layerKeepFocus, place: Placement{Offset: 4}, dismiss: cb.Close}
+	cb.l = layer{flags: layerOutside | layerEscape | layerKeepFocus | layerPopup, place: Placement{Offset: 4}, dismiss: cb.Close}
 	in.Role(RoleComboBox)
 	expands(in.Element, func() bool { return cb.shows() && !cb.blank() })
 	id := in.id

@@ -113,6 +113,10 @@ const (
 	// layerNoTab keeps the layer's elements out of Tab's way, as a
 	// preview card's, which the pointer alone reaches.
 	layerNoTab
+	// layerPopup says the layer is a popup the user works in, which
+	// Context.PopupShown tells of: a popover, a menu drawn in the window,
+	// a combo box's options, a dialog.
+	layerPopup
 )
 
 // Placement places an overlay beside its anchor: on its Side (SideBottom
@@ -182,6 +186,7 @@ func (c *Context) pushLayer(l *layer, fn func(root Element)) {
 	if e.tips != nil {
 		e.tips.layerOpened(l)
 	}
+	e.popupsChanged(l)
 	e.wake()
 	l.owner = reactive.NewRoot()
 	root := Element{c: c, id: l.root, gen: e.n(l.root).gen}
@@ -220,6 +225,7 @@ func (e *engine) popLayer(l *layer) {
 		l.owner.Dispose()
 		return
 	}
+	defer e.popupsChanged(l)
 	had := e.focused != 0 && e.within(e.focused, l.root)
 	visible := e.focusVisible
 	i := slices.Index(e.layers, l)

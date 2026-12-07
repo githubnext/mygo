@@ -85,7 +85,7 @@ func PopoverBase(anchor Element, open *Signal[bool], fn func(panel Element), pla
 }
 
 func popoverBase(c *Context, anchor Element, open *Signal[bool], fn func(panel Element), place []Placement) {
-	l := &layer{flags: layerOutside | layerEscape, anchor: anchor.node(), dismiss: func() { open.Set(false) }}
+	l := &layer{flags: layerOutside | layerEscape | layerPopup, anchor: anchor.node(), dismiss: func() { open.Set(false) }}
 	if len(place) > 0 {
 		l.place = place[0]
 	}
@@ -222,7 +222,7 @@ func DialogBase(open *Signal[bool], fn func(backdrop, panel Element)) {
 func DialogFor[T comparable](item *Signal[T], fn func(v T, panel Element)) {
 	c := cur()
 	var zero T
-	l := &layer{flags: layerModal | layerFill | layerOutside | layerEscape, dismiss: func() { item.Set(zero) }}
+	l := &layer{flags: layerModal | layerFill | layerOutside | layerEscape | layerPopup, dismiss: func() { item.Set(zero) }}
 	if c.parent != 0 {
 		l.from, l.fromGen = c.parent, c.e.n(c.parent).gen
 	}
@@ -241,7 +241,7 @@ func DialogFor[T comparable](item *Signal[T], fn func(v T, panel Element)) {
 // dialog shows a modal layer: a backdrop over the window, centering a
 // panel that fn fills, with the theme's look when look is set.
 func dialog(c *Context, open *Signal[bool], flags layerFlags, look bool, fn func(back, panel Element)) {
-	l := &layer{flags: flags, dismiss: func() { open.Set(false) }}
+	l := &layer{flags: flags | layerPopup, dismiss: func() { open.Set(false) }}
 	c.showLayer(open.Get, l, dialogPanel(c, l, look, fn))
 }
 

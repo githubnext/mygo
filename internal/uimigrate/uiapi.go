@@ -267,8 +267,8 @@ var elementFuncs = set(
 var contextMethods = set(
 	"AddToast", "After", "Announce", "Clipboard", "CloseToast", "Direction",
 	"DisableAnimations", "FocusTakesText", "Instant", "KeyDown", "KeysDown", "Locale",
-	"Modifiers", "NativeGlassSupported", "Now", "OpenURL", "OpenURLThen", "Post",
-	"Preferences", "Region", "Root", "SafeArea", "SetMenuPresentation", "SetTheme",
+	"Modifiers", "NativeGlassSupported", "Now", "OpenURL", "OpenURLThen", "PopupShown",
+	"Post", "Preferences", "Region", "Root", "SafeArea", "SetMenuPresentation", "SetTheme",
 	"SetThemes", "SetTooltipStyle", "SetZoom", "ShapeRichText", "ShapeText",
 	"ShortcutRepeated", "Size", "TextSystem", "Theme", "TitleBar", "Toast", "ToastAction",
 	"Vibrancy", "WindowActive", "WindowHidden", "WriteClipboard", "WriteClipboardThen",
