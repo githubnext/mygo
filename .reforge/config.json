@@ -1,0 +1,47 @@
+{
+  "name": "MyGo",
+  "description": "Hive's fork of MyGo, the Go desktop app framework: native UI and system webviews. Patches are listed in PATCHES.md.",
+  "accent": "#00add8",
+  "icon": "icon.svg",
+  "commands": [
+    {
+      "name": "Build (macOS, Linux, Windows)",
+      "run": "go build ./... && GOOS=linux go build ./... && GOOS=windows go build ./..."
+    },
+    {
+      "name": "Vet (macOS, Linux, Windows)",
+      "run": "go vet ./... && GOOS=linux go vet ./... && GOOS=windows go vet ./..."
+    },
+    {
+      "name": "Tests",
+      "run": "go test ./..."
+    },
+    {
+      "name": "Gallery (native UI tour)",
+      "run": "go run ./examples/gallery"
+    }
+  ],
+  "links": [
+    {
+      "name": "Fork (githubnext/mygo)",
+      "url": "https://github.com/githubnext/mygo"
+    },
+    {
+      "name": "Reforge (hive/mygo)",
+      "url": "https://nexthub.sh/hive/mygo"
+    },
+    {
+      "name": "Upstream (egoist/mygo)",
+      "url": "https://github.com/egoist/mygo"
+    },
+    {
+      "name": "Upstream PRs",
+      "url": "https://github.com/egoist/mygo/pulls?q=is%3Apr+author%3Aiamnbutler"
+    },
+    {
+      "name": "Docs",
+      "url": "https://mygo.run/docs",
+      "icon": "book"
+    }
+  ]
+}
