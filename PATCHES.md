@@ -4,7 +4,7 @@ This repository (`github.com/githubnext/mygo`) is Hive's fork of [`github.com/eg
 
 - **Upstream base:** `e577a4d76f94326295a74b8d543c10faebe784f0` (`fix(website): keep workers.dev preview URLs on with custom domains`, `v0.11.1` + 36 commits; rebased from `cbcc8976fabb`, +205 upstream commits)
 - **`upstream` branch:** tracks `github.com/egoist/mygo` `main` at `e577a4d76f94326295a74b8d543c10faebe784f0`
-- **`main` branch:** `upstream` + 44 active Hive patches (plus test/API-table upkeep commit)
+- **`main` branch:** `upstream` + 45 active Hive patches (plus test/API-table upkeep commit)
 
 ## Dropped / Superseded Patches
 
@@ -61,6 +61,7 @@ This repository (`github.com/githubnext/mygo`) is Hive's fork of [`github.com/eg
 | 44 | `fe851475` | Add `WebView.Unfocus` to return keyboard focus to window content |
 | 45 | `29d88b63` | Use timer path instead of display link under `MYGO_DRAW_COVERED=1` |
 | 46 | `19dfb52f` | Eliminate per-frame allocations in `GlyphRun`, `inlineText`, `coreLink`, and Markdown views |
+| 47 | `2b08155b` | `ui.SetReduceMotion`: an app's own Reduce motion setting over the desktop's ([ISSUE-47](ISSUE-47-reduce-motion-override.md)) |
 
 Upkeep commit:
 - `ee87a456`: Update upstream tests (`ui/layoutcache_test.go`, `ui/tooltip_test.go`) and `internal/uimigrate/uiapi.go` for Hive patches.
