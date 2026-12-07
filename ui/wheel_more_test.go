@@ -306,14 +306,15 @@ func TestPointerScrollSwipe(t *testing.T) {
 				Box().Style(style.Height(500), style.NoShrink(true))
 			})
 		}, 200, 200)
-		if swipe(tt, -40, 10) {
+		// Diagonal, so the touchpad locks it to neither axis (scrollLock).
+		if swipe(tt, -15, 10) {
 			t.Error("a swipe that scrolled a list down reported taken sideways")
 		}
 		tt.Frame()
 		if s.Y() != 10 {
 			t.Errorf("the list scrolled to %v, want 10", s.Y())
 		}
-		if !tt.e.event(platform.SurfaceEvent{Kind: platform.PointerScroll, X: 50, Y: 50, DX: -40, DY: 10, Precise: true}) {
+		if !tt.e.event(platform.SurfaceEvent{Kind: platform.PointerScroll, X: 50, Y: 50, DX: -15, DY: 10, Precise: true}) {
 			t.Error("a scroll that moved the list reported not taken")
 		}
 	})
