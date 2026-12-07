@@ -222,7 +222,10 @@ func (it *MenuItem) Subtitle(s string) *MenuItem {
 }
 
 // Trailing shows s at the end of the item, before its shortcut, as a
-// value beside a name. The system's menus show the label alone.
+// value beside a name: a file's size, a count, a submenu's current
+// choice. macOS's system menus show it as the item's badge, in the
+// secondary text color, in a column at the menu's right; other systems'
+// menus follow the label with it.
 func (it *MenuItem) Trailing(s string) *MenuItem {
 	it.trailing = s
 	return it
@@ -364,6 +367,7 @@ func (m *Menu) platformMenu(byID *[]*MenuItem) *platform.Menu {
 			ID: len(*byID), Type: it.kind, Label: it.label, Subtitle: it.subtitle,
 			Enabled: !it.disabled, Visible: true, Checked: it.checked, ToolTip: it.tooltip,
 			Accelerator: accelerator(it.mods, it.key), Icon: it.icon,
+			Badge: it.trailing, BadgeMuted: it.trailing != "",
 		}
 		if it.sub != nil {
 			p.Submenu = it.sub.platformMenu(byID)

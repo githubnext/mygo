@@ -1265,13 +1265,16 @@ type MenuItem struct {
 	BadgeShape     BadgeShape
 	BadgeColor     *Color
 	BadgeTextColor *Color
-	KeepOpen       bool
-	Role           string
-	Accelerator    string
-	Enabled        bool
-	Visible        bool
-	Checked        bool
-	ToolTip        string
+	// BadgeMuted draws the badge in the system's secondary text color, as a
+	// value beside a name (ui.MenuItem.Trailing), when BadgeTextColor is nil.
+	BadgeMuted  bool
+	KeepOpen    bool
+	Role        string
+	Accelerator string
+	Enabled     bool
+	Visible     bool
+	Checked     bool
+	ToolTip     string
 	// Icon is the image beside the label, nil for none.
 	Icon *MenuIcon
 	// IconColor, when set, is the color of a template Icon in the menus

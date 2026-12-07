@@ -657,6 +657,9 @@ func menuBadgeTextColor(st menuBadgeStyle) id {
 		}
 		return send(class("NSColor"), "blackColor")
 	}
+	if st.muted {
+		return send(class("NSColor"), "secondaryLabelColor")
+	}
 	return 0
 }
 
@@ -788,6 +791,8 @@ type menuBadgeStyle struct {
 	fg    platform.Color
 	hasBG bool
 	hasFG bool
+	// muted: the secondary label color, for a value beside a name.
+	muted bool
 }
 
 // menuBadges holds the badge style of each system-drawn item.
@@ -795,7 +800,7 @@ var menuBadges = map[id]menuBadgeStyle{}
 
 // setMenuBadgeStyle records the badge style of it for item.
 func setMenuBadgeStyle(item id, it *platform.MenuItem) menuBadgeStyle {
-	st := menuBadgeStyle{shape: it.BadgeShape}
+	st := menuBadgeStyle{shape: it.BadgeShape, muted: it.BadgeMuted}
 	if it.BadgeColor != nil {
 		st.bg, st.hasBG = *it.BadgeColor, true
 	}
