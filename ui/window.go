@@ -140,6 +140,7 @@ func (v *Content) AttachContent(conn *surface.Conn) {
 	}
 	conn.ActiveChanged = h.activeChanged
 	conn.Capture = h.capture
+	conn.CaptureSettled = h.captureSettled
 	conn.Detach = h.detach
 	if enableAccessibility != nil {
 		enableAccessibility()
@@ -840,6 +841,31 @@ func (h *windowHost) capture() (int, int, []byte) {
 	img.Resize(s.Width, s.Height)
 	raster.Render(&img, s)
 	return img.W, img.H, img.RGBA()
+}
+
+// captureSettled renders a frame made for the capture: the content as it
+// rests (engine.captureSettled).
+func (h *windowHost) captureSettled() (int, int, []byte) {
+	h.mount()
+	if h.e.inFrame || h.e.closed {
+		return h.capture()
+	}
+	if h.last != nil && h.e.atlasesMoved() {
+		h.e.markAll(dirtyPaint)
+	}
+	var w, ht int
+	var pix []byte
+	h.e.captureSettled(time.Now(), func() {
+		s := h.last
+		if s == nil {
+			return
+		}
+		var img raster.Image
+		img.Resize(s.Width, s.Height)
+		raster.Render(&img, s)
+		w, ht, pix = img.W, img.H, img.RGBA()
+	})
+	return w, ht, pix
 }
 
 // detach lets go of everything once the window closed.

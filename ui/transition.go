@@ -1042,7 +1042,12 @@ func (e *engine) tick(now time.Time) {
 			if prop != propPose && prop != propTransforms && prop != propOpacity && prop != propPosition && prop != propDrag {
 				shown = false
 			}
-			t.advance(now)
+			if e.capturing {
+				// A capture of the window as it rests: at the end.
+				t.finish(now)
+			} else {
+				t.advance(now)
+			}
 			if (prop == propPosition || prop == propSize) && ms != nil && ms.landing() && t.near(0.25) {
 				// Flown, it arrives with its look, its box within a hair
 				// of its own: the rest of a spring settling would move it

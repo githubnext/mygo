@@ -308,6 +308,11 @@ func (x *Animated) step(f Frame) bool {
 	reduce, instant := x.e.reduceMotion, x.e.instant
 	if s := x.seq; s != nil {
 		v, done := s.sample(f.Now)
+		if instant && x.loop.endless && x.e.keepLoops {
+			// A capture of the window as it rests stops no pulse for
+			// good: it shows it where it is.
+			instant = false
+		}
 		if reduce && !s.options.NonMotion || instant {
 			v, done = s.final(), true
 		}

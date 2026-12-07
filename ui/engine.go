@@ -72,6 +72,15 @@ type engine struct {
 	// Context.WindowActive, WindowHidden and Region, nil until a view
 	// asks (windowstate.go).
 	activeSig, hiddenSig, regionSig any
+	// capturing is set while a frame is made for a capture of the window
+	// as it rests (captureSettled), and capturingSig is the signal of
+	// Context.Capturing, nil until a view asks (capture.go).
+	capturing    bool
+	capturingSig any
+	// keepLoops keeps the loops that never end going through the frames
+	// DisableAnimations makes at once for a capture (captureSettled): the
+	// capture's and the one after it, which puts back what it took away.
+	keepLoops bool
 	// popupSig is the signal of Context.PopupShown, nil until a view asks
 	// (popupshown.go).
 	popupSig any
@@ -966,7 +975,7 @@ func (e *engine) frame(now time.Time) {
 		}
 		e.updateTextInput()
 		// DisableAnimations lasts until the next frame, this one.
-		e.instant = false
+		e.instant, e.keepLoops = false, false
 		return
 	}
 	e.fstats.lap(phaseAnimate)
@@ -1011,7 +1020,7 @@ func (e *engine) frame(now time.Time) {
 			e.layout()
 		}
 	}
-	e.instant = false
+	e.instant, e.keepLoops = false, false
 	if e.moved != e.hoverMoved {
 		// What moved, as a list scrolling, brought another element under
 		// the pointer: the frame paints it hovering, not the one it left.
