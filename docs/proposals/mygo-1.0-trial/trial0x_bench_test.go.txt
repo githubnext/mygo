@@ -1,0 +1,253 @@
+package ui
+
+// The MyGo 1.0 trial's frame-cost harness, 0.x side (immediate mode).
+// Copied into ui/ of a 0.x checkout to run; not committed there.
+// Its twin for 1.0 is trial1x_bench_test.go: same fixtures, same steps.
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
+
+// trialSizes are rows of liveRows (a row, its label, its button and the
+// button's text: four elements a row) for about 4k, 12k and 24k elements.
+var trialSizes = []int{1000, 3000, 6000}
+
+type trialCounts struct{ laid, culled uint64 }
+
+func trialRead(tt *Tester) trialCounts { return trialCounts{tt.rt.laySeq, tt.rt.culled} }
+
+func trialReport(b *testing.B, tt *Tester, builds int, before trialCounts, ops int) {
+	after := trialRead(tt)
+	per := func(n uint64) float64 { return float64(n) / float64(ops) }
+	b.ReportMetric(float64(builds)/float64(ops), "builds/op")
+	// Every pass builds and commits the whole tree: elements visited by
+	// the build per op are the tree's size times its builds.
+	b.ReportMetric(float64(builds)*float64(tt.rt.nbuilt)/float64(ops), "built/op")
+	b.ReportMetric(float64(tt.rt.nbuilt), "elements")
+	b.ReportMetric(per(after.laid-before.laid), "laidout/op")
+	b.ReportMetric(per(after.culled-before.culled), "culled/op")
+}
+
+func trialRows(b *testing.B, n int, step func(tt *Tester, v *liveRows, i int)) {
+	v := newLiveRows(n)
+	tt := coreNewTester(v.view, 800, 600)
+	for range 3 {
+		tt.Frame()
+	}
+	if step == nil {
+		return
+	}
+	v.builds = 0
+	before := trialRead(tt)
+	b.ReportAllocs()
+	b.ResetTimer()
+	i := 0
+	for b.Loop() {
+		step(tt, v, i)
+		i++
+	}
+	b.StopTimer()
+	trialReport(b, tt, v.builds, before, i)
+}
+
+func BenchmarkTrialSame(b *testing.B) {
+	for _, n := range trialSizes {
+		b.Run(fmt.Sprint(n), func(b *testing.B) { trialRows(b, n, sameFrame) })
+	}
+}
+
+// One label of the rows changes, one in view (the fifth).
+func BenchmarkTrialChangeShown(b *testing.B) {
+	for _, n := range trialSizes {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			trialRows(b, n, func(tt *Tester, v *liveRows, i int) {
+				v.labels[5] = fmt.Sprint("Changed ", i%2)
+				tt.Frame()
+			})
+		})
+	}
+}
+
+func BenchmarkTrialChange(b *testing.B) {
+	for _, n := range trialSizes {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			trialRows(b, n, func(tt *Tester, v *liveRows, i int) {
+				v.labels[len(v.labels)/2] = fmt.Sprint("Changed ", i%2)
+				tt.Frame()
+			})
+		})
+	}
+}
+
+// A key typed into the text input above the rows (a composer above a
+// long transcript), alternating with Backspace as the 1.0 twin does.
+func BenchmarkTrialTypeOverRows(b *testing.B) {
+	for _, n := range trialSizes {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			trialRows(b, n, func(tt *Tester, v *liveRows, i int) {
+				if i == 0 {
+					tt.ClickAt(20, 15)
+					v.builds = 0
+				}
+				if i%2 == 0 {
+					tt.Type("a")
+				} else {
+					tt.Key(0, KeyBackspace)
+				}
+			})
+		})
+	}
+}
+
+// streamRows is a transcript: rows appended one a frame under a text
+// input, none virtualized.
+type streamRows struct {
+	labels []string
+	query  string
+	builds int
+}
+
+func (v *streamRows) view(c *context) {
+	v.builds++
+	coreColumn(c).Grow(1).Children(func() {
+		coreTextInput(c, &v.query)
+		coreScroll(c).Grow(1).Children(func() {
+			for i := range v.labels {
+				coreRow(c).Gap(8).Padding(4, 8).Children(func() {
+					coreText(c, v.labels[i]).Grow(1)
+					coreButton(c, "Open")
+				})
+			}
+		})
+	})
+}
+
+func BenchmarkTrialStreamAppend(b *testing.B) {
+	for _, n := range trialSizes {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			v := &streamRows{}
+			for i := range n {
+				v.labels = append(v.labels, fmt.Sprintf("Row %d", i))
+			}
+			tt := coreNewTester(v.view, 800, 600)
+			for range 3 {
+				tt.Frame()
+			}
+			v.builds = 0
+			before := trialRead(tt)
+			b.ReportAllocs()
+			b.ResetTimer()
+			i := 0
+			for b.Loop() {
+				v.labels = append(v.labels, fmt.Sprintf("Streamed %d", i))
+				tt.Frame()
+				i++
+			}
+			b.StopTimer()
+			trialReport(b, tt, v.builds, before, i)
+		})
+	}
+}
+
+// Typing into a text area of many lines, focused, caret in its first line.
+func BenchmarkTrialTextAreaType(b *testing.B) {
+	for _, n := range []int{1000, 10000} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			tt, _ := textAreaTester(n)
+			before := trialRead(tt)
+			b.ReportAllocs()
+			b.ResetTimer()
+			i := 0
+			for b.Loop() {
+				if i%2 == 0 {
+					tt.Type("a")
+				} else {
+					tt.Key(0, KeyBackspace)
+				}
+				i++
+			}
+			b.StopTimer()
+			after := trialRead(tt)
+			b.ReportMetric(float64(after.laid-before.laid)/float64(i), "laidout/op")
+		})
+	}
+}
+
+// followRows is a transcript: a List following its end, keyed rows,
+// the last one's text growing as a reply streams in (the 1.0 twin's).
+type followRows struct {
+	texts  []string
+	ls     *ListState
+	builds int
+}
+
+func newFollowRows(n int) *followRows {
+	v := &followRows{ls: &ListState{FollowEnd: true, Key: func(i int) any { return i }}}
+	for i := range n {
+		v.texts = append(v.texts, fmt.Sprintf("Message %d: some words that wrap across the row as a reply does in a transcript", i))
+	}
+	return v
+}
+
+func (v *followRows) view(c *context) {
+	v.builds++
+	coreColumn(c).Grow(1).Children(func() {
+		coreList(c, v.ls, len(v.texts), func(i int) {
+			coreText(c, v.texts[i]).Padding(4, 8)
+		}).Grow(1)
+	})
+}
+
+func benchFollow(b *testing.B, n int, step func(v *followRows, i int)) {
+	benchFollowFrom(b, n, "", step)
+}
+
+func benchFollowFrom(b *testing.B, n int, last string, step func(v *followRows, i int)) {
+	v := newFollowRows(n)
+	if last != "" {
+		v.texts[n-1] = last
+	}
+	tt := coreNewTester(v.view, 800, 600)
+	for range 3 {
+		tt.Frame()
+	}
+	v.builds = 0
+	before := trialRead(tt)
+	b.ReportAllocs()
+	b.ResetTimer()
+	i := 0
+	for b.Loop() {
+		step(v, i)
+		tt.Frame()
+		i++
+	}
+	b.StopTimer()
+	trialReport(b, tt, v.builds, before, i)
+}
+
+func BenchmarkTrialFollowDelta(b *testing.B) {
+	for _, n := range []int{1000, 3000} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			last := strings.Repeat("word ", 300)
+			benchFollowFrom(b, n, last, func(v *followRows, i int) {
+				// A reply of 300 words, a word streaming in and out: the
+				// same length on both sides, however many times it runs.
+				if i%2 == 0 {
+					v.texts[len(v.texts)-1] = last + " word"
+				} else {
+					v.texts[len(v.texts)-1] = last
+				}
+			})
+		})
+	}
+}
+
+func BenchmarkTrialFollowAppend(b *testing.B) {
+	for _, n := range []int{1000, 3000} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			benchFollow(b, n, func(v *followRows, i int) { v.texts = append(v.texts, fmt.Sprintf("Streamed %d", i)) })
+		})
+	}
+}

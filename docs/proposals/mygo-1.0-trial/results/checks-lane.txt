@@ -1,0 +1,13 @@
+build-linux PASS 36s
+build-darwin PASS 8s
+build-windows PASS 7s
+vet-linux PASS 22s
+vet-darwin PASS 22s
+vet-windows PASS 22s
+vet-noinspector PASS 23s
+vet-wasm PASS 20s
+test FAIL(1) 121s
+e2e-build PASS 1s
+e2e rebuilt at 189ba01f
+test-tip exit 1
+e2e exit 1
