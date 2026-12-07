@@ -90,10 +90,15 @@ func (a automated) FramePending() bool {
 	case h.detached:
 		return false
 	case h.occluded():
-		return h.e.asked
+		return h.changeAsked()
 	}
-	return h.e.asked || h.unshown || h.deferred
+	return h.changeAsked() || h.unshown || h.deferred
 }
+
+// changeAsked reports whether the content asked for a frame that shows a
+// change: not one asked only by loops that never end, as a pulse
+// repeating for ever, which a settle would wait on for ever.
+func (h *windowHost) changeAsked() bool { return h.e.asked && !h.e.endless }
 
 // Settle builds at once the frame the content waits to build, whose
 // surface may draw none before the window shows: the view takes the input
@@ -101,7 +106,7 @@ func (a automated) FramePending() bool {
 // window shows now. The surface presents the frame when it next draws.
 func (a automated) Settle() {
 	h := a.h
-	if !h.detached && !h.e.inFrame && h.e.asked {
+	if !h.detached && !h.e.inFrame && h.changeAsked() {
 		h.size()
 		h.e.frame(time.Now())
 	}

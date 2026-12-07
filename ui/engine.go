@@ -515,6 +515,12 @@ type engine struct {
 	accessKey                           accessKey
 	accessDerivedTold, accessDerivedNew []bool
 	asked                               bool
+	// endless says that the frame asked for (asked) is asked only by
+	// frame loops that never end, as a pulse repeating for ever
+	// (FrameLoop.endless): no change is still to come, which
+	// plugins/automation's settle waits for (FramePending). Any other
+	// wake clears it.
+	endless bool
 	// inner is innerText's memory.
 	inner innerTexts
 	// held says that a frame left work for the next while nothing of
@@ -801,6 +807,7 @@ func (e *engine) mount(view func()) {
 // for the next as it ends if something is left to do (needsFrame), and
 // not for what it did itself.
 func (e *engine) wake() {
+	e.endless = false
 	if e.asked || e.closed || e.closing || e.host == nil {
 		return
 	}
@@ -853,13 +860,16 @@ const workBits = (dirtyLayout|dirtyWindow|dirtyPaint)*(1|1<<16) | dirtyRedraw
 // needsFrame reports whether something changed that the last frame did
 // not lay out or paint, or moves.
 func (e *engine) needsFrame() bool {
+	return e.needsWork() || e.loops != nil && e.loops.running()
+}
+
+// needsWork reports whether something changed that the last frame did
+// not lay out or paint, or moves, but for the frame loops.
+func (e *engine) needsWork() bool {
 	if len(e.moving) > 0 || len(e.beforeLayout) > 0 || len(e.tightDirty) > 0 || e.fingersMove || len(e.wheels) > 0 || len(e.again) > 0 || e.restack || e.n(e.root).dirty&workBits != 0 || e.width != e.laidW || e.height != e.laidH {
 		return true
 	}
 	if e.access && e.accessDirty {
-		return true
-	}
-	if e.loops != nil && e.loops.running() {
 		return true
 	}
 	for _, l := range e.layers {
@@ -884,7 +894,7 @@ func (e *engine) dirty() bool {
 
 // frame lays out and paints what changed, and presents it.
 func (e *engine) frame(now time.Time) {
-	e.asked = false
+	e.asked, e.endless = false, false
 	if e.closed {
 		return
 	}
@@ -902,12 +912,17 @@ func (e *engine) frame(now time.Time) {
 			e.close()
 			return
 		}
-		if !e.closed && e.needsFrame() {
+		if e.closed {
+			return
+		}
+		work := e.needsWork()
+		if loops := e.loops != nil && e.loops.running(); work || loops {
 			if e.outOfSight() {
 				e.held = true
 				return
 			}
 			e.wake()
+			e.endless = !work && e.loops.endless()
 		}
 	}()
 	if e.focusLost {
