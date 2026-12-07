@@ -1,6 +1,6 @@
 {
   "name": "MyGo",
-  "description": "Hive's fork of MyGo, the Go desktop app framework: native UI and system webviews. Patches are listed in PATCHES.md.",
+  "description": "Hive's fork of MyGo, the Go desktop app framework: native UI and system webviews. Its home is github.com/githubnext/mygo; patches are listed in PATCHES.md.",
   "accent": "#00add8",
   "icon": "icon.svg",
   "commands": [
@@ -25,10 +25,6 @@
     {
       "name": "Fork (githubnext/mygo)",
       "url": "https://github.com/githubnext/mygo"
-    },
-    {
-      "name": "Reforge (hive/mygo)",
-      "url": "https://nexthub.sh/hive/mygo"
     },
     {
       "name": "Upstream (egoist/mygo)",
