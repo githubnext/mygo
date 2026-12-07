@@ -1,3 +1,5 @@
+> GitHub's fork of [MyGo](https://github.com/egoist/mygo).
+
 <p align="center">
 <img width="800" height="360" alt="MyGo!!!!!" src="https://github.com/user-attachments/assets/c3eee9bc-5f22-4032-95b6-776e8381910a" />
 </p>
