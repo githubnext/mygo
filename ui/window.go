@@ -150,6 +150,7 @@ func (v *Content) AttachContent(conn *surface.Conn) {
 		h.fitContent()
 	}
 	h.uiFont()
+	e.followApp()
 	h.preferences()
 	h.activeChanged()
 	e.text.SetLanguage(h.locale())
@@ -845,6 +846,7 @@ func (h *windowHost) capture() (int, int, []byte) {
 // detach lets go of everything once the window closed.
 func (h *windowHost) detach() {
 	h.detached = true
+	h.e.unfollowApp()
 	h.e.close()
 	h.soft.Release()
 	if h.gpu != nil {

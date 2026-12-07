@@ -335,6 +335,10 @@ type engine struct {
 	// which the next takes up.
 	spareMoving  []movingRef
 	reduceMotion bool
+	// desktopMotion is whether the desktop asks for less motion, and
+	// appMotion that the app's own choice goes over it (SetReduceMotion):
+	// windows' and Testers'.
+	desktopMotion, appMotion bool
 	// hasExit says at least one node in the engine has been styled with an
 	// Exit transition, so depart/For must check leave instead of retiring
 	// directly.

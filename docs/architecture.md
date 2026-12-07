@@ -4092,7 +4092,10 @@ closed window is retained.
   Linux, and `SM_MOUSEPRESENT`/`SM_DIGITIZER`/`SM_CONVERTIBLESLATEMODE` on
   Windows. Changes arrive through `Handler.ThemeChanged`; `ui` forwards
   `ReduceMotion`, `ReduceTransparency`, and `HighContrast` into
-  `Context.Preferences` and `motion`, while `mygo` exposes
+  `Context.Preferences` and `motion`, with the app's own choice of motion
+  over the desktop's (`ui.SetReduceMotion`, `ui/reducemotion.go`: each
+  window's engine is registered as it attaches, and told on its main loop),
+  while `mygo` exposes
   `Theme.Preferences()` and injects `--mygo-accent` / `--mygo-text-scale` and
   `mygo:preferences` into web pages.
 - **Native data drags** (`transfer`, `drag.go`, `ui/dragdrop.go`, `ui/drop.go`).
