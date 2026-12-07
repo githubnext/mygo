@@ -509,3 +509,37 @@ func TestDragInScrollsNearEdges(t *testing.T) {
 		t.Error("a frame is asked for once the drop ended the drag")
 	}
 }
+
+// Files dragged from another app go to an element taking their list as
+// data (OnDataDrop) before one taking files: once a data target has
+// them, the file target no longer shows them over it, nor after a drop
+// the data target took.
+func TestFileDragEndsAtDataTarget(t *testing.T) {
+	fileOver := false
+	var got []transfer.Drop
+	tt := NewTester(func() {
+		Column().Style(fill).Children(func() {
+			Box().Style(style.Width(200), style.Height(100)).
+				OnFileDrop(func([]string) {}).
+				OnFileDragOver(func(o bool) { fileOver = o })
+			Box().Style(style.Width(200), style.Height(100)).
+				OnDataDrop(transfer.DropOptions{Formats: []transfer.Format{transfer.FileList}, Operations: transfer.Copy},
+					func(d transfer.Drop) { got = append(got, d) })
+		})
+	}, 300, 300)
+	if !tt.DragFiles(Point{50, 50}, "/tmp/a") || !fileOver {
+		t.Fatal("the file target does not show files over it")
+	}
+	if !tt.DragFiles(Point{50, 150}, "/tmp/a") || fileOver {
+		t.Error("the file target still shows files over it once the data target has them")
+	}
+	tt.DragFiles(Point{50, 50}, "/tmp/a")
+	if !tt.DropDraggedFiles(Point{50, 150}, "/tmp/a") || len(got) != 1 || fileOver {
+		t.Errorf("dropped on the data target: %d drops, file target over %v", len(got), fileOver)
+	}
+	tt.DragFiles(Point{50, 50}, "/tmp/a")
+	tt.LeaveDrag()
+	if fileOver {
+		t.Error("the file target shows files over it after they left")
+	}
+}

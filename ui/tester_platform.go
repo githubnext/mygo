@@ -129,8 +129,46 @@ func (t *Tester) DragRegionAt(p Point) bool {
 
 // DragFiles drags files from another app over p without dropping them,
 // as from Finder, and reports whether an element there takes them.
-func (t *Tester) DragFiles(p Point) bool {
+//
+// Given paths, it drags them as a window hands over a native drag of
+// them (Finder's): as data offering a file list, and as files
+// (FileDragOver) where no element takes that data (OnDataDrop);
+// DropDraggedFiles drops them so and LeaveDrag takes them out.
+func (t *Tester) DragFiles(p Point, paths ...string) bool {
+	if len(paths) == 0 {
+		return t.send(platform.SurfaceEvent{Kind: platform.FileDragOver, X: float64(p.X), Y: float64(p.Y)})
+	}
+	if t.send(platform.SurfaceEvent{Kind: platform.DataDragOver, X: float64(p.X), Y: float64(p.Y), Drag: testFileDrag(paths)}) {
+		return true
+	}
 	return t.send(platform.SurfaceEvent{Kind: platform.FileDragOver, X: float64(p.X), Y: float64(p.Y)})
+}
+
+// DropDraggedFiles drags files from another app over p and drops them
+// there, as a window hands over the native drop: as data, and as files
+// (OnFileDrop) when no element takes the data. It reports whether an
+// element took them.
+func (t *Tester) DropDraggedFiles(p Point, paths ...string) bool {
+	t.DragFiles(p, paths...)
+	if t.send(platform.SurfaceEvent{Kind: platform.DataDrop, X: float64(p.X), Y: float64(p.Y), Drag: testFileDrag(paths)}) {
+		return true
+	}
+	return t.send(platform.SurfaceEvent{Kind: platform.FileDrop, X: float64(p.X), Y: float64(p.Y), Files: paths})
+}
+
+// LeaveDrag takes a drag from another app out of the window without
+// dropping it, as a window hands that over: the data drag leaves, and the
+// file drag with it.
+func (t *Tester) LeaveDrag() {
+	t.send(platform.SurfaceEvent{Kind: platform.DataDragLeave})
+	t.send(platform.SurfaceEvent{Kind: platform.FileDragLeave})
+}
+
+// testFileDrag is a native drag of files from another app, offering
+// their list to copy, as a backend reports one.
+func testFileDrag(paths []string) *platform.DataDragEvent {
+	data, _ := transfer.FileData(paths...)
+	return &platform.DataDragEvent{Offer: transfer.Offer{Formats: data.Formats(), Operations: transfer.Copy}, Data: data}
 }
 
 // DragFilesOut drags the files DragFiles dragged over the window out of

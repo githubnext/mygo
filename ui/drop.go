@@ -236,10 +236,25 @@ func (e *engine) drops() *drops {
 	e.on(platform.FileDrop, func(ev platform.SurfaceEvent) bool { d.stopEdge(); return d.fileDrop(ev) })
 	e.on(platform.DataDragOver, func(ev platform.SurfaceEvent) bool {
 		d.edge(evPoint(ev), false)
-		return d.dataDrag(ev)
+		taken := d.dataDrag(ev)
+		if taken {
+			// A data target has it: no element has it as a file drag any
+			// more (OnFileDragOver). A window makes a native drag of files
+			// one only where no data target takes it, and sends nothing to
+			// end it here.
+			d.setFileOver(0)
+		}
+		return taken
 	})
 	e.on(platform.DataDragLeave, func(platform.SurfaceEvent) bool { d.stopEdge(); d.clearData(); return false })
-	e.on(platform.DataDrop, func(ev platform.SurfaceEvent) bool { d.stopEdge(); return d.dataDrop(ev) })
+	e.on(platform.DataDrop, func(ev platform.SurfaceEvent) bool {
+		d.stopEdge()
+		// The drag ends here, wherever it lands: a data target that takes
+		// the drop leaves the window no FileDrop to send, which would have
+		// ended the file drag before it.
+		d.setFileOver(0)
+		return d.dataDrop(ev)
+	})
 	e.afterFrame(d.frame)
 	return d
 }
