@@ -853,6 +853,10 @@ type state struct {
 	pendingSubmit bool
 	pendingChange bool
 	noticeQueued  bool
+	// changedEarly tells that this pass's change reached the bound value
+	// before the view built (engine.applyTypedText): what the view built
+	// before the element read it already, so it asks no other pass.
+	changedEarly bool
 
 	// rowPressed marks a row of a list the pointer pressed, until the
 	// release; pressChose, that the press chose it, so that its click does

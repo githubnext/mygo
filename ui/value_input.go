@@ -11,7 +11,9 @@ import "slices"
 // engine builds itself, applies then. Input follows the options of the
 // frame the user acted on (a field read-only then ignores typing), which
 // a control keeps from its last build: options set after its constructor
-// govern the input of the frames after.
+// govern the input of the frames after. One exception: text typed into
+// the focused input reaches the value it bound in the last frame before
+// the view builds (applyTypedText), so all of the pass reads it.
 // The function and queue are reused; steady frames do not allocate for them.
 func valueBinding[T any](n *node) *T {
 	p, ok := n.st.valueBinding.(*T)
@@ -61,7 +63,7 @@ func (rt *engine) beginInputs() {
 		if s.typing {
 			rt.typedInputs = append(rt.typedInputs, s)
 		}
-		s.changed, s.submitted, s.noticeQueued = false, false, false
+		s.changed, s.submitted, s.noticeQueued, s.changedEarly = false, false, false, false
 		s.changeDelivered, s.submitDelivered = false, false
 	}
 	clear(rt.notices)
@@ -146,9 +148,40 @@ func (rt *engine) finalizeInputs(all bool) {
 			rt.waitingActions = append(rt.waitingActions, rt.afterInputAt)
 		}
 	}
-	if len(rt.notices) > 0 {
-		rt.consumed = true
+	// A bound value changed: what the view built before the control read
+	// the old one, so the frame builds again. Text typed before the frame
+	// reached its binding before the view built (applyTypedText), and asks
+	// for nothing; a query of it (Changed) or a callback (OnChange) still
+	// does, for what it did with the edit.
+	for _, s := range rt.notices {
+		if !s.changedEarly || s.submitted {
+			rt.consumed = true
+			break
+		}
 	}
+}
+
+// applyTypedText writes the text typed into the focused text input since
+// the last frame to the value it was bound to in that frame, before the
+// view builds: the view reads the new text all through its first pass,
+// above the input too, as a composer's suggestions for what is typed,
+// and needs no second pass for it. It does nothing where the app changed
+// the value since (the input then takes the app's, as it builds), and
+// leaves keys and commands still queued (Backspace, Enter), which the
+// input handles as it builds, as before.
+func (rt *engine) applyTypedText() {
+	s := rt.states[rt.focused]
+	if s == nil || s.editor == nil {
+		return
+	}
+	ed := s.editor
+	ed.early = false
+	if !ed.nativeDirty || ed.document != nil || ed.value == nil || len(ed.queue) > 0 ||
+		*ed.value != ed.nativeValue || ed.buf.s == ed.nativeValue {
+		return
+	}
+	*ed.value = ed.buf.s
+	ed.early = true
 }
 
 func (rt *engine) finishInputs() {
@@ -249,10 +282,18 @@ func stringInput(n *node) { n.st.editor.withShown(func() { applyString(n) }) }
 func applyString(n *node) {
 	ed, st, rt := n.st.editor, n.st, n.c.rt
 	value := ed.value
+	early := ed.early
+	ed.early = false
 	if ed.nativeDirty {
 		before := ed.nativeValue
 		ed.nativeDirty, ed.nativeValue = false, ""
-		if *value == before {
+		if early && *value == ed.buf.s {
+			// The edit reached the binding before the view built
+			// (applyTypedText): it reports the change, which asks for
+			// no other pass.
+			st.markChanged()
+			st.changedEarly = true
+		} else if *value == before {
 			if n.disabled() || ed.readOnly {
 				ed.setText(*value)
 				ed.compose = ""
@@ -394,7 +435,7 @@ func (s *state) markChanged() {
 		s.pendingChange = true
 		return
 	}
-	s.changed, s.changeDelivered = true, false
+	s.changed, s.changeDelivered, s.changedEarly = true, false, false
 	s.notice()
 }
 func (s *state) markSubmitted() {

@@ -101,6 +101,8 @@ type inspector struct {
 	query   string
 	match   int
 	matches []int32
+	// found is the query the bar last chose a match of.
+	found string
 	// edits are what the Styles tab changed, by element, until the
 	// inspector closes (inspector_edit.go), and editing the value being
 	// typed.

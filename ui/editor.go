@@ -45,6 +45,7 @@ type editor struct {
 	value              *string
 	nativeDirty        bool
 	nativeValue        string // bound value before the next widget build publishes input
+	early              bool   // typed text reached value before the view built (applyTypedText)
 	document           *TextBuffer
 	published          TextSnapshot
 	bufferDirty        bool

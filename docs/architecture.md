@@ -3107,7 +3107,23 @@ shortcut queries apply finished input before answering.
 pass; it is not carried into a later rebuild. `OnChange` and `OnSubmit` run after construction and bound
 input, before rebuilding. Notices are cleared before another pass so an
 edit cannot be reported again on a fresh local binding. Callback actions
-consume input once and rebuild before paint.
+consume input once and rebuild before paint. A changed binding builds the
+frame again, since what was built before the control read the old value
+(`finalizeInputs`), with one exception: text typed into the focused input
+since the last frame is written to the value it bound then, before the view
+builds (`applyTypedText`), when the app has not changed that value since.
+The whole first pass then reads the new text, above the input too (a
+composer's suggestions for "/"), and the change asks for no second pass
+(`state.changedEarly`); `Changed` and `OnChange` still report it, and still
+rebuild for what they did. So code comparing a bound value with a copy taken
+before the input's constructor misses typed text: compare with what it last
+handled, or ask `Changed` (as the inspector's find bar, `in.found`). A
+fresh local binding is the app's value as before, and takes the edit as the
+control builds. Keys and commands still queued (Backspace, Enter) apply as
+the control builds, as before. A key's release builds no frame unless
+something watches it (`ObserveInput`, `HandleInput`, `Context.KeyDown`, the
+modifiers, Space on a button), nor makes the next key's frame wait for one
+(`engine.input`).
 The private render tree uses `node` and `context`; `internal/uigen` generates
 the checked public facade. `FocusBind` binds desired focus to app data; `FocusedValue` reads actual focus independently of a hidden
 control's pending request.

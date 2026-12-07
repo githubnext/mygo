@@ -424,17 +424,20 @@ func (in *inspector) treeRow(c *context, r inspRow, n *inspNode) {
 // their tag, text, label or key.
 func (in *inspector) find(c *context) {
 	in.findMatches()
-	before := in.query
 	bar := coreFindBar(c, &in.finding, &in.query, len(in.matches), &in.match)
 	bar.afterInput(func() {
-		if in.query != before {
+		// Typed text may reach the query before the bar builds
+		// (applyTypedText): the query changed since the bar last chose.
+		typed := in.query != in.found
+		in.found = in.query
+		if typed {
 			// Typed: the first match of the new query, which the bar counts in
 			// the next pass.
 			in.findMatches()
 			in.match = 0
 			c.rt.consumed = true
 		}
-		if (bar.Changed() || in.query != before) && len(in.matches) > 0 {
+		if (bar.Changed() || typed) && len(in.matches) > 0 {
 			in.match = max(0, min(in.match, len(in.matches)-1))
 			in.choose(in.nodes[in.matches[in.match]].id)
 			in.reveal = true

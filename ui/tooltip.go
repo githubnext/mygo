@@ -33,6 +33,9 @@ type tooltips struct {
 	// dismissed is the element whose tip a press or Escape hid, until
 	// neither the pointer nor the focus is on it.
 	dismissed uint64
+	// asked is the element with the focus a frame was asked for, to show
+	// its tip (engine.commit), once.
+	asked uint64
 	// lastShown is when a tip last showed, or went.
 	lastShown time.Time
 	// pending holds the Tooltip modifiers queued during the view pass so
@@ -229,20 +232,7 @@ func (rt *engine) showTooltip(c *context) uint64 {
 	if hover != t.hover {
 		t.hover, t.hoverSince = hover, now
 	}
-	// The element with the keyboard focus, or the one it gives it to (as
-	// a menu's highlighted item, an ActiveDescendant), whose tip shows as a
-	// focused element's does.
-	var focus uint64
-	if rt.focusVisible && rt.windowFocus() {
-		if f := rt.states[rt.focused]; f != nil {
-			switch {
-			case tipped(f.activeDescendant):
-				focus = f.activeDescendant
-			case tipped(rt.focused):
-				focus = rt.focused
-			}
-		}
-	}
+	focus := rt.tipFocus()
 	if focus != t.focus {
 		t.focus, t.focusSince = focus, now
 	}
@@ -292,6 +282,28 @@ func (rt *engine) showTooltip(c *context) uint64 {
 		t.shown = hover
 	}
 	return t.shown
+}
+
+// tipFocus returns the element with the keyboard focus, or the one it
+// gives it to (as a menu's highlighted item, an ActiveDescendant), when
+// it has a tip, which shows as a focused element's does; else 0.
+func (rt *engine) tipFocus() uint64 {
+	if !rt.focusVisible || !rt.windowFocus() {
+		return 0
+	}
+	tipped := func(id uint64) bool {
+		s := rt.states[id]
+		return s != nil && s.tip && s.flags&flagDisabled == 0
+	}
+	if f := rt.states[rt.focused]; f != nil {
+		switch {
+		case tipped(f.activeDescendant):
+			return f.activeDescendant
+		case tipped(rt.focused):
+			return rt.focused
+		}
+	}
+	return 0
 }
 
 // keepsTip reports whether a press or a click leaves the element's tip: one

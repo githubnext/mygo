@@ -44,12 +44,18 @@ func (rt *engine) event(ev platform.SurfaceEvent) (taken bool) {
 		if Modifiers(ev.Mods) != rt.mods {
 			rt.buildNext()
 		}
+	case platform.KeyReleased:
+		// A key let go of changes nothing the view shows unless something
+		// watches it (keysChanged, observe, deliver, modsChanged and
+		// spaceReleased ask for a frame then): it asks for none, and is
+		// no input the next frame must build for (holdFrame, and the frame
+		// a key coming next waits for in windowHost.SurfaceEvent).
 	default:
 		// Whatever the event changes, the next frame builds anew.
 		rt.buildNext()
 	}
 	switch ev.Kind {
-	case platform.SurfaceFrame, platform.SurfaceResize, platform.SurfaceShown, platform.SurfaceHidden:
+	case platform.SurfaceFrame, platform.SurfaceResize, platform.SurfaceShown, platform.SurfaceHidden, platform.KeyReleased:
 	default:
 		// Input, which the next frame builds even out of sight.
 		rt.input = true
@@ -176,6 +182,11 @@ func (rt *engine) event(ev platform.SurfaceEvent) (taken bool) {
 		rt.observeFocus(InputEvent{Kind: InputKeyUp, Key: key, PhysicalKey: physical, Code: KeyCode(ev.Code), Mods: Modifiers(ev.Mods)})
 		if h := rt.focusHandler(); h != nil {
 			rt.deliver(h, InputEvent{Kind: InputKeyUp, Key: key, PhysicalKey: physical, Code: KeyCode(ev.Code), Mods: Modifiers(ev.Mods)})
+		}
+		if rt.buildAsked {
+			// Something watched it: the frame builds for it, out of sight
+			// too, as for other input.
+			rt.input = true
 		}
 	case platform.TextInput:
 		rt.editEvent(rt.replaced(editEvent{kind: editInsert, text: ev.Text}, ev))

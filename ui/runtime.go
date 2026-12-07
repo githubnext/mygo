@@ -858,6 +858,7 @@ func (rt *engine) runFrame() {
 	// The elements are built anew: their journal goes.
 
 	rt.journal.reset()
+	rt.applyTypedText()
 	focused := rt.focused
 	// An event handled while building (a click, an edit) may change what
 	// was built before it: build again, so the frame shows the outcome.
@@ -1783,6 +1784,16 @@ func (rt *engine) commit(root *node, w, h float32) {
 	rt.inkStale = false
 	rt.arrangeFocus()
 	rt.noteGroups()
+	if f := rt.tipFocus(); f == rt.tips.focus {
+		rt.tips.asked = 0
+	} else if f != 0 && f != rt.tips.asked {
+		// The frame gave the focus to an element with a tip, as the keys
+		// moving to a menu's item (its ActiveDescendant, which only this
+		// commit tells): its tip shows from the next frame, which nothing
+		// else may ask for. Once, as an inert one shows none.
+		rt.tips.asked = f
+		rt.host.invalidate()
+	}
 }
 
 func (rt *engine) commitElement(e *node, clip Rect, hidden bool) {

@@ -488,6 +488,11 @@ func (t *Tester) send(ev platform.SurfaceEvent) {
 		return
 	}
 	t.rt.event(ev)
+	if ev.Kind == platform.KeyReleased && !t.asked() {
+		// A window draws no frame for a key let go of that nothing
+		// watches, as nothing asks for one.
+		return
+	}
 	t.settle()
 }
 
