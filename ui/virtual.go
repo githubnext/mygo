@@ -693,13 +693,16 @@ func (v *virtual[T, K]) outOfCover(i int, y float64, dir int) (float64, bool) {
 	return h, true
 }
 
-// full returns the height row r is laid out at.
+// full returns the height row r is laid out at: at the row width, which
+// place arranges every row at. Not measure's fitted width: a row's
+// widths before wrapping (max- and min-content) would shape all of its
+// text twice more, as a streamed reply's growing paragraph each time it
+// grows, for a width the row is never laid out at.
 func (v *virtual[T, K]) full(r *vrow[T, K]) float32 {
 	if v.fixed > 0 {
 		return v.fixed
 	}
-	_, h := v.e.measure(r.node, v.rowWidth(), inf)
-	return h
+	return v.e.heightAt(r.node, v.rowWidth(), inf)
 }
 
 // put places row r at y in the view, h high.
