@@ -62,8 +62,8 @@ Of the 46 active patches in `PATCHES.md` (and the two unnumbered commits):
 |---|---|
 | **(a) In 1.0 or moot** | #10, #13, #18, #22, #46, #48, and the Tester half of #7 |
 | **(b) Still needed, ported, on the branch** | #1, #2, #4, #5, #7 (Terminal half), #8, #9, #12, #15, #16, #20, #21, #23, #25 (Window half), #26, #27, #28, #29, #31, #33, #34, #35, #36, #37, #38, #40, #41, #44, #45, and `f2e3ffc8` |
-| **(c) Still needed, redesigned and on the branch** | #17 |
-| **(c) Still needed, needs a redesign (not on the branch)** | #6, #14, #19, #24, #25 (Context half), #30, #39, #43, #47 |
+| **(c) Still needed, redesigned and on the branch** | #6, #17 |
+| **(c) Still needed, needs a redesign (not on the branch)** | #14, #19, #24, #25 (Context half), #30, #39, #43, #47 |
 | **Not ported: no Hive caller** | #11, #42 |
 | **Upkeep, moot** | `ee87a456` (its test files and table are gone; 1.0's table is generated) |
 
@@ -76,7 +76,7 @@ Of the 46 active patches in `PATCHES.md` (and the two unnumbered commits):
 | 2 | Nothing the app does by itself brings it forward | b, clean on #1 | no `behind.go` in 1.0 | behavior (`scripts/check-focus.sh`, `internal/app/automation_e2e.go:146`) | `2dae7df8` |
 | 4 | `ui.PrewarmGPU` | b, clean | 1.0's `PrecompileShader` (`ui/precompile.go:20`) covers custom shaders only | `internal/app/app.go:636` | `beaaacd5` |
 | 5 | `Secrets.NoUI` | b, clean | nothing like it in `secrets.go:72-124` | `internal/app/accounts_app.go:30,38,42`, `extensions_seal.go:42,219` | `923c72b0` |
-| 6 | Markdown find (`Options.Find`, `Matches`, `TextMatches`) | **c** | no find in `ui/markdown`; paragraphs are retained span signals (`view.go:784-875`) | `internal/markdown/markdown.go:102-177`, `find_markdown.go:42`, `find_conversation.go:151`, `find_panes.go:353`, … | no: sketch below |
+| 6 | Markdown find (`Options.Find`, `Matches`, `TextMatches`) | **c**, redesigned | no find in `ui/markdown`; paragraphs are retained span signals (`view.go:784-875`) | `internal/markdown/markdown.go:102-177`, `find_markdown.go:42`, `find_conversation.go:151`, `find_panes.go:353`, … | `ccf0c156`: `Options.Find` is a `func() Find` (see below) |
 | 7 | `Terminal.DropFiles`; `Tester.DragDataOver`/`DropData` | Tester half **a**; Terminal half b | 1.0 has `Tester.DragData`/`DropData` (`ui/tester_platform.go:149,159`); `dropFiles` still unexported (`plugins/terminal/paste.go:302`) | `internal/app/drop.go:99` | `51fb109f` |
 | 8 | Code block's copy button is an icon | b, hand port | 1.0's `CopyButton` still has a text label (`ui/markdown/code.go:235-272`) | every code block | `a40e61ec` |
 | 9 | Diff find highlights (`Old/NewBackgrounds`, `CollapsedLines`) + fix `61eed3e0` | b, context conflict | not in 1.0; internals there (`diffview.go:657`, `difflayout.go:368`) | `internal/app/find_panes.go:128,242-255` | `3ace52cd` (Hive calls `Refresh()` after setting backgrounds: 1.0 reads `DiffState` as it mounts) |
@@ -140,7 +140,14 @@ test shows; #9 is on the branch.
 
 ### Design sketches for the (c) patches
 
-- **#6 Markdown find.** Port `TextMatches` and `Matches` as they are (pure
+- **#6 Markdown find (done, `ccf0c156`).** As built: `Options.Find` is a
+  `func() Find` read as the view is made and followed by a `ui.Watch`;
+  each text (paragraph, heading, cell) and code chunk is a unit that keeps
+  its text, the query's matches and its selected one, and a piece's spans
+  are set only as its raw spans or its highlights change. An update
+  searches the units it rebuilt, a query change all units' cached text
+  without shaping those whose matches stay. `ViewElement.Matches` counts.
+  The sketch it followed: Port `TextMatches` and `Matches` as they are (pure
   parser code), with `Background` becoming `Style: style.Background(c)`
   (`ui/richtext.go:16-25`). `Options.Find` becomes a reader. A `ui.Watch` on
   Find and the view's text walks `st.texts` (`ui/markdown/view.go:309`) and
@@ -362,8 +369,10 @@ From MyGo, for the port to ship:
    counting `f2e3ffc8`, and #17's redesign), carried as a 1.0 fork the way
    0.x's are, moved to each beta (beta.5 merges clean).
 2. **The redesigns, in the order Hive meets them:**
-   - #6 Markdown find: the transcript's find (`find_markdown.go`,
-     `find_conversation.go`) has no 1.0 equivalent; the largest piece.
+   - #6 Markdown find: redesigned on the branch (`ccf0c156`, see
+     `PATCHES.md`); Hive's `find_markdown.go` and `find_conversation.go`
+     give views a `func() markdown.Find` over signals in place of a
+     `*Find` they mutate.
    - #24 `AttachTo` clear of the title bar, and #25's `PopupShown`: every
      popover near the window controls, and the extension theme.
    - #47 `ui.SetReduceMotion`: propose it upstream for #2949 rather than
