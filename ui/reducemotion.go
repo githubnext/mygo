@@ -1,9 +1,9 @@
 package ui
 
 import (
-	"runtime"
-	"sync"
 	"sync/atomic"
+
+	"github.com/egoist/mygo/internal/surface"
 )
 
 // ReduceMotionMode is an app's own choice of motion, over the desktop's
@@ -22,14 +22,6 @@ const (
 // reduceMotionMode is the app's choice (SetReduceMotion).
 var reduceMotionMode atomic.Int32
 
-// followers are the engines that follow the app's choice of motion: the
-// open windows' and the Testers'. SetReduceMotion tells each on its own
-// thread (host.post).
-var followers struct {
-	sync.Mutex
-	all map[*engine]struct{}
-}
-
 // SetReduceMotion sets Preferences.ReduceMotion for every window from the
 // app's own setting, as an app with a Reduce motion setting of its own
 // offers: ReduceMotionOn and ReduceMotionOff override the desktop, and
@@ -46,20 +38,15 @@ func SetReduceMotion(m ReduceMotionMode) {
 	if ReduceMotionMode(reduceMotionMode.Swap(int32(m))) == m {
 		return
 	}
-	followers.Lock()
-	defer followers.Unlock()
-	for e := range followers.all {
-		e.host.post(e.followMotion)
+	if h := windowsMain.Load(); h != nil && surface.RefreshPreferences != nil {
+		h.post(surface.RefreshPreferences)
 	}
 }
 
 // motionOver returns whether the window asks for less motion, the
 // desktop asking for it or not: the app's choice over the desktop's for
 // the windows that follow it.
-func (e *engine) motionOver(desktop bool) bool {
-	if !e.appMotion {
-		return desktop
-	}
+func motionOver(desktop bool) bool {
 	switch ReduceMotionMode(reduceMotionMode.Load()) {
 	case ReduceMotionOn:
 		return true
@@ -69,39 +56,9 @@ func (e *engine) motionOver(desktop bool) bool {
 	return desktop
 }
 
-// followMotion lays the app's choice of motion over the desktop's again,
-// on the engine's thread.
-func (e *engine) followMotion() {
-	if e.closed {
-		return
-	}
-	pr := e.prefs
-	pr.ReduceMotion = e.desktopMotion
-	e.setPreferences(pr)
-}
-
-// followApp makes the engine follow the app's choice of motion
-// (SetReduceMotion) until unfollowApp.
-func (e *engine) followApp() {
-	followers.Lock()
-	if followers.all == nil {
-		followers.all = map[*engine]struct{}{}
-	}
-	followers.all[e] = struct{}{}
-	e.appMotion = true
-	followers.Unlock()
-	e.followMotion()
-}
-
-func (e *engine) unfollowApp() {
-	followers.Lock()
-	delete(followers.all, e)
-	followers.Unlock()
-}
-
-// followAppTester makes a Tester's engine follow the app's choice of
-// motion while the Tester is reachable: Testers are never closed.
-func followAppTester(t *Tester) {
-	t.e.followApp()
-	runtime.AddCleanup(t, (*engine).unfollowApp, t.e)
+// followMotion applies the app setting on the Tester's own thread.
+func (t *Tester) followMotion() {
+	pr := t.e.preferences()
+	pr.ReduceMotion = motionOver(t.desktopMotion)
+	t.e.setPreferences(pr)
 }

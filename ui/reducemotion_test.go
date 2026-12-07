@@ -1,8 +1,10 @@
 package ui
 
 import (
+	"runtime"
 	"testing"
 	"time"
+	"weak"
 )
 
 // motionProbe is a Tester whose view reads Preferences in an effect,
@@ -132,4 +134,18 @@ func TestSetReduceMotionDesktopChangesWhileOverridden(t *testing.T) {
 	m.want(t, "back to the desktop's Reduce Motion", true, 2)
 	m.tt.SetReduceMotion(false)
 	m.want(t, "the desktop's motion", false, 3)
+}
+
+// An event handler may close over its own Tester. A process-wide engine
+// registry would keep the handler, Tester, and entire window tree live.
+func TestReduceMotionReleasesTester(t *testing.T) {
+	w := func() weak.Pointer[Tester] {
+		var tt *Tester
+		tt = NewTester(func() { Button("Frame").OnClick(func() { tt.Frame() }) }, 100, 100)
+		return weak.Make(tt)
+	}()
+	runtime.GC()
+	if w.Value() != nil {
+		t.Fatal("unreachable Tester is retained")
+	}
 }

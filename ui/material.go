@@ -85,11 +85,7 @@ func (e *engine) preferences() Preferences {
 
 // setPreferences follows the desktop's settings: what they change of the
 // window's looks paints again.
-// The app's own choice of motion goes over the desktop's
-// (SetReduceMotion).
 func (e *engine) setPreferences(pr Preferences) {
-	e.desktopMotion = pr.ReduceMotion
-	pr.ReduceMotion = e.motionOver(pr.ReduceMotion)
 	if pr == e.preferences() {
 		return
 	}
@@ -111,6 +107,8 @@ func (e *engine) setPreferences(pr Preferences) {
 // change of the system's does: the default themes follow them, and the
 // next frame paints with them.
 func (t *Tester) SetPreferences(pr Preferences) {
+	t.desktopMotion = pr.ReduceMotion
+	pr.ReduceMotion = motionOver(pr.ReduceMotion)
 	t.e.setPreferences(pr)
 	t.SetDark(t.e.theme.Dark)
 }

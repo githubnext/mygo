@@ -150,7 +150,9 @@ func (v *Content) AttachContent(conn *surface.Conn) {
 		h.fitContent()
 	}
 	h.uiFont()
-	e.followApp()
+	if conn.PostMain != nil && conn.IsMainThread != nil && windowsMain.Load() == nil {
+		useMain(&graphHost{post: conn.PostMain, isMain: conn.IsMainThread})
+	}
 	h.preferences()
 	h.activeChanged()
 	e.text.SetLanguage(h.locale())
@@ -169,9 +171,6 @@ func (v *Content) AttachContent(conn *surface.Conn) {
 	// the window's first event comes, as its first frame does, or on the
 	// main loop's next turn, whichever is first.
 	h.view = v.view
-	if conn.PostMain != nil && conn.IsMainThread != nil && windowsMain.Load() == nil {
-		useMain(&graphHost{post: conn.PostMain, isMain: conn.IsMainThread})
-	}
 	if conn.Post != nil {
 		conn.Post(h.mount)
 	}
@@ -221,7 +220,7 @@ func (e *engine) followed(t *Theme) *Theme {
 // them.
 func platformPreferences(p platform.Preferences) Preferences {
 	pr := Preferences{
-		ReduceMotion: p.ReduceMotion, ReduceTransparency: p.ReduceTransparency, HighContrast: p.HighContrast,
+		ReduceMotion: motionOver(p.ReduceMotion), ReduceTransparency: p.ReduceTransparency, HighContrast: p.HighContrast,
 		TextScale: float32(p.TextScale), Pointer: PointerAccuracy(p.Pointer), AnyPointer: PointerAccuracy(p.AnyPointer),
 		NoHover: p.NoHover, NoAnyHover: p.NoAnyHover,
 	}
@@ -846,7 +845,6 @@ func (h *windowHost) capture() (int, int, []byte) {
 // detach lets go of everything once the window closed.
 func (h *windowHost) detach() {
 	h.detached = true
-	h.e.unfollowApp()
 	h.e.close()
 	h.soft.Release()
 	if h.gpu != nil {
