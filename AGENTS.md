@@ -222,3 +222,41 @@ Windows GUI tests need Windows with the WebView2 Runtime (a GitHub Actions
   behind ("What tests leave behind" in the architecture guide) fails it, not
   the tests after it. Before calling a failure older than a pull request,
   reproduce it on a new X server, without running the branch's binary on it.
+
+## Fork & Upstreaming (`githubnext/mygo`)
+
+This repository (`github.com/githubnext/mygo`) is a public fork of
+`github.com/egoist/mygo` keeping `module github.com/egoist/mygo` so downstream
+consumers (such as Hive) can use a `go.mod` `replace` directive with zero
+import rewrites.
+
+- **Remotes:** `origin` is `github.com/githubnext/mygo`; `upstream` is
+  `github.com/egoist/mygo`.
+- **Keep patches clean & upstreamable:**
+  - Record each fork patch in `PATCHES.md` with its commit hash and summary.
+  - Keep commits atomic, linear on top of the `upstream` base, and free of
+    downstream-specific URLs, paths, or private references.
+  - When upstreaming a change to `egoist/mygo`, branch from `upstream/main`
+    (or cherry-pick cleanly onto it) and open a PR against `egoist/mygo` so it
+    can be dropped from `PATCHES.md` on the next rebase.
+- **Testing locally against Hive (`go.work`):**
+  To test in-flight MyGo changes against Hive before pushing, use a temporary
+  `go.work` (never commit `go.work` or `go.work.sum`):
+  ```sh
+  go work init /path/to/hive /path/to/mygo
+  # or inside a Hive checkout/lane:
+  GOWORK=/tmp/hive-mygo.work go test ./internal/app/...
+  ```
+  Once landed on `githubnext/mygo` `main`, update Hive's `go.mod` `replace`
+  entry with the new pseudo-version (`go get github.com/githubnext/mygo@<sha>`
+  or `go mod edit -replace`).
+
+<!-- lane:protocol -->
+## Context memory
+
+- Before editing a file, read `.lane/memory/<path>/` if it exists, or run `lane why <path>`.
+- Record non-obvious findings with `lane note add <path> -a <anchor> "..."`.
+- Do not edit `.lane/` by hand; landing manages it.
+- Land with `lane merge`, or `lane push` where trunk is protected, then `lane prune` once it merges.
+- Detailed workflow lives in `.agents/skills/lane/SKILL.md`; run `lane install skill` if it is absent.
+<!-- /lane:protocol -->
