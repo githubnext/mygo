@@ -365,6 +365,10 @@ func (e *engine) event(ev platform.SurfaceEvent) bool {
 	if ev.Kind == platform.KeyPressed || ev.Kind == platform.KeyReleased || ev.Kind == platform.SurfaceBlur {
 		e.byPosition(&ev)
 	}
+	switch ev.Kind {
+	case platform.KeyPressed, platform.RawKeyPressed, platform.TextInput, platform.TextComposition, platform.SurfaceCommand:
+		e.focusBeforeKeys()
+	}
 	for _, w := range e.watchers {
 		// What features see of the events first (keys held, ObserveInput,
 		// presses outside elements).
@@ -1676,4 +1680,20 @@ func (e *engine) takesAt(id nodeID, p Point, r Rect) bool {
 		return true
 	}
 	return x.in.takes(p, r)
+}
+
+// focusBeforeKeys runs, before a key or text, what waited for the next
+// frame to move the focus (AutoFocus): a key that opened a field focusing
+// itself as it shows, and the next key, typed before that frame, goes to
+// the field rather than where the focus was.
+func (e *engine) focusBeforeKeys() {
+	if len(e.beforeLayout) == 0 || e.inFrame || e.closed {
+		return
+	}
+	e.layout()
+	fns := e.beforeLayout
+	e.beforeLayout = nil
+	for _, fn := range fns {
+		fn()
+	}
 }
