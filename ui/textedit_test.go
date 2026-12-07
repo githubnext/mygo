@@ -595,3 +595,18 @@ func TestTextAreaTraits(t *testing.T) {
 		t.Errorf("traits %+v", tr)
 	}
 }
+
+// Alt+Enter breaks a text area's line, as Enter does.
+func TestTextAreaAltEnter(t *testing.T) {
+	v := NewSignal("")
+	tt := NewTester(func() {
+		TextArea(v).Label("notes").Style(style.Width(300))
+	}, 400, 400)
+	tt.Focus("notes")
+	tt.Type("a")
+	tt.Key(Alt, KeyEnter)
+	tt.Type("b")
+	if v.Peek() != "a\nb" {
+		t.Fatalf("typed %q", v.Peek())
+	}
+}

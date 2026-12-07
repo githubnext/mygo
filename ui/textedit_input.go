@@ -563,7 +563,8 @@ func (ed *textEdit) editKey(k KeyEvent) bool {
 			return false
 		}
 		ed.submit()
-	case k.Key == KeyEnter && mods == 0 && ed.multi:
+	case k.Key == KeyEnter && (mods == 0 || mods == Alt) && ed.multi:
+		// Alt+Enter breaks a text area's line too, as in macOS's text views.
 		ed.editSelection("\n", editOther)
 	default:
 		return false
