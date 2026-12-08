@@ -1,0 +1,10 @@
+zerox ios-vet FAIL(1) 14s
+zerox test FAIL(1) 171s
+beta4 ios-vet PASS 24s
+beta4 test FAIL(1) 132s
+lane ios-vet FAIL(1) 19s
+lane test PASS 137s
+zerox e2e FAIL(1) 2207s
+beta4 e2e FAIL(1) 1043s
+lane e2e FAIL(1) 3050s
+ALL-DONE

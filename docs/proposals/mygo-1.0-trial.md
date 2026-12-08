@@ -10,6 +10,9 @@ results are folded in below.
 
 ## Recommendation
 
+**Decided (Nate, 2026-12-07): port now, ship after the macOS e2e passes.**
+Hive ports to 1.0 on this branch, and engine work on 0.x stops.
+
 **Port now, ship when the Mac says so; don't own 0.x.** Start Hive's port
 to 1.0 on this branch now, stop new engine work on 0.x (partial
 re-rendering included), and ship Hive on 1.0 once the macOS GUI tests pass
@@ -38,8 +41,17 @@ Why:
 
 What holds the ship date, not the start:
 
-- **The Mac is untested.** No macOS GUI test has run on this branch (and
-  upstream hasn't run its desktop e2e for 1.0). Hive is a Mac app.
+- **The Mac hasn't said yes yet.** On Nate's Mac the lane adds no failure
+  of its own, but 7 macOS GUI tests that 0.x passes fail on 1.0 (menus, the
+  Dock menu, typing, input methods, a window's frames). That is likely the
+  busy screen meeting 1.0's choice to draw no frames for covered windows,
+  but it isn't confirmed. They need a run on a Mac at rest (section 2,
+  macOS).
+- **Patch #2 needs its build tag** (iOS vet fails on 0.x `main` and the
+  lane). Its "nothing brings the app forward" behavior also fails 12 of
+  upstream's GUI tests, as it does on 0.x today: Hive's e2e can live with
+  that, but MyGo's own GUI tests can't gate on the fork until those are run
+  without it or marked.
 - **It's a beta, with open bugs that a port this size will meet:** removed
   elements' bindings writing into freed nodes (#3045) and the diff
   viewer's parts leaking bindings (#3046), both with fix PRs open.
@@ -201,6 +213,8 @@ test shows; #9 is on the branch.
 
 ## 2. The beta's state
 
+### Linux (workbox)
+
 Run on workbox (Ubuntu 24.04, x86-64, 8 cores, Go 1.27.4) at the brief's
 change of plan, to keep load off the Mac. No Docker there, so the Linux GUI
 tests ran natively under `xvfb-run -a dbus-run-session --`, as upstream's CI
@@ -216,11 +230,11 @@ report and its files).
 | `go vet ./...`: linux, darwin, windows | pass | pass | pass |
 | `go vet -tags mygo_noinspector ./...` | pass | pass | pass |
 | `GOOS=js GOARCH=wasm go vet` (all but the CLI) | pass | pass | pass |
-| iOS vet (Xcode) | **not run (needs a Mac)** | **not run (needs a Mac)** | **not run (needs a Mac)** |
+| iOS vet (Xcode) | see macOS below: **fail** | pass | **fail** |
 | Android vet | not run (no NDK on workbox) | not run | not run |
 | `go test ./...` | 1 failure | 4 failures (3 once GStreamer's libav is in) | 2 failures |
 | Linux GUI tests (`MYGO_E2E=1`) | 192 pass, 1 fail, 56 skip | 190 pass, 10 fail, 53 skip | 190 pass, 10 fail, 53 skip: **the same 10 as beta.4** |
-| macOS GUI tests | **not run (needs a Mac)** | **not run (needs a Mac)** | **not run (needs a Mac)** |
+| macOS GUI tests | see macOS below | see macOS below | see macOS below |
 
 What failed, and whose it is:
 
@@ -237,9 +251,50 @@ What failed, and whose it is:
 
 So on Linux the patches add no failure, and 1.0 brings four of its own (one
 in text, three in GTK 4 windows) beside seven of assistive technology that
-are likely this machine's older GTK. Nothing here says how 1.0 does on a
-Mac: its desktop GUI tests, which upstream says it has not run, still need a
-Mac, and Hive is a Mac app.
+are likely this machine's older GTK.
+
+### macOS (Nate's Mac)
+
+Run on Nate's Mac (Apple silicon, macOS 27.2, Xcode's iPhoneOS 27.2 SDK, Go
+1.27.4), at his go-ahead, on the lane at `d2f0499e`, plain beta.4 and 0.x
+`main` (`ebea6a01`), each in a worktree of its own. The Mac was in use: the
+GUI tests' windows shared the screen with other apps the whole time.
+
+| Check | 0.x `main` | beta.4 | Lane | Lane without #2 (diagnostic) |
+|---|---|---|---|---|
+| iOS vet (the AGENTS.md line) | **fail** | pass | **fail** | — |
+| `go test ./...` | 1 failure (`TestListBuildInputs`) | 2 failures (`TestListBuildInputs`, `TestUIAPI`) | **pass** | — |
+| macOS GUI tests, 252 (`MYGO_E2E=1 go test ./internal/e2e`) | 18 failed of the first 172, then a panic | 14 of 172, then a panic | 23 of 172, then a panic | — |
+| … the 31 that failed anywhere, again | — | 13 fail | 18 fail | **13 fail: beta.4's 13** |
+| … the 80 after the panic (with it skipped) | 8 fail | 1 fail | 15 fail; 8 on a rerun | 1 fail: beta.4's |
+| Release sizes (the AGENTS.md build line, native) | counter-native 10,277,154; hello 9,952,690 | — | counter-native 9,471,474 (−7.8%); hello 9,953,138 (+448) | — |
+
+Every GUI run stopped at the same panic: `TestFlyoutFitNativeContent` reads
+a page that is nil once its wait has failed (`fit_content_test.go:35`).
+That is a test's bug, in 0.x and 1.0 alike. It ended each run after 172
+tests, so the 80 after it ran apart, with it skipped. The failures were run
+a second time on beta.4, on the lane, and on a copy of the lane with patch
+#2 reverted. That copy was a local diagnostic, never pushed.
+
+What failed, and whose it is:
+
+| Failure | 0.x | beta.4 | Lane | Whose |
+|---|---|---|---|---|
+| iOS vet: `internal/darwin/behind.go:42: undefined: Backend` | fail | pass | fail | **Fork patch #2** (`64ea5f73`): its new file is tagged `darwin`, while the package's other files are `darwin && !ios`. It is broken on 0.x `main` today too, and the fix is its build tag |
+| GUI: `TestClick`, `TestFirstClick`, `TestUserInitiated`, `TestHideInFrame`, `TestContentWindowTextSelection`, `TestPanel`, `TestPanelNativeUI`, `TestContentWindowResizeRightAfterFrame`, `TestRichTextEditor`, `TestSessionState`, `TestSessionStateHiddenWindow`, `TestTabFocusesLinks` (12) | fail | pass | fail, twice | **Fork patch #2** ("nothing the app does by itself brings it forward"): with it reverted, the lane passes all 12. These upstream tests expect the test app to come forward while another app is in front, which is what #2 stops on purpose, for Hive. They fail on 0.x `main` today too |
+| GUI: `TestDockMenu`, `TestMenuActivation`, `TestContentWindow` ("a frame after the label changed never happened"), `TestContentWindowTextKeys`, `TestContentWindowComposingReturn`, `TestContentWindowAccessibility`, `TestContentWindowVibrancy` (7) | pass | fail, twice | fail, twice (also without #2) | **1.0 on this Mac.** 0.x passed them in the same session. Most wait for a native UI window's frame or input that never comes. 1.0 draws no frames for a window out of sight (`77f9a8db`), and on a screen in use the test windows may be covered. Likely the busy screen meeting 1.0's occlusion, **not confirmed**: they need a run on a Mac at rest. Hive leans on all of these: menus, the Dock menu, typing, input methods, frames |
+| GUI: `TestDialogFromClick`, `TestDocumentWindow`, `TestNativeGlassOverWebView`, `TestContentWindowEditMenuEnabled`, `TestDraggableByDragging`, `TestConsumeActivationClick` (6) | fail | fail | fail | this Mac's session, or the tests: they fail on 0.x too |
+| GUI: `TestFlyoutFitNativeContent` (panics) | fail | fail | fail | the test (above), 0.x and 1.0 |
+| GUI: `TestTrayPopoverToggle` | fail | fail | fail | upstream's known flake ([#2459](https://github.com/egoist/mygo/issues/2459)) |
+| `cmd/mygo` `TestListBuildInputs` | fail | fail | pass | **this trial's setup**: the 0.x and beta.4 worktrees were under `/tmp`, which macOS resolves to `/private/tmp`, and the test compares the paths as strings. The lane, under `/Users`, passes |
+| `internal/uimigrate` `TestUIAPI` | pass | fail | pass | beta.4's stale table, as on Linux |
+| GUI, once only, passing on a rerun: `TestBackgroundThrottling`, `TestGlass`, `TestMessageButtonRoles`, the four `TestChild…Above…`/`…OrderByFocus`, `TestContentPolylineFrames`, `TestContentWindowAnimationFrames`, `TestContentWindowObserved`, the four `TestContentWindowWebView…`, `TestWindowActive`, `TestDragRegionMovesWindow`, `TestWindowHiddenBuildsAsItHides` (lane); `TestCloseInFrame`, `TestContentWindowInputMethod`, `TestNativeDataRepresentations` (0.x, not rerun) | | | | flaky on a screen in use |
+
+**On the Mac, the lane adds no failure of its own.** Everything that fails on
+the lane and not on beta.4 is fork patch #2, and it fails the same way on
+0.x `main` today. What 1.0 brings is 7 GUI tests that 0.x passes on the same
+screen. Until a run on a Mac at rest says whether they are the busy screen
+or 1.0, they hold the ship date.
 
 ### Upstream issues that would bite Hive
 
@@ -374,10 +429,10 @@ From MyGo, for the port to ship:
      under `MYGO_REDUCE_MOTION=1` before writing it.
 3. **Upstream fixes to take as they merge:** #3015 (then drop `752fc6cf`) and
    #3055 (removed elements' bindings, #3045 and #3046).
-4. **A macOS run of the GUI tests on this branch** (`MYGO_E2E=1 go test
-   ./internal/e2e` on a Mac), which this trial could not run, and of Hive's
-   own e2e against it. Upstream says it hasn't run its desktop e2e for 1.0
-   either.
+4. **A macOS run of the GUI tests on this branch on a Mac at rest**, to
+   settle the 7 that fail on 1.0 on a screen in use (section 2, macOS),
+   and Hive's own e2e against the port. Fork patch #2 needs its `!ios`
+   build tag before iOS vet passes.
 
 From the port itself (Hive's side, noted for scale): every view becomes a
 function that runs once, with state in signals. The API moves Hive meets
@@ -392,7 +447,9 @@ should take that back.
 ## Reproducing
 
 - Checks: `docs/proposals/mygo-1.0-trial/checks.sh <tree> <outdir>` (the
-  AGENTS.md commands, GUI tests under `xvfb-run -a dbus-run-session`).
+  AGENTS.md commands, GUI tests under `xvfb-run -a dbus-run-session`), on
+  Linux; on the Mac, `docs/proposals/mygo-1.0-trial/mac.sh`, whose logs'
+  results are in `results/mac-*.txt`.
 - Frame costs: copy `mygo-1.0-trial/trial0x_bench_test.go.txt` into `ui/trial0x_bench_test.go` of a 0.x checkout
   and `mygo-1.0-trial/trial1x_bench_test.go.txt` into `ui/trial1x_bench_test.go` of this branch, then
   `go test ./ui -run '^$' -bench Trial -count 6`.
