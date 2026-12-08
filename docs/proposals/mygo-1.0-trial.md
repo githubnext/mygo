@@ -55,8 +55,9 @@ What holds the ship date, not the start:
 - **It's a beta, with open bugs that a port this size will meet:** removed
   elements' bindings writing into freed nodes (#3045) and the diff
   viewer's parts leaking bindings (#3046), both with fix PRs open.
-- **The redesigns:** #6 Markdown find is the large one, and Hive's find
-  depends on it.
+- **The redesigns left:** #6 Markdown find and #47 `SetReduceMotion` are
+  now redesigned on the branch (`ccf0c156`, `e7400e09`/`f7bd22c5`); #14,
+  #19, #24, #25's `PopupShown`, #30, #39 and #43 remain.
 - **The port is a rewrite of Hive's views**, each a function that runs once
   over signals. That is the real cost, and it is Hive's, not MyGo's.
 
@@ -263,7 +264,9 @@ are likely this machine's older GTK.
 
 Run on Nate's Mac (Apple silicon, macOS 27.2, Xcode's iPhoneOS 27.2 SDK, Go
 1.27.4), at his go-ahead, on the lane at `d2f0499e`, plain beta.4 and 0.x
-`main` (`ebea6a01`), each in a worktree of its own. The Mac was in use: the
+`main` (`ebea6a01`), each in a worktree of its own. That was before the
+#6 and #47 redesigns landed on the branch (`ccf0c156` to `ae93467d`),
+which this run doesn't cover. The Mac was in use: the
 GUI tests' windows shared the screen with other apps the whole time.
 
 | Check | 0.x `main` | beta.4 | Lane | Lane without #2 (diagnostic) |
