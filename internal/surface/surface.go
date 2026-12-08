@@ -160,3 +160,6 @@ type MenuShortcuts interface {
 	// where it has none, as the backends get them.
 	Menus() (window, app *platform.Menu)
 }
+
+// RefreshPreferences re-reads open windows’ preferences on the main thread.
+var RefreshPreferences func()

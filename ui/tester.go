@@ -23,10 +23,12 @@ import (
 // frames as a window would, and clicks, types and presses keys as a user
 // does.
 type Tester struct {
-	e    *engine
-	h    *testHost
-	now  time.Time
-	from int
+	desktopMotion bool
+	motionMode    ReduceMotionMode
+	e             *engine
+	h             *testHost
+	now           time.Time
+	from          int
 	// writesFrom is the first of ownedWrites that are this Tester's,
 	// staticFrom of staticEffects, and storeFrom of storeWrites.
 	writesFrom, staticFrom, storeFrom int
@@ -239,6 +241,8 @@ func newTesterWith(setup func(h *testHost), view func(), width, height float32) 
 	e.setSize(width, height, e.scale)
 	t := &Tester{e: e, h: h, now: time.Unix(1_000_000, 0), from: len(untrackedReads), writesFrom: len(ownedWrites), staticFrom: len(staticEffects), storeFrom: len(storeWrites)}
 	h.clock = t.now
+	t.desktopMotion = e.reduceMotion
+	t.followMotion()
 	mountTester(e, view)
 	t.Frame()
 	if checkAccess || checkAccessWhole {
@@ -344,6 +348,7 @@ const refresh = 16 * time.Millisecond
 // timers due by then, and lays out and paints a frame.
 func (t *Tester) frameAt(at time.Time) {
 	defer testerBusy()()
+	t.followMotion()
 	for p := t.h.takePosted(); len(p) > 0; p = t.h.takePosted() {
 		for _, fn := range p {
 			t.e.handle(fn)

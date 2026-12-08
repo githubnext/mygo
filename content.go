@@ -347,3 +347,5 @@ func contentThemeChanged() {
 		}
 	}
 }
+
+func init() { surface.RefreshPreferences = contentThemeChanged }

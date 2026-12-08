@@ -679,3 +679,41 @@ func TestContentMenuRightToLeft(t *testing.T) {
 		t.Errorf("the menus shown are %q, want %q", got, want)
 	}
 }
+
+// The caller can run outside the UI thread. Both mounted windows receive
+// the change on main, including the one opened under an active override.
+func TestContentFollowsAppMotion(t *testing.T) {
+	defer ui.SetReduceMotion(ui.ReduceMotionSystem)
+	probe := func() *bool {
+		var reduced bool
+		contentWindow(t, func() {
+			c := ui.Current()
+			ui.Effect(func() {
+				if !isMainThread() {
+					t.Error("preference delivered off main")
+				}
+				reduced = c.Preferences().ReduceMotion
+			})
+		})
+		return &reduced
+	}
+	first := probe()
+	ui.SetReduceMotion(ui.ReduceMotionOn)
+	onMain(func() {
+		if !*first {
+			t.Error("open window missed override")
+		}
+	})
+	second := probe()
+	onMain(func() {
+		if !*second {
+			t.Error("new window missed override")
+		}
+	})
+	ui.SetReduceMotion(ui.ReduceMotionOff)
+	onMain(func() {
+		if *first || *second {
+			t.Error("windows missed second override")
+		}
+	})
+}

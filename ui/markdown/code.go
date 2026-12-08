@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/internal/l10n"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown/parser"
 	"github.com/egoist/mygo/ui/syntax"
 )
 
@@ -63,6 +64,13 @@ type codeState struct {
 type codeChunk struct {
 	spans *ui.Signal[[]ui.Span]
 	ok    bool
+	// raw are its spans as highlighted, ls those it shows, with the
+	// matches of a find, fu the search of them, and el the element
+	// showing them, once made.
+	raw []ui.Span
+	ls  litSpans
+	fu  *findUnit
+	el  ui.Element
 }
 
 const chunkLines = 32
@@ -91,6 +99,15 @@ func (st *viewState) syncCode(r *blockRow, j int) {
 	cs.text.Set(d.Lines(j))
 	cs.open.Set(b.Open)
 	st.highlight(cs, j)
+	// The chunks' spans, with the matches of a find in a code block's.
+	find := st.find != nil && b.Kind == parser.CodeBlock
+	for _, ch := range cs.chunks {
+		if find {
+			st.searchChunk(r, ch)
+		} else {
+			st.show(&ch.ls, ch.spans, ch.raw, 0, nil)
+		}
+	}
 }
 
 // highlight tokenizes the lines of code block i that changed, and makes
@@ -168,7 +185,10 @@ func (st *viewState) highlight(cs *codeState, i int) {
 		if len(spans) == 0 {
 			spans = append(spans, ui.Span{Text: " "})
 		}
-		ch.spans.Set(spans)
+		ch.raw = spans
+		if ch.fu != nil {
+			ch.fu.stale = true
+		}
 		ch.ok = true
 	}
 	if !slices.Equal(cs.list.Peek(), cs.chunks) {
@@ -294,7 +314,8 @@ func (b *CodeBlockView) Body() ui.Element {
 		}
 		ui.Column().Style(col).Children(func() {
 			ui.For(b.cs.list, func(ch *codeChunk) *codeChunk { return ch }, func(ch *codeChunk) {
-				st.note(ui.Spans(ch.spans).Style(style.NoWrap(!st.o.WrapCode)), b.r, ch, 0)
+				ch.el = ui.Spans(ch.spans).Style(style.NoWrap(!st.o.WrapCode))
+				st.note(ch.el, b.r, ch, 0)
 			})
 		})
 	})

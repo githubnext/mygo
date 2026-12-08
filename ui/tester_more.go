@@ -46,7 +46,11 @@ func NewTesterWith(view func(), width, height float32, o TesterOptions) *Tester 
 	if o.Dark {
 		e.setTheme(darkTheme)
 	}
-	e.reduceMotion = o.ReduceMotion
+	pr := e.preferences()
+	pr.ReduceMotion = o.ReduceMotion
+	e.setPreferences(pr)
+	t.desktopMotion = e.reduceMotion
+	t.followMotion()
 	mountTester(e, view)
 	t.Frame()
 	return t

@@ -149,6 +149,22 @@ type Options struct {
 
 	// Reveal is how Stream shows text as it comes: DefaultReveal when nil.
 	Reveal *Reveal
+	// Find, when set, is the search of a find bar the view follows (see
+	// Find): it highlights the matches in its text, the selected one
+	// apart, and scrolls to it as Reveal changes. A view reads the
+	// function as it is made, and calls it in a binding: views sharing
+	// Options can each be given their own while they are made, as a
+	// chat's messages, each with its own selected match.
+	//
+	//	o.Find = func() markdown.Find {
+	//		return markdown.Find{Query: query.Get(), Selected: match.Get(), Reveal: steps.Get()}
+	//	}
+	//
+	// A query changing sets again the spans of the texts whose matches
+	// changed alone, and a stream's new text is searched alone.
+	// ViewElement.Matches counts the matches; Matches counts them without
+	// a view.
+	Find func() Find
 	// ShareSelection leaves the selection to a Selectable container around
 	// the view, as one across a chat's messages, rather than giving the
 	// view one of its own. Within another view, as a block its CodeBlock,
@@ -173,6 +189,16 @@ type ViewElement struct {
 	ui.Element
 	revealed *ui.Signal[bool]
 	st       *viewState
+}
+
+// Matches is how many matches of Options.Find the view highlights, as a
+// signal, in the order Find.Selected counts them: for a find bar's count
+// of the text a view shows. Without Options.Find it is 0.
+func (v *ViewElement) Matches() ui.Reader[int] {
+	if v.st.find == nil {
+		return ui.NewSignal(0)
+	}
+	return v.st.find.count
 }
 
 // Revealed reports whether the view shows all of its source, done fading
@@ -311,6 +337,8 @@ type viewState struct {
 	// (followResolvers).
 	texts  []textRow
 	synced *ui.Signal[int]
+	// find is the search of Options.Find, nil without it.
+	find *finding
 }
 
 // textRow is the row of a paragraph, a heading or a cell, and its block.
@@ -402,6 +430,10 @@ func build(c *ui.Context, src func() string, streaming func() bool, o *Options) 
 		})
 	})
 	st.followResolvers()
+	if o.Find != nil {
+		// Before the update's binding: the first update searches.
+		st.startFind(o.Find)
+	}
 	// The text, whether it streams, and the reveal's ticks: each
 	// changes what shows, which update sets, writing the rows' signals.
 	ui.Watch(func() viewInput { return viewInput{src(), streaming(), st.tick.Get()} }, func(in, _ viewInput) {
@@ -457,8 +489,14 @@ func (st *viewState) update(text string, streaming bool) {
 	st.numberNotes()
 	st.pass++
 	st.texts = st.texts[:0]
+	if st.find != nil {
+		st.findStart()
+	}
 	st.syncKids(st.root, 0, false, spanStyle{})
 	st.syncFootnotes()
+	if st.find != nil {
+		st.findEnd()
+	}
 	if st.synced != nil {
 		st.synced.Set(st.pass)
 	}
@@ -533,8 +571,11 @@ type blockRow struct {
 	tab  *tableState
 	imgs *ui.Signal[[]imageRef]
 	// el is the element showing the block, once made, which anchors
-	// scroll to.
-	el ui.Element
+	// scroll to, and textEl the RichText of a text's, which a find's
+	// selected match does.
+	el, textEl ui.Element
+	// fu is the search of Options.Find in a text's.
+	fu *findUnit
 	// ver changes as the block does, for Options.Block to be asked
 	// again, and seen is what the block was as ver last changed.
 	ver  *ui.Signal[int]
@@ -748,8 +789,19 @@ func (st *viewState) syncPara(r *blockRow, j int, base spanStyle) bool {
 	if st.synced != nil {
 		st.texts = append(st.texts, textRow{r, j})
 	}
+	var u *findUnit
+	if st.find != nil {
+		if r.fu == nil {
+			r.fu = &findUnit{stale: true, sel: -1}
+		}
+		u = r.fu
+	}
 	fading := st.fade != nil && st.fade(max(b.End-1, b.Start)) < 1
 	if r.built && r.rev == b.Revision() && r.end == b.End && r.base == base && !r.para.fading && !fading && !b.Healed() && st.sameResolved(j, &r.para) {
+		if u != nil && st.search(u, r, nil) {
+			// Its text is the same: only where its highlights changed.
+			st.relight(r)
+		}
 		return false
 	}
 	r.rev, r.end, r.base, r.built = b.Revision(), b.End, base, true
@@ -771,6 +823,10 @@ func (st *viewState) syncPara(r *blockRow, j int, base spanStyle) bool {
 		sb.resolve = st.o.resolveInline
 	}
 	sb.build(&r.para, base)
+	if u != nil {
+		u.stale = true
+		st.search(u, r, nil)
+	}
 	st.syncPieces(r)
 	if r.plain != nil {
 		r.plain.Set(spansText(r.para.spans))
@@ -783,9 +839,10 @@ func (st *viewState) syncPara(r *blockRow, j int, base spanStyle) bool {
 // rest follows the piece.
 type pieceRow struct {
 	kind uint8
-	// spans are its words, and cur those it was given last.
+	// spans are its words, and ls those it was given last, with the
+	// matches of a find highlighted in them.
 	spans *ui.Signal[[]ui.Span]
-	cur   []ui.Span
+	ls    litSpans
 	// link is what a link does, tip what its tooltip says.
 	link paraLink
 	tip  *ui.Signal[string]
@@ -847,9 +904,10 @@ func (st *viewState) syncPieces(r *blockRow) {
 			}
 		}
 	}
-	from := 0
+	from, at := 0, 0
 	for k, pc := range p.pieces {
 		row := rows[k]
+		spans := p.spans[from:pc.end]
 		if pc.link != 0 {
 			row.link = p.links[pc.link-1]
 			row.tip.Set(row.link.tip)
@@ -859,9 +917,12 @@ func (st *viewState) syncPieces(r *blockRow) {
 			row.size.Set([3]float32{row.obj.w, row.obj.h, row.obj.depth})
 			// It may draw otherwise at the same size.
 			row.el.Repaint()
-		} else if spans := p.spans[from:pc.end]; !slices.EqualFunc(spans, row.cur, sameSpan) {
-			row.cur = spans
-			row.spans.Set(spans)
+		} else {
+			// Where its words or their matches changed.
+			st.show(&row.ls, row.spans, spans, at, r.fu)
+		}
+		if r.fu != nil {
+			at += runesOf(spans)
 		}
 		from = pc.end
 	}
@@ -1136,6 +1197,7 @@ func (st *viewState) text(r *blockRow, s style.Attr) ui.Element {
 			}
 		})
 	}).Style(s)
+	r.textEl = el
 	st.note(el, r, nil, -1)
 	return el
 }

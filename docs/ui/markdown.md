@@ -118,6 +118,33 @@ within another, as one a `Code` hook makes of a block of Markdown, shares
 that view's, whose Copy as Markdown copies its text as the Markdown of its
 own source.
 
+## Finding text
+
+`Options.Find` makes a view follow a [find bar](find-bar.md)'s search: it
+highlights each match of the query in the text it shows (paragraphs,
+headings, list items, table cells, footnotes and code blocks), ignoring
+case, the selected one apart (`Theme.Found`, `Theme.FoundSelected`), and
+scrolls to the selected one whenever `Reveal` changes.
+
+```go
+query, match, steps := ui.NewSignal(""), ui.NewSignal(0), ui.NewSignal(uint64(0))
+opts.Find = func() markdown.Find {
+	return markdown.Find{Query: query.Get(), Selected: match.Get(), Reveal: steps.Get()}
+}
+md := markdown.View(doc, &opts)
+ui.FindBar(finding, query, md.Matches().Get, match)
+ui.Watch(match.Get, func(int, int) { steps.Update(func(n uint64) uint64 { return n + 1 }) })
+```
+
+A view reads `Find` as it is made, so views sharing `Options` can each be
+given their own, as a chat's messages, each knowing which of its matches
+is selected. A new query sets again the spans of only the texts whose
+matches changed, and text streaming in is searched alone, as it comes.
+`ViewElement.Matches` counts the matches a view highlights;
+`markdown.Matches` counts them in a source without a view, off the main
+thread, for text a list has not shown yet, and `markdown.TextMatches`
+finds them in plain text, as the view does.
+
 ## Links, mentions, and images
 
 By default, links to `http`, `https`, and `mailto` addresses open in the
@@ -418,7 +445,8 @@ opts.Theme = &markdown.Theme{
 
 A `Theme` configures fonts and line heights (`Font`, `FontSize`, `LineHeight`,
 `CodeFont`, `CodeLineHeight`), colors (`Text`, `Muted`, `Link`, `Strong`,
-`Code`, `CodeBackground`, `Rule`, `Mark`, `Checkbox`), weights
+`Code`, `CodeBackground`, `Rule`, `Mark`, `Found`, `FoundSelected`,
+`Checkbox`), weights
 (`StrongWeight`, `LinkWeight`), code sizes (`CodeSize`, `InlineCodeSize`),
 spacing (`BlockSpacing`, `ItemSpacing`, `ListIndent`), headings (`Headings`),
 block quotes and GitHub alerts (`QuoteBar`, `QuoteText`, `QuoteBarWidth`,
