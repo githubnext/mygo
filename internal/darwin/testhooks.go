@@ -675,6 +675,29 @@ func TestTrafficLights(handle uintptr) (x, y float64) {
 	return math.Min(a.X, b.X), msgRect(win, sel("frame")).Size.Height - math.Max(a.Y, b.Y)
 }
 
+// TestTrafficLightsBox returns the box the traffic lights take, from the
+// close button's top-left corner to the zoom button's bottom-right corner,
+// in points from the top-left corner of the window, as AppKit has them
+// laid out now.
+func TestTrafficLightsBox(handle uintptr) (left, top, right, bottom float64) {
+	win := id(handle)
+	height := msgRect(win, sel("frame")).Size.Height
+	left, top = math.Inf(1), math.Inf(1)
+	for _, kind := range []uintptr{0, 1, 2} {
+		btn := send(win, "standardWindowButton:", kind)
+		if btn == 0 {
+			continue
+		}
+		f := msgRect(btn, sel("frame"))
+		parent := send(btn, "superview")
+		a := msgPointFromView(parent, sel("convertPoint:toView:"), f.Origin, 0)
+		b := msgPointFromView(parent, sel("convertPoint:toView:"), NSPoint{f.Origin.X + f.Size.Width, f.Origin.Y + f.Size.Height}, 0)
+		left, right = math.Min(left, math.Min(a.X, b.X)), math.Max(right, math.Max(a.X, b.X))
+		top, bottom = math.Min(top, height-math.Max(a.Y, b.Y)), math.Max(bottom, height-math.Min(a.Y, b.Y))
+	}
+	return left, top, right, bottom
+}
+
 // TestSetWindowAppearance gives a window its own dark or light appearance,
 // apart from the application's.
 func TestSetWindowAppearance(handle uintptr, dark bool) {
