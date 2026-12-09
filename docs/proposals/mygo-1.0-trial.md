@@ -41,12 +41,11 @@ Why:
 
 What holds the ship date, not the start:
 
-- **The Mac hasn't said yes yet.** On Nate's Mac the lane adds no failure
-  of its own, but 7 macOS GUI tests that 0.x passes fail on 1.0 (menus, the
-  Dock menu, typing, input methods, a window's frames). That is likely the
-  busy screen meeting 1.0's choice to draw no frames for covered windows,
-  but it isn't confirmed. They need a run on a Mac at rest (section 2,
-  macOS).
+- **The Mac hasn't said yes yet, but the 7 "1.0-only" failures are
+  explained and fixed** (2026-12-09, "Step 3" under section 2, macOS): they
+  were the tests' own, not 1.0's. One test's alert, left up on macOS 27,
+  covered the next tests' windows, and 1.0 rightly drew nothing for them.
+  The full macOS run is still to come, on a Mac set aside for it.
 - **Patch #2 needs its build tag** (iOS vet fails on 0.x `main` and the
   lane). Its "nothing brings the app forward" behavior also fails 12 of
   upstream's GUI tests, as it does on 0.x today: Hive's e2e can live with
@@ -304,6 +303,58 @@ the lane and not on beta.4 is fork patch #2, and it fails the same way on
 0.x `main` today. What 1.0 brings is 7 GUI tests that 0.x passes on the same
 screen. Until a run on a Mac at rest says whether they are the busy screen
 or 1.0, they hold the ship date.
+
+### Step 3: the macOS failures settled (2026-12-09)
+
+Worked test by test on Nate's Mac (macOS 27.2), in single runs and small
+groups, while the Mac was in use. Partway through, its displays changed:
+a Studio Display became the main display, with the built-in beside it.
+The full run started at `bf2c131c` and was stopped at test 57 of 252, when
+Nate needed the screen back. It had 52 passes, 4 skips and 1 failure.
+GUI runs resume on a Mac set aside for them.
+
+**One cause behind most of it.** On macOS 27 an NSAlert draws in a child
+`AppKit._NSGlassEffectWindow`. The `_NSAlertPanel` itself never reaches
+the window server, and its `occlusionState` is 0x2000, without the visible
+bit. `TestDialogFromClick` checked that bit, so its two message cases
+waited out their minute and failed. Neither dismissed its alert. The
+app-modal one, 410×326 at the screen's centre, then covered every later
+test window of 400×300 or less, also centred, and 1.0 rightly draws no
+frames for a covered window (`77f9a8db`). Its modal session also kept the
+menus from the tests after it. All the surface's timers and its display
+link run in the common run-loop modes, so the modal session alone stops no
+frames. The old binary reproduces it: `TestDialogFromClick` then
+`TestContentWindow` fails with the trial's "a frame after the label
+changed never happened", and `TestDockMenu` with "clicking the Dock menu
+item did not reach its handler". How far the cascade reached varied by run
+(later tests' keys probably dismissed the alert sooner), which is why 0.x
+seemed to pass some of these.
+
+Status: **fixed** means the fix landed and the test passed here in single
+runs or small groups. **Verdict** means not fixed, with the reason.
+
+| Test | Cause | Fix / verdict | Status |
+|---|---|---|---|
+| `TestDialogFromClick` (message cases) | macOS 27's alert shows through its glass child window, never saying it's visible | `b854c057`: `TestModal` counts a child window on screen | fixed |
+| `TestDockMenu`, `TestMenuActivation`, `TestContentWindow`, `TestContentWindowTextKeys`, `TestContentWindowComposingReturn`, `TestContentWindowAccessibility`, `TestContentWindowVibrancy` (the "1.0-only" 7) | the leftover alert above, covering their windows; not 1.0 | `b854c057`; `ea4f3c40` fails the test that leaves a dialog running, by name, and dismisses it (`TestLeftBehindDialog`) | fixed: pass alone, and in the full run's order after `TestDialogFromClick`, and after it fails on purpose |
+| `TestDocumentWindow`, `TestNativeGlassOverWebView`, `TestContentWindowEditMenuEnabled`, `TestDraggableByDragging`, `TestConsumeActivationClick` (failed on 0.x too) | the same leftover alert | as above | fixed |
+| `TestMessageButtonRoles`, `TestGlass`, `TestContentWindowObserved`, `TestCloseInFrame`, `TestContentWindowInputMethod` (once only) | the same: each ran after `TestDialogFromClick` | as above | fixed: 3 of 3 passes |
+| `TestFlyoutFitNativeContent` (the panic) | `waitSize`'s failure message read a nil page of native UI; the wait failed only after the leftover alert | `a324ecf8`: says there's no page | fixed |
+| `TestFlyoutFitNativeContentHidden` | the same helper | `a324ecf8` | **fix written, not run here** |
+| `TestClick`, `TestFirstClick`, `TestUserInitiated`, `TestHideInFrame`, `TestContentWindowTextSelection`, `TestPanel`, `TestPanelNativeUI`, `TestContentWindowResizeRightAfterFrame`, `TestRichTextEditor`, `TestSessionState`, `TestSessionStateHiddenWindow`, `TestTabFocusesLinks` (#2's 12) | fork patch #2 keeps the app behind, which upstream's tests don't expect | `02b58379`: `darwin.TestSetStaysBehind`, off in e2e's `TestMain` | fixed: all 12 pass |
+| `TestStaysBehindAnotherApp` (new) | checks #2 itself, in a process launched behind (`MYGO_BACKGROUND=1`) | `02b58379` | passes; with #2 off it reports all four checks |
+| `TestBackgroundThrottling`, `TestContentPolylineFrames`, `TestContentWindowAnimationFrames`, the four `TestChild…Above…`/`…OrderByFocus`, `TestNativeDataRepresentations` (once only, before the dialog) | not reproduced | verdict: the busy screen | 3 of 3 passes |
+| `TestPanelHoverWhileInactive`, `TestContentWindowResizeFromFirstFrame`, `TestContentWindowWebViewTab`, `…EditMenu`, `…UnhandledKeys`, `…UnhandledKeysInFrame`, `TestWindowActive`, `TestDragRegionMovesWindow`, `TestWindowHiddenBuildsAsItHides` | not reproduced | verdict: the busy screen | 3 of 3 passes |
+| `TestTrayPopoverToggle` | upstream's flake [#2459](https://github.com/egoist/mygo/issues/2459), rare on macOS 26 but every run on macOS 27 here. The menu bar draws the icon pressed and holds the press, and the app's local `NSEvent` monitor doesn't reliably see presses once the menu bar is involved. The harness waits for each press, so it hangs. `tray.Bounds()` is right | **not fixed**: not waiting for the icon's press gets both open-and-close rounds passing, but presses on the test's own window then go missing too. The harness needs a signal other than the app's local monitor | open: upstream's, on macOS 27 |
+| `TestContentWindowWebViewRoundedScaled` | failed 1 of 3 (new): "the window did not show on screen in 1m0s", then the page's two animation frames never ran. That was at 09:35, as this Mac's displays changed | verdict: the machine | 2 of 3 passes |
+| `TestChildWindowFollowsFullScreenParent` | new in the partial full run: "the parent out of full screen never happened" | **not started** | — |
+| `internal/text` `TestBreakAllEngine/devanagari` | passes on macOS (Core Text); failed on Linux (Pango) | **Linux only, for later** | — |
+| Windows CI: `ui` `TestAutomationSettlesWithEndlessLoops`, `TestFileDragEndsAtDataTarget`, `TestMenuSeparatorStyle` | Windows' clock moves in ticks, so frames run back to back shared a time; `/tmp/a` isn't absolute there; a 1-DIP line sampled above itself | `6da80448`, `bb4e18d2`, `99728a2f` (upstream `029d0003`'s hunk) | landed; reproduced and fixed on macOS with a truncated clock; Windows CI pending at writing |
+
+Still to do on the dedicated Mac: the full run, once, with
+`TestFlyoutFitNativeContentHidden` and `TestChildWindowFollowsFullScreenParent`
+read in it. Leave `TestTrayPopoverToggle` failing until #2459 has a harness
+that doesn't depend on the local monitor.
 
 ### Upstream issues that would bite Hive
 
