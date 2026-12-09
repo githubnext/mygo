@@ -244,8 +244,9 @@ func TestTooltip(t *testing.T) {
 	if tip.Y+tip.H > s.Y {
 		t.Errorf("tip at %v, not above the button at %v", tip, s)
 	}
-	// Along the row, the next shows at once.
+	// Along the row, the next shows after tooltipSwitch (well under the full delay).
 	tt.Hover("Open")
+	tt.Advance(tooltipSwitch)
 	if tt.HasText("Saves the file") || !tt.HasText("Opens a file") {
 		t.Errorf("moving along: %q", tt.Texts())
 	}

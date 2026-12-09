@@ -83,9 +83,9 @@ func TestTooltipBase(t *testing.T) {
 	if tip.Y+tip.H > s.Y || absf(tip.X+tip.W/2-(s.X+s.W/2)) > 0.5 {
 		t.Errorf("the tip is at %v, not above the anchor %v", tip, s)
 	}
-	// Moving to the next one shows its tip at once.
+	// Moving to the next one shows its tip after tooltipSwitch.
 	tt.Hover("Open")
-	tt.Advance(16 * time.Millisecond)
+	tt.Advance(tooltipSwitch)
 	if !tt.HasText("Opens a file") || tt.HasText("Saves the file") {
 		t.Errorf("moving along: texts %q", tt.Texts())
 	}
@@ -109,6 +109,87 @@ func TestTooltipBase(t *testing.T) {
 	tt.Advance(time.Second)
 	if !tt.HasText("Saves the file") {
 		t.Error("no tip as the pointer comes back after Escape")
+	}
+}
+
+// TestTooltipSwitchDebounce: crossing an edge shared by two tipped
+// elements does not flash or rebuild their tips; resting for tooltipSwitch
+// switches without waiting the full tooltipDelay, and keyboard focus or
+// leaving still acts immediately.
+func TestTooltipSwitchDebounce(t *testing.T) {
+	madeA, madeB := 0, 0
+	tt := NewTester(func() {
+		Row().Style(style.Padding(80, 40), style.Align(style.Start)).Children(func() {
+			a := Button("First")
+			TooltipBase(a, "Tip A", func(tip Element) {
+				madeA++
+				tip.Style(style.Padding(4))
+				Text("Tip A")
+			})
+			b := Button("Second")
+			TooltipBase(b, "Tip B", func(tip Element) {
+				madeB++
+				tip.Style(style.Padding(4))
+				Text("Tip B")
+			})
+		})
+	}, 400, 300)
+
+	aBox := box(t, tt, "First")
+	bBox := box(t, tt, "Second")
+	edgeA := Point{X: aBox.X + aBox.W - 1, Y: aBox.Center().Y}
+	edgeB := Point{X: bBox.X + 1, Y: bBox.Center().Y}
+
+	tt.MoveTo(edgeA)
+	tt.Advance(tooltipDelay)
+	if !tt.HasText("Tip A") || madeA != 1 || madeB != 0 {
+		t.Fatalf("initial tip: hasA=%v madeA=%d madeB=%d", tt.HasText("Tip A"), madeA, madeB)
+	}
+
+	// Tremble back and forth across the shared edge: Tip A stays up without
+	// rebuilding either tip.
+	for range 3 {
+		tt.MoveTo(edgeB)
+		tt.Advance(40 * time.Millisecond)
+		if !tt.HasText("Tip A") || tt.HasText("Tip B") {
+			t.Fatalf("flashed on edge crossing to B: texts %q", tt.Texts())
+		}
+		tt.MoveTo(edgeA)
+		tt.Advance(40 * time.Millisecond)
+		if !tt.HasText("Tip A") || tt.HasText("Tip B") {
+			t.Fatalf("flashed on edge crossing back to A: texts %q", tt.Texts())
+		}
+	}
+	if madeA != 1 || madeB != 0 {
+		t.Errorf("edge tremble rebuilt tips: madeA=%d madeB=%d, want 1 and 0", madeA, madeB)
+	}
+
+	// Resting on B switches after tooltipSwitch (120ms), well under tooltipDelay.
+	tt.MoveTo(edgeB)
+	tt.Advance(80 * time.Millisecond)
+	if !tt.HasText("Tip A") || tt.HasText("Tip B") || madeB != 0 {
+		t.Fatalf("switched before tooltipSwitch: texts %q madeB=%d", tt.Texts(), madeB)
+	}
+	tt.Advance(40 * time.Millisecond)
+	if tt.HasText("Tip A") || !tt.HasText("Tip B") || madeB != 1 {
+		t.Fatalf("did not switch at tooltipSwitch: texts %q madeB=%d", tt.Texts(), madeB)
+	}
+
+	// Leaving both elements hides the hover tip immediately.
+	tt.MoveTo(Point{390, 290})
+	if tt.HasText("Tip B") {
+		t.Errorf("leaving did not hide Tip B immediately: texts %q", tt.Texts())
+	}
+
+	// Keyboard focus switches immediately without waiting tooltipSwitch.
+	tt.MoveTo(edgeB)
+	tt.Advance(tooltipDelay)
+	if !tt.HasText("Tip B") {
+		t.Fatalf("expected Tip B before Tab: texts %q", tt.Texts())
+	}
+	tt.Key(0, KeyTab)
+	if !tt.HasText("Tip A") || tt.HasText("Tip B") {
+		t.Errorf("keyboard focus did not switch immediately: texts %q", tt.Texts())
 	}
 }
 

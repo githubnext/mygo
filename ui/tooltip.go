@@ -21,6 +21,10 @@ type tipper interface {
 // shows, unless the theme says otherwise.
 const tooltipDelay = 600 * time.Millisecond
 
+// tooltipSwitch is how long the pointer rests on another element before
+// its tip takes the place of one showing.
+const tooltipSwitch = 120 * time.Millisecond
+
 // Tooltip shows s by the element once the pointer has rested on it, or the
 // keyboard focus comes to it from the keyboard, and describes the element
 // to assistive technology: a string, or a function, signal or memo giving
@@ -180,7 +184,7 @@ func TooltipBase[V StringValue](anchor Element, text V, fn func(tip Element)) {
 
 // newTips has the window show tooltips.
 func newTips(c *Context) *tipState {
-	t := &tipState{e: c.e, c: c, link: -1, waitLink: -1}
+	t := &tipState{e: c.e, c: c, hoverLink: -1, link: -1, waitLink: -1}
 	t.l = layer{flags: layerNoInput | layerEscape, place: Placement{Side: SideTop, Align: style.Center, Offset: 6}}
 	t.l.dismiss = func() {
 		t.dismissed = t.shown
@@ -197,11 +201,13 @@ type tipState struct {
 	// hover is the innermost element with a tip under the pointer, focus
 	// the one with the keyboard focus, and since when.
 	hover, focus           nodeID
+	hoverLink              int
 	hoverSince, focusSince time.Time
 	// shown is the element whose tip shows, waiting the one whose tip
 	// shows once the delay is over, and dismissed one whose tip a press
 	// or Escape hid, until the pointer and the focus leave it.
 	shown, waiting, dismissed nodeID
+	byFocus                   bool
 	// link and waitLink are the runs of a RichText whose tips show and
 	// wait (a run's Tooltip), -1 for the element's own.
 	link, waitLink int
@@ -271,8 +277,8 @@ func (t *tipState) update() {
 	if ok, k := t.tipped(e.focused, true); ok && e.focusVisible && e.n(e.focused).flags&flagDisabled == 0 {
 		focus, focusLink = e.focused, k
 	}
-	if hover != t.hover {
-		t.hover, t.hoverSince = hover, now
+	if hover != t.hover || hoverLink != t.hoverLink {
+		t.hover, t.hoverLink, t.hoverSince = hover, hoverLink, now
 	}
 	if focus != t.focus {
 		t.focus, t.focusSince = focus, now
@@ -302,10 +308,45 @@ func (t *tipState) update() {
 	case hover != 0:
 		want, link = hover, hoverLink
 	}
-	// Nothing changed, unless a tip waits that is no longer wanted, as
-	// the pointer left its element before the delay was over.
-	if want == t.shown && link == t.link && t.waiting == 0 || want != 0 && want == t.waiting && link == t.waitLink {
+	// Nothing changed, or the pointer returned to the element whose tip is
+	// still showing before a pending switch fired.
+	if want == t.shown && link == t.link {
+		if t.waiting != 0 {
+			if t.cancel != nil {
+				t.cancel()
+				t.cancel = nil
+			}
+			t.waiting, t.waitLink = 0, -1
+		}
 		return
+	}
+	if want != 0 && want == t.waiting && link == t.waitLink {
+		return
+	}
+	// From one tip to the next, the pointer rests on the next a moment
+	// first: on the edge between two elements, a pointer that trembles
+	// by a fraction of a point would show their tips by turns, a frame
+	// each. The tip that showed stays until then.
+	if want != 0 && !now0 && t.shown != 0 && !t.byFocus && t.canKeep(t.shown, t.link) {
+		if since := now.Sub(t.hoverSince); since < tooltipSwitch {
+			if t.cancel != nil {
+				t.cancel()
+				t.cancel = nil
+			}
+			t.waiting, t.waitLink = want, link
+			gen := e.n(want).gen
+			t.cancel = e.schedule(tooltipSwitch-since, func() {
+				t.cancel = nil
+				if t.waiting == want && t.waitLink == link {
+					t.waiting, t.waitLink = 0, -1
+					t.hide()
+					if e.alive(want, gen) {
+						t.show(want, link, false)
+					}
+				}
+			})
+			return
+		}
 	}
 	shown := t.shown
 	t.hide()
@@ -315,7 +356,7 @@ func (t *tipState) update() {
 	delay, warmFor := t.delay(want)
 	warm := shown != 0 || !t.hidden.IsZero() && now.Sub(t.hidden) <= warmFor
 	if now0 || warm || delay == 0 {
-		t.show(want, link)
+		t.show(want, link, now0)
 		return
 	}
 	t.waiting, t.waitLink = want, link
@@ -323,14 +364,35 @@ func (t *tipState) update() {
 	t.cancel = e.schedule(delay, func() {
 		t.cancel = nil
 		if t.waiting == want && t.waitLink == link {
-			t.waiting = 0
+			t.waiting, t.waitLink = 0, -1
 			// The element it waited for may have gone, and its node made
 			// another since.
 			if e.alive(want, gen) {
-				t.show(want, link)
+				t.show(want, link, false)
 			}
 		}
 	})
+}
+
+// canKeep reports whether the currently shown tip of id/link can remain
+// visible while waiting to switch to another hovered element.
+func (t *tipState) canKeep(id nodeID, link int) bool {
+	if id == 0 || id == t.dismissed {
+		return false
+	}
+	n := t.e.n(id)
+	if n.flags&(flagRemoved|flagHidden|flagExiting) != 0 || n.flags&flagTip == 0 {
+		return false
+	}
+	x := t.e.ext[id]
+	if x == nil {
+		return false
+	}
+	if link >= 0 {
+		tn, ok := x.widget.(*textNode)
+		return ok && tn.tips
+	}
+	return x.desc != "" || x.tipCut && t.e.truncated(id)
 }
 
 // opens reports whether a layer opened by id shows: its menu, popover
@@ -394,12 +456,12 @@ func (t *tipState) keyed(id nodeID) {
 }
 
 // show shows the tip of id, or of its link run link.
-func (t *tipState) show(id nodeID, link int) {
+func (t *tipState) show(id nodeID, link int, byFocus bool) {
 	e := t.e
 	if id == 0 || e.n(id).flags&flagRemoved != 0 || e.ext[id] == nil {
 		return
 	}
-	t.shown, t.link = id, link
+	t.shown, t.link, t.byFocus = id, link, byFocus
 	t.l.anchor = id
 	if t.text == nil {
 		t.text = NewSignal("")
@@ -446,9 +508,9 @@ func (t *tipState) hide() {
 		t.cancel()
 		t.cancel = nil
 	}
-	t.waiting = 0
+	t.waiting, t.waitLink = 0, -1
 	if t.shown != 0 {
-		t.shown, t.link = 0, -1
+		t.shown, t.link, t.byFocus = 0, -1, false
 		t.hidden = t.e.clock()
 		t.e.popLayer(&t.l)
 	}
