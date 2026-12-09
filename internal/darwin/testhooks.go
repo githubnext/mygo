@@ -1857,6 +1857,50 @@ func panelOnScreen(panel id) bool {
 	return false
 }
 
+// TestOpenDialog returns the title or the class of a dialog running: an
+// application-modal one or a sheet on any window, and "" when none is.
+func TestOpenDialog() string {
+	panel := send(theBackend.app, "modalWindow")
+	if panel == 0 {
+		for _, w := range arrayItems(send(theBackend.app, "windows")) {
+			if panel = send(w, "attachedSheet"); panel != 0 {
+				break
+			}
+		}
+	}
+	if panel == 0 {
+		return ""
+	}
+	if t := goString(send(panel, "title")); t != "" {
+		return t
+	}
+	return goString(send(panel, "className"))
+}
+
+// TestDismissDialogs dismisses the dialogs running, innermost first, as
+// their Cancel buttons would, as TestCancelModal does: an
+// application-modal one aborts, a sheet ends.
+func TestDismissDialogs() {
+	if panel := send(theBackend.app, "modalWindow"); panel != 0 {
+		if sendBool(panel, "isKindOfClass:", uintptr(class("NSSavePanel"))) {
+			send(panel, "cancel:", 0)
+		} else {
+			send(theBackend.app, "abortModal")
+		}
+		return
+	}
+	for _, w := range arrayItems(send(theBackend.app, "windows")) {
+		if sheet := send(w, "attachedSheet"); sheet != 0 {
+			if sendBool(sheet, "isKindOfClass:", uintptr(class("NSSavePanel"))) {
+				send(sheet, "cancel:", 0)
+			} else {
+				send(w, "endSheet:returnCode:", uintptr(sheet), 0)
+			}
+			return
+		}
+	}
+}
+
 // TestCancelModal dismisses the dialog TestModal finds, as its Cancel
 // button or Escape would, and reports whether there was one.
 func TestCancelModal(handle uintptr) bool {

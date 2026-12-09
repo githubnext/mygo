@@ -565,6 +565,12 @@ func requireForeground(t *testing.T, w *mygo.Window) {
 // left_behind_linux_test.go.
 func keyboardState() (state string, restore func()) { return "", func() {} }
 
+// openDialog returns "": no test leaves a dialog running here that the
+// tests after it would meet (see hooks_darwin_test.go).
+func openDialog() string { return "" }
+
+func dismissDialogs() {}
+
 // pointerOnContent moves the system's pointer to (x, y) DIPs of w's
 // content, as a mouse would: what was under the pointer before, as a panel
 // that opened under it, is hovered no more.

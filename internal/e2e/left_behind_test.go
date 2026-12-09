@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/internal/wait"
 )
 
 // watchLeftBehind notes what a package's tests share and one can change for
@@ -23,12 +24,33 @@ func watchLeftBehind() (check func(report func(format string, args ...any))) {
 			report("the test left the keyboard with %s, and found it with %s: tests after it would get other keys; a test that presses a lock key or holds one lets it go in a cleanup", now, keyboard)
 			restore()
 		}
+		dismissLeftDialogs(report)
 		for _, w := range mygo.Windows() {
 			if !slices.Contains(windows, w) {
 				report("the test left a window open, titled %q: it can take the keyboard from the tests after it", w.Title())
 				w.Destroy()
 			}
 		}
+	}
+}
+
+// dismissLeftDialogs reports a dialog left running, app-modal or a sheet,
+// and dismisses it: its modal loop keeps the menus disabled, and the
+// frames that wait for the default run loop mode, from the tests after it.
+func dismissLeftDialogs(report func(format string, args ...any)) {
+	d := openDialog()
+	if d == "" {
+		return
+	}
+	report("the test left a dialog running, %q: its modal loop keeps the menus and frames from the tests after it", d)
+	if !wait.Poll(func() bool {
+		if openDialog() == "" {
+			return true
+		}
+		dismissDialogs()
+		return false
+	}) {
+		report("the dialog left running, %q, never went", openDialog())
 	}
 }
 

@@ -540,6 +540,19 @@ func requireForeground(_ *testing.T, w *mygo.Window) { w.Focus() }
 // left_behind_linux_test.go.
 func keyboardState() (state string, restore func()) { return "", func() {} }
 
+// openDialog returns what names a dialog running, app-modal or a sheet,
+// and "" when none is. One a test leaves running keeps the main thread in
+// its modal loop: the menus stay disabled and frames that wait for the
+// default run loop mode never come for the tests after it.
+func openDialog() string {
+	var d string
+	mygo.RunOnMain(func() { d = darwin.TestOpenDialog() })
+	return d
+}
+
+// dismissDialogs dismisses the dialogs running, innermost first.
+func dismissDialogs() { mygo.RunOnMain(darwin.TestDismissDialogs) }
+
 // shownOnScreen returns at once: AppKit shows a window as it orders it in,
 // and clicks reach it before its first frame.
 func shownOnScreen(*testing.T, *mygo.Window) {}

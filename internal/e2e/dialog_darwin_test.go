@@ -3,8 +3,10 @@
 package e2e
 
 import (
+	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -66,6 +68,10 @@ func TestDialogFromClick(t *testing.T) {
 			})
 			win := w
 			t.Cleanup(win.Destroy)
+			// A dialog still running once the test failed goes first, its
+			// window after: left running, its modal loop would keep the
+			// menus and frames from the tests after this one.
+			t.Cleanup(func() { dismissLeftDialogs(func(string, ...any) {}) })
 			eventually(t, "a frame", func() bool { return frames.Load() > 0 })
 			// Frames pause, so that the click's frame is one after a pause,
 			// which AppKit drew as it displayed the view.
@@ -106,6 +112,25 @@ func TestDialogFromClick(t *testing.T) {
 			eventually(t, "a frame after the dialog", func() bool { return frames.Load() > n })
 		})
 	}
+}
+
+// TestLeftBehindDialog leaves a message box running, as a test that fails
+// before it dismisses one does: the check says so and dismisses it, and
+// the call showing it returns.
+func TestLeftBehindDialog(t *testing.T) {
+	check := watchLeftBehind()
+	returned := make(chan struct{})
+	go func() {
+		defer close(returned)
+		mygo.Dialog.Message(mygo.MessageOptions{Message: "Left running"})
+	}()
+	eventually(t, "the dialog to run", func() bool { return openDialog() != "" })
+	var got []string
+	check(func(format string, args ...any) { got = append(got, fmt.Sprintf(format, args...)) })
+	if len(got) != 1 || !strings.Contains(got[0], "dialog") {
+		t.Errorf("reported %q, want the dialog", got)
+	}
+	wait.For(t, "the dialog's call to return", returned)
 }
 
 func TestMessageButtonRoles(t *testing.T) {

@@ -20,6 +20,12 @@ func keyboardState() (state string, restore func()) {
 	return k.String(), func() { mygo.RunOnMain(func() { linux.TestRestoreKeyboard(k) }) }
 }
 
+// openDialog returns "": no test leaves a dialog running here that the
+// tests after it would meet (see hooks_darwin_test.go).
+func openDialog() string { return "" }
+
+func dismissDialogs() {}
+
 // TestLeftBehindKeyboard turns Caps Lock on and holds a key, as a test that
 // forgets to undo them does: the check says so, and undoes them.
 func TestLeftBehindKeyboard(t *testing.T) {

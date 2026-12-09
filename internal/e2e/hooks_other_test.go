@@ -216,6 +216,12 @@ func hitView(*mygo.Window, float64, float64) string { return "" }
 // left_behind_linux_test.go.
 func keyboardState() (state string, restore func()) { return "", func() {} }
 
+// openDialog returns "": no test leaves a dialog running here that the
+// tests after it would meet (see hooks_darwin_test.go).
+func openDialog() string { return "" }
+
+func dismissDialogs() {}
+
 // pointerOnContent moves nothing here: tests that open something under
 // the pointer leave it where it is.
 func pointerOnContent(*mygo.Window, float64, float64) {}
