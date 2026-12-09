@@ -3,7 +3,7 @@
 This repository (`github.com/githubnext/mygo`) is Hive's fork of
 [`github.com/egoist/mygo`](https://github.com/egoist/mygo).
 
-- **Upstream 1.0 base:** `v1.0.0-beta.4` (`12323e49`, `v1.0.0-beta.8` merge pending).
+- **Upstream 1.0 base:** `v1.0.0-beta.8` (`c4f77ec2`), merged into `main` in `2e23c09f` (never rebased) on top of the patches made against `v1.0.0-beta.4` (`12323e49`). See [Merging beta.8](#merging-beta8) for the conflicts and the patches it made moot.
 - **0.x patch stack ended at:** `ebea6a01` (`ebea6a013553754c432c480e4a3a267f0c331c1a`, upstream 0.x base `e577a4d7`). The 0.x root write-ups `ISSUE-47-reduce-motion-override.md` and `ISSUE-48-terminal-repaint-only.md` were dropped when `main` moved to 1.0 (they remain in history at `ebea6a01`; #47 is redesigned on 1.0 and tracked upstream in #2949, and #48 is moot on 1.0).
 - **Trial branch:** `mygo-v1-trial` (tip `790e2fef`) was merged into `main` and is now retired. Detailed patch triage and benchmarks are in [docs/proposals/mygo-1.0-trial.md](docs/proposals/mygo-1.0-trial.md).
 
@@ -16,7 +16,7 @@ Every patch from the 0.x `PATCHES.md` (#1–#48 plus upkeep `ee87a456`):
 | 1 | **ported** | `8fef8a00` | `1114a2e4` | macOS: stay in the background when launched there |
 | 2 | **ported** | `2dae7df8`, `53085053` | `64ea5f73` | macOS: nothing the app does by itself brings it forward (`53085053` adds `!ios` tag) |
 | 3 | **dropped** | — | — | `sfsymbols-mask.patch`: superseded upstream prior to fork extraction |
-| 4 | **ported** | `beaaacd5`, `189ba01f` | `cf3ed83c` | macOS: prewarm GPU pipelines as the program starts (`ui.PrewarmGPU`; `189ba01f` updates `uiapi.go`) |
+| 4 | **ported** | `beaaacd5`, `189ba01f` | `cf3ed83c` | macOS: prewarm GPU pipelines as the program starts (`ui.PrewarmGPU`; `189ba01f` updates `uiapi.go`, which the beta.8 merge regenerates) |
 | 5 | **ported** | `923c72b0` | `971503f7` | Secrets that never show UI (`Secrets.NoUI`) |
 | 6 | **redesigned** | `ccf0c156`, `4422aa11` | `a9a2fe6a` | Markdown: find in a view's text (`Options.Find` as `func() Find`, `Matches`, `TextMatches`, `ViewElement.Matches`) |
 | 7 | **ported** / **moot** | `51fb109f` | `1a80b990` | Terminal half (`Terminal.DropFiles`) ported; Tester half moot (1.0 has `Tester.DragData`/`DropData`) |
@@ -200,7 +200,7 @@ its own.
 
 | Commit | Summary |
 |---|---|
-| `752fc6cf` | A virtual list measures its rows at the width it lays them out at (`TestFollowEndDeltaShapesOnce`; upstream [#2995](https://github.com/egoist/mygo/issues/2995), PR #3015 — drop on merge) |
+| `752fc6cf` | **Moot in beta.8:** a virtual list measures its rows at the width it lays them out at. Upstream made the same change in `9b445241` ([#3160](https://github.com/egoist/mygo/pull/3160), fixing #3159; PR #3015 itself didn't merge). `ui/virtual.go` is beta.8's. Our test `TestFollowEndDeltaShapesOnce` stays and passes |
 | `c356e52b` | A web view in a window of native UI takes no keyboard while hidden (a page's autofocus as it loads), `WebView.Focus` of a hidden one waits until it shows, and `Element.Focus`/`AutoFocus` of the content takes the keyboard back from a page (`TestContentWindowWebViewAutofocusKeepsTheKeyboard`) |
 | `2d626784` | `Tester.Click` clicks a row round a label at its middle that gives its click to a control outside it (`LabelledBy`), the same on every platform: before, which of the row and the label it clicked followed where the platform's font put the text (`TestClickRowWhoseMiddleIsALabelOfAnother`) |
 | `53085053` | #2's `internal/darwin/behind.go` is tagged `darwin && !ios`, as the package's other files, for iOS vet |
@@ -217,10 +217,43 @@ its own.
 | `02b58379` | #2 gets a test-only switch (`darwin.TestSetStaysBehind`): MyGo's own GUI tests run without it, as upstream's expect, and `TestStaysBehindAnotherApp` checks #2 itself in a process launched behind |
 | `b854c057` | e2e: an NSAlert shows through its glass child window on macOS 27, whose own panel never says it's visible (`TestDialogFromClick`) — upstreamable |
 | `6da80448`, `bb4e18d2` | Windows: #14's and #20's tests no longer lean on `time.Now()` advancing between frames or on `/tmp/a` being absolute |
-| `99728a2f` | `TestMenuSeparatorStyle` samples the line at its middle: upstream `029d0003`'s hunk, which beta.8 brings — drop on merge |
+| `99728a2f` | **Moot in beta.8:** `TestMenuSeparatorStyle` samples the line at its middle. It is the hunk of upstream `029d0003` and `a110e00b` (#3016), which merged clean, so the file is beta.8's |
 | `ea4f3c40`, `a324ecf8` | e2e: a test that leaves a dialog running fails by name and the dialog goes (`watchLeftBehind`); a native flyout's size wait fails without reading a nil page — upstreamable |
 
 Tests added on the branch for fork patches whose authors couldn't check
 them on macOS: `TestTitleBarRoomIsTheTrafficLights` (#24's room is
 where AppKit has the traffic lights) and `TestDrawCoveredRunsAnimations`
 (#40: a covered window's animations run under `MYGO_DRAW_COVERED=1`).
+
+## Merging beta.8
+
+`2e23c09f` merges upstream `v1.0.0-beta.8` (`c4f77ec2`, 105 commits on
+beta.4) with `--no-ff`. Six files conflicted:
+
+| File | Patches | Resolution |
+|---|---|---|
+| `internal/darwin/window.go` (`windowDidEnterFullScreen:`) | #21 | Both: #21's `applyWindowButtons([2]bool{})` first, then upstream's hide-after-full-screen handling |
+| `ui/engine.go` (`wake`) | #14 | Both: `e.endless = false` stays first (any wake clears it), then upstream's early return split around `unpace` |
+| `ui/engine.go` (`frame`, twice) | #14, #19 | Both resets: `e.instant, e.keepLoops = false, false`, then upstream's `e.themeFades = e.themeFades[:0]` |
+| `ui/overlay.go` (`popoverBase`, `DialogFor`, `dialog`) | #25 | Upstream's `refusable` dismiss (#3154, a refused dismissal keeps the layer), with #25's `layerPopup` kept on each layer |
+| `ui/tester_more.go` (`NewTesterWith`) | #47 | Upstream's #3036 (`Preferences.ReduceMotion` holds when `TesterOptions.ReduceMotion` is false) on #47's path: `o.ReduceMotion` only turns reduced motion on, through `setPreferences`, then the Tester follows the app-wide mode |
+| `ui/virtual.go` (`full`) | `752fc6cf` | Upstream's: `9b445241` (#3160) is the same fix. The patch is moot |
+| `internal/uimigrate/uiapi.go` | #4, #19, #25, #47 | Regenerated (`go test ./internal/uimigrate -update`): beta.8's names plus the fork's |
+
+Moot in beta.8: `752fc6cf` (upstream `9b445241`) and `99728a2f`
+(upstream `029d0003`/`a110e00b`). No numbered patch became moot.
+
+Rechecked without a conflict:
+
+- `c356e52b` and `d1a8f57c` (a page keeps the keyboard only while its
+  web view shows). Upstream's focus changes (#3119 `d4a58e36`, #3154
+  `f1a158f0`, #3034 `268128f8`) restore the focus through `setFocus`
+  inside `dynamic.run` and `FocusBind`. Our hook is in `Element.Focus`,
+  which `AutoFocus` calls. Neither path touches the other.
+- The regenerated mobile wire and `internal/bridge/bridge.js` are
+  unchanged.
+- Release sizes (`-trimpath -tags mygo_noinspector -s -w`, darwin/arm64):
+  counter-native 9,471,650 to 9,572,354 B, and hello 9,953,282 to
+  9,970,146 B. Upstream alone grows by the same amount (section contents
+  +112.0 KB and +12.6 KB, against upstream's +111.9 KB and +12.6 KB).
+  hello's file grows 16 KB because `__TEXT` crosses a 16 KB page.

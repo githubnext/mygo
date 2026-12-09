@@ -232,8 +232,10 @@ This repository (`github.com/githubnext/mygo`) is a public fork of
 consumers (such as Hive) can use a `go.mod` `replace` directive with zero
 import rewrites.
 
-- **Base & branches:** `main` is MyGo 1.0, based on upstream `v1.0.0-beta.4`
-  (`12323e49`, with the `v1.0.0-beta.8` merge pending). The 0.x patch stack
+- **Base & branches:** `main` is MyGo 1.0, based on upstream `v1.0.0-beta.8`
+  (`c4f77ec2`, merged in `2e23c09f`; the patches were made on
+  `v1.0.0-beta.4`, `12323e49`). Take new upstream releases with a merge
+  (`git merge --no-ff <tag>`), never a rebase. The 0.x patch stack
   ended at `ebea6a01`. The trial branch `mygo-v1-trial` is **retired** (its
   history was merged into `main`).
 - **Remotes:** `origin` is `github.com/githubnext/mygo`; `upstream` is
