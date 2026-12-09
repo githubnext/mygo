@@ -160,8 +160,9 @@ type nodeExt struct {
 	// keyboard; onKey takes keys while it has the focus; onHover hears the
 	// pointer enter and leave it; onPointer hears presses, moves and
 	// releases on it; onPress hears a press on it begin and end.
-	onClick func()
-	onKey   func(KeyEvent) bool
+	onClick    func()
+	onKey      func(KeyEvent) bool
+	labelClick *Element
 	// choose runs before onClick as the node is clicked: what choosing it
 	// does as an option of a combobox.
 	choose    func()

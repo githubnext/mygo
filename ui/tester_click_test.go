@@ -388,3 +388,25 @@ func TestClickRowWhoseMiddleIsALabelOfAnother(t *testing.T) {
 		}
 	}
 }
+
+func TestClickRowAfterLabelStopsForwarding(t *testing.T) {
+	var labelClicks, rowClicks int
+	on := NewSignal(false)
+	tt := NewTester(func() {
+		Row().Style(style.Width(300), style.Height(40)).Children(func() {
+			var name Element
+			Row().Role(RoleButton).Label("Beta").Focusable().OnClick(func() { rowClicks++ }).
+				Style(style.Grow(1), style.Height(40), style.Justify(style.Center)).Children(func() {
+				name = Text("Beta")
+			})
+			Switch(on, "").LabelledBy(name)
+			name.OnClick(func() { labelClicks++ })
+		})
+	}, 400, 100)
+	if err := tt.Click("Beta"); err != nil {
+		t.Fatal(err)
+	}
+	if labelClicks != 1 || rowClicks != 0 || on.Peek() {
+		t.Fatalf("label clicks %d, row clicks %d, switch on %v", labelClicks, rowClicks, on.Peek())
+	}
+}

@@ -1671,7 +1671,8 @@ var selectedLook = &lazyStyle{make: func() style.Attr {
 func (el Element) OnClick(fn func()) Element {
 	if id := el.node(); id != 0 {
 		e := el.c.e
-		e.x(id).onClick = fn
+		x := e.x(id)
+		x.onClick, x.labelClick = fn, nil
 		e.n(id).flags |= flagClickable
 	}
 	return el
