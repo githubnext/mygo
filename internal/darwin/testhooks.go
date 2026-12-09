@@ -1837,7 +1837,24 @@ func TestModal(handle uintptr) (running, shows bool) {
 	if panel == 0 {
 		return false, false
 	}
-	return true, sendBool(panel, "isVisible") && TestOnScreen(uintptr(panel))
+	return true, sendBool(panel, "isVisible") && panelOnScreen(panel)
+}
+
+// panelOnScreen reports whether a dialog's panel shows on screen, itself
+// or through a child window: on macOS 27 an alert (NSAlert, app-modal or
+// a sheet) draws in an _NSGlassEffectWindow, its child, while its own
+// window never reaches the window server and occlusionState never says
+// it shows.
+func panelOnScreen(panel id) bool {
+	if TestOnScreen(uintptr(panel)) {
+		return true
+	}
+	for _, c := range arrayItems(send(panel, "childWindows")) {
+		if sendBool(c, "isVisible") && TestOnScreen(uintptr(c)) {
+			return true
+		}
+	}
+	return false
 }
 
 // TestCancelModal dismisses the dialog TestModal finds, as its Cancel
