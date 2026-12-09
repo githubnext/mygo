@@ -825,6 +825,9 @@ func (h *windowHost) mount() {
 // capture renders the last frame in memory.
 func (h *windowHost) capture() (int, int, []byte) {
 	h.mount()
+	if h.e.inFrame || h.e.closed || h.e.capturing {
+		return h.captureFrame()
+	}
 	if h.last != nil && h.e.atlasesMoved() {
 		// Another window made room in the glyph atlases since the last
 		// frame painted: its glyphs are elsewhere now (#1920).
@@ -833,6 +836,10 @@ func (h *windowHost) capture() (int, int, []byte) {
 	if h.last == nil || h.e.dirty() {
 		h.e.frame(time.Now())
 	}
+	return h.captureFrame()
+}
+
+func (h *windowHost) captureFrame() (int, int, []byte) {
 	s := h.last
 	if s == nil {
 		return 0, 0, nil
@@ -847,8 +854,8 @@ func (h *windowHost) capture() (int, int, []byte) {
 // rests (engine.captureSettled).
 func (h *windowHost) captureSettled() (int, int, []byte) {
 	h.mount()
-	if h.e.inFrame || h.e.closed {
-		return h.capture()
+	if h.e.inFrame || h.e.closed || h.e.capturing {
+		return h.captureFrame()
 	}
 	if h.last != nil && h.e.atlasesMoved() {
 		h.e.markAll(dirtyPaint)

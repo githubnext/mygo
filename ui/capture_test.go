@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/internal/platform"
+	"github.com/egoist/mygo/internal/surface"
 	"github.com/egoist/mygo/style"
 )
 
@@ -142,6 +144,27 @@ func TestCaptureRestoresSignalFirstReadDuringFrame(t *testing.T) {
 	tt.e.captureSettled(tt.now, func() { during = capturing.Peek() })
 	if !during || capturing.Peek() {
 		t.Fatalf("Capturing during = %v, after = %v; want true, false", during, capturing.Peek())
+	}
+}
+
+func TestWindowCaptureDoesNotReenterFirstFrame(t *testing.T) {
+	t.Setenv("MYGO_GPU", "0")
+	h := &windowHost{conn: &surface.Conn{Surface: &automatedSurface{}, Post: func(f func()) { f() }}}
+	h.e = newEngine(h)
+	draws := 0
+	h.view = func() {
+		Box().Style(style.Width(30), style.Height(30)).Draw(func(*Painter, Rect) {
+			draws++
+			if draws == 1 {
+				if w, _, _ := h.captureSettled(); w != 0 {
+					t.Errorf("capture in the first paint returned a %d-pixel frame", w)
+				}
+			}
+		})
+	}
+	h.event(platform.SurfaceEvent{Kind: platform.SurfaceFrame})
+	if draws != 1 || h.last == nil {
+		t.Fatalf("first frame: %d draws, a completed frame: %v", draws, h.last != nil)
 	}
 }
 
