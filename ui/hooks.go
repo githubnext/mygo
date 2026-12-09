@@ -237,8 +237,9 @@ func (e *engine) commanderOf(id nodeID) commander {
 
 // command has the focused editor take a menu's command: a TextClient, a
 // TextInputClient, a text input's, or a text's that can be selected. One
-// it does not take goes to the shortcuts of its key (commandKey), but
-// from a text input the user can type in, which keeps them.
+// it does not take goes to the shortcuts of its key (commandKey), except
+// from a text input the user can type in, which keeps them — save undo
+// and redo, which pass through when its history is empty.
 // Paste and Match Style is Paste to one that does not know it.
 func (e *engine) command(name string, run bool) bool {
 	cm := e.commanderOf(e.focused)
@@ -257,7 +258,7 @@ func (e *engine) command(name string, run bool) bool {
 		return e.command("paste", run)
 	}
 	if !took {
-		if ed, ok := cm.(*textEdit); !ok || ed.readOnly {
+		if ed, ok := cm.(*textEdit); !ok || ed.readOnly || name == "undo" || name == "redo" {
 			return e.commandKey(name, run, true)
 		}
 	}

@@ -204,14 +204,15 @@ func (ed *textEdit) restore(s textSnapshot) {
 	ed.changed()
 }
 
-// takeBack undoes the last edit, or redoes the last undone.
-func (ed *textEdit) takeBack(redo bool) {
+// takeBack undoes the last edit, or redoes the last undone, reporting
+// whether there was an edit to take back.
+func (ed *textEdit) takeBack(redo bool) bool {
 	from, to := &ed.hist.undo, &ed.hist.redo
 	if redo {
 		from, to = to, from
 	}
 	if len(*from) == 0 || ed.readOnly {
-		return
+		return false
 	}
 	s := (*from)[len(*from)-1]
 	(*from)[len(*from)-1] = textSnapshot{}
@@ -220,6 +221,7 @@ func (ed *textEdit) takeBack(redo bool) {
 	ed.setComposing("")
 	ed.restore(s)
 	ed.hist.last = editOther
+	return true
 }
 
 // The textEditor methods: what input methods type and compose, as events
@@ -555,9 +557,9 @@ func (ed *textEdit) editKey(k KeyEvent) bool {
 	case k.Key == KeyV && k.Mods == Cmd:
 		ed.Command("paste", true)
 	case k.Key == KeyZ && mods == Cmd:
-		ed.takeBack(shift)
+		return ed.takeBack(shift)
 	case !mac && k.Key == KeyY && k.Mods == Ctrl:
-		ed.takeBack(true)
+		return ed.takeBack(true)
 	case k.Key == KeyEnter && (mods == 0 && !ed.multi || mods == Cmd && ed.multi):
 		if ed.submit == nil {
 			return false
