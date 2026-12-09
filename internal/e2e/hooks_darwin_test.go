@@ -553,6 +553,13 @@ func openDialog() string {
 // dismissDialogs dismisses the dialogs running, innermost first.
 func dismissDialogs() { mygo.RunOnMain(darwin.TestDismissDialogs) }
 
+// comeForward makes the app come in front by itself as it shows and
+// focuses windows, as upstream's tests expect it to while another app is
+// in front (the screen of a Mac in use, a terminal), rather than stay
+// behind as this fork's does (darwin.TestSetStaysBehind, PATCHES.md #2).
+// TestStaysBehindAnotherApp checks the fork's behavior itself.
+func comeForward() { darwin.TestSetStaysBehind(false) }
+
 // shownOnScreen returns at once: AppKit shows a window as it orders it in,
 // and clicks reach it before its first frame.
 func shownOnScreen(*testing.T, *mygo.Window) {}

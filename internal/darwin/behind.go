@@ -21,6 +21,11 @@ import (
 // focus becomes the app's key window where it is, and both are there when
 // the user comes back (keyOnActivate).
 
+// staysBehind is the behavior above. Only MyGo's own GUI tests turn it off
+// (TestSetStaysBehind), which expect the app to come in front by itself,
+// as upstream's does, while another app is in front. Main thread only.
+var staysBehind = true
+
 // launchFrontFor is how long after it finished launching in front the app
 // may still activate as it shows its first windows (Backend.mayFront).
 const launchFrontFor = 5 * time.Second

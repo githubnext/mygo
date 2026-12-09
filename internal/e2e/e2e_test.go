@@ -111,6 +111,7 @@ func TestMain(m *testing.M) {
 		fmt.Println("skipping e2e tests; set MYGO_E2E=1 to run them in a desktop session")
 		os.Exit(0)
 	}
+	comeForward()
 	if mode := os.Getenv("MYGO_E2E_CLIPBOARD_PEER"); mode != "" {
 		clipboardPeer(mode)
 		return
@@ -141,6 +142,10 @@ func TestMain(m *testing.M) {
 	}
 	if os.Getenv("MYGO_E2E_AUTOMATION_APP") == "1" {
 		automationApp()
+		return
+	}
+	if os.Getenv("MYGO_E2E_STAYS_BEHIND") == "1" {
+		staysBehindApp()
 		return
 	}
 	if os.Getenv("MYGO_E2E_PROGRAM_NAME") == "1" {

@@ -116,6 +116,51 @@ func TestOnScreen(handle uintptr) bool {
 	return sendInt(id(handle), "occlusionState")&occlusionStateVisible != 0
 }
 
+// TestSetStaysBehind sets whether nothing the app shows or focuses by
+// itself brings it in front of another app (behind.go), and returns what
+// it was. Off, the app comes forward as it shows and focuses windows, as
+// upstream's tests expect. Main thread only, or before App.Run.
+func TestSetStaysBehind(on bool) bool {
+	was := staysBehind
+	staysBehind = on
+	return was
+}
+
+// TestKeyOnActivate reports whether a window is the one the app makes its
+// key window as the user brings it forward (Backend.keyOnActivate): the
+// one it last focused while another app was in front.
+func TestKeyOnActivate(handle uintptr) bool { return theBackend.keyOnActivate == id(handle) }
+
+// TestOverFrontApp reports whether a window is ordered over the frontmost
+// window of the app in front, on the normal level, and whether that app
+// shows one at all (ok).
+func TestOverFrontApp(handle uintptr) (over, ok bool) {
+	front := frontAppWindow()
+	if front == 0 || cgWindowListCopyWindowInfo == nil {
+		return false, false
+	}
+	mine := uintptr(sendInt(id(handle), "windowNumber"))
+	withPool(func() {
+		list := id(cgWindowListCopyWindowInfo(cgWindowListOptionOnScreenOnly|cgWindowListExcludeDesktopElements, 0))
+		if list == 0 {
+			return
+		}
+		defer cfRelease(uintptr(list))
+		number := nsString("kCGWindowNumber")
+		for _, d := range arrayItems(list) { // front to back
+			switch uintptr(sendInt(send(d, "objectForKey:", uintptr(number)), "intValue")) {
+			case mine:
+				over, ok = true, true
+				return
+			case front:
+				over, ok = false, true
+				return
+			}
+		}
+	})
+	return over, ok
+}
+
 // TestSetDrawCovered sets whether covered windows draw, as
 // MYGO_DRAW_COVERED=1 does, and returns what it was.
 func TestSetDrawCovered(on bool) bool {

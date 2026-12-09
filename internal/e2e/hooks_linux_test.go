@@ -489,3 +489,7 @@ func hitView(*mygo.Window, float64, float64) string { return "" }
 func pointerOnContent(w *mygo.Window, x, y float64) {
 	fake(func() bool { return linux.TestMoveSurfacePointer(w.NativeHandle(), x, y) })
 }
+
+// comeForward does nothing: only macOS's backend keeps the app behind
+// another app in front (see hooks_darwin_test.go).
+func comeForward() {}

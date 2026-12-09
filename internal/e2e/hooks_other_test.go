@@ -228,3 +228,7 @@ func pointerOnContent(*mygo.Window, float64, float64) {}
 
 // accessCan reports whether assistive technology can do an action.
 func accessCan(string) bool { return false }
+
+// comeForward does nothing: only macOS's backend keeps the app behind
+// another app in front (see hooks_darwin_test.go).
+func comeForward() {}

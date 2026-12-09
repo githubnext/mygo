@@ -463,8 +463,9 @@ func (b *Backend) activateShowing() {
 }
 
 // inFront tells that what the app shows may come in front: it is the
-// front app, or it launched there (mayFront).
-func (b *Backend) inFront() bool { return b.mayFront || b.frontmost() }
+// front app, or it launched there (mayFront), or it doesn't stay behind
+// (staysBehind).
+func (b *Backend) inFront() bool { return !staysBehind || b.mayFront || b.frontmost() }
 
 // inBundle tells that the app runs from an app bundle, which Launch
 // Services launched, rather than as a plain executable.
