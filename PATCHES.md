@@ -1,68 +1,170 @@
-# Hive MyGo Fork Patches
+# Hive MyGo Fork Patches (1.0)
 
-This repository (`github.com/githubnext/mygo`) is Hive's fork of [`github.com/egoist/mygo`](https://github.com/egoist/mygo).
+This repository (`github.com/githubnext/mygo`) is Hive's fork of
+[`github.com/egoist/mygo`](https://github.com/egoist/mygo).
 
-- **Upstream base:** `e577a4d76f94326295a74b8d543c10faebe784f0` (`fix(website): keep workers.dev preview URLs on with custom domains`, `v0.11.1` + 36 commits; rebased from `cbcc8976fabb`, +205 upstream commits)
-- **`upstream` branch:** tracks `github.com/egoist/mygo` `main` at `e577a4d76f94326295a74b8d543c10faebe784f0`
-- **`main` branch:** `upstream` + 46 active Hive patches (plus test/API-table upkeep commit)
+- **Upstream 1.0 base:** `v1.0.0-beta.4` (`12323e49`, `v1.0.0-beta.8` merge pending).
+- **0.x patch stack ended at:** `ebea6a01` (`ebea6a013553754c432c480e4a3a267f0c331c1a`, upstream 0.x base `e577a4d7`). The 0.x root write-ups `ISSUE-47-reduce-motion-override.md` and `ISSUE-48-terminal-repaint-only.md` were dropped when `main` moved to 1.0 (they remain in history at `ebea6a01`; #47 is redesigned on 1.0 and tracked upstream in #2949, and #48 is moot on 1.0).
+- **Trial branch:** `mygo-v1-trial` (tip `790e2fef`) was merged into `main` and is now retired. Detailed patch triage and benchmarks are in [docs/proposals/mygo-1.0-trial.md](docs/proposals/mygo-1.0-trial.md).
 
-## Dropped / Superseded Patches
+## 0.x Patch Stack Status on 1.0
 
-| Patch | Title | Reason Dropped |
-|---|---|---|
-| `#3` | `sfsymbols-mask.patch` | Superseded upstream prior to fork extraction. |
-| `#32` | `zindex-once` ("Register ZIndex paint hooks with sync.Once") | Fixed upstream in [`ed285c3f`](https://github.com/egoist/mygo/commit/ed285c3f) (PR `#2436`, "ui: keep parallel Testers' ZIndex from racing on the package's z-ordering"). |
+Every patch from the 0.x `PATCHES.md` (#1–#48 plus upkeep `ee87a456`):
 
-## Active Patches
+| # | Status | 1.0 Commit(s) | 0.x Commit | Summary |
+|---|---|---|---|---|
+| 1 | **ported** | `8fef8a00` | `1114a2e4` | macOS: stay in the background when launched there |
+| 2 | **ported** | `2dae7df8`, `53085053` | `64ea5f73` | macOS: nothing the app does by itself brings it forward (`53085053` adds `!ios` tag) |
+| 3 | **dropped** | — | — | `sfsymbols-mask.patch`: superseded upstream prior to fork extraction |
+| 4 | **ported** | `beaaacd5`, `189ba01f` | `cf3ed83c` | macOS: prewarm GPU pipelines as the program starts (`ui.PrewarmGPU`; `189ba01f` updates `uiapi.go`) |
+| 5 | **ported** | `923c72b0` | `971503f7` | Secrets that never show UI (`Secrets.NoUI`) |
+| 6 | **redesigned** | `ccf0c156`, `4422aa11` | `a9a2fe6a` | Markdown: find in a view's text (`Options.Find` as `func() Find`, `Matches`, `TextMatches`, `ViewElement.Matches`) |
+| 7 | **ported** / **moot** | `51fb109f` | `1a80b990` | Terminal half (`Terminal.DropFiles`) ported; Tester half moot (1.0 has `Tester.DragData`/`DropData`) |
+| 8 | **ported** | `a40e61ec` | `29be65d6` | Markdown: a code block's copy button is an icon |
+| 9 | **ported** | `3ace52cd` | `a08c371d` + `61eed3e0` | Diffs: find highlights in both texts and collapsed lines (`OldBackgrounds`, `NewBackgrounds`, `CollapsedLines`) |
+| 10 | **moot** | — | `b228ce56` | `FitContent` editors out of view build no blocks (1.0 `Element.Shown`, no per-frame build) |
+| 11 | **dropped** | — | `a0bf66a8` | Incremental rewrap for edits in long soft-wrapped lines (no Hive caller) |
+| 12 | **ported** | `6b436811`, `cd446d9a`, `99c6e50a` | `629fd37e` | Lock touchpad scroll gestures to their starting axis |
+| 13 | **moot** | — | `9cafb840` | `Tester` rasterizes frames lazily (in 1.0 `Image()` draws on demand) |
+| 14 | **redesigned** | `1b4ffcd8` | `6987469b` | Automation settle does not wait on endless loops (`FrameLoop.endless`, `FramePending`) |
+| 15 | **ported** | `5636e22d` | `7b1c5fbc` | `MYGO_REDUCE_MOTION=1` enables `ReduceMotion` without changing OS settings |
+| 16 | **ported** | `a94bc0dd` | `e2c30555` | Run `mygo-automation` commands in-process via `plugins/automation/cli` |
+| 17 | **redesigned** | `81bb1519` | `2ace9da6` | Keys typed before the frame reach the field `AutoFocus` focuses |
+| 18 | **moot** | — | `b3a180fd` | Commit pending text edits before a window closes (1.0 commits edits immediately) |
+| 19 | **redesigned** | `2277dc48` | `37feba71` | `Window.CaptureSettled`, `ui.Context.Capturing() Reader[bool]`, `Tester.CaptureSettled` |
+| 20 | **ported** | `cbffa1b1` | `37381567` | End file drag when a data target handles the drag |
+| 21 | **ported** | `bc84cd63` | `696b3dbc` | Add `Window.ShowWindowButtons(minimize, zoom)` |
+| 22 | **moot** | — | `e011b9a9` | Automation settle ignores deferred frames in covered windows (in 1.0) |
+| 23 | **ported** | `d4f6aaab` | `c6572410` | Preserve `MYGO_RELAUNCH_ENV` variables across macOS relaunches |
+| 24 | **redesigned** | `399d8366`, `f1833c6c`, `fbefb4b9` | `0e7d581f` | Anchored layers keep clear of window title bar controls (`f1833c6c`/`fbefb4b9`: macOS test) |
+| 25 | **ported** / **redesigned** | `ea316b7d`, `3e3bb8fb` | `13ccbbc3` | `Window.PopupMenuOpen` ported (`ea316b7d`); `ui.Context.PopupShown() Reader[bool]` redesigned (`3e3bb8fb`) |
+| 26 | **ported** | `7e55c455` | `c8389d65` | Render `ui.MenuItem.Trailing` in macOS native menus |
+| 27 | **ported** | `b2986a9d` | `1328515b` | Insert newline on `Alt+Enter` in multi-line text areas |
+| 28 | **ported** | `e2bf15a3` | `98f0cbef` | Add `close-window` and `reopen` commands to automation |
+| 29 | **ported** | `3a5b00e9` | `5f819666` | Do not autolink email-like file path segments in Markdown |
+| 30 | **still to redesign** | — | `3ff65125` | Wrap wide Markdown table columns to fit the view width |
+| 31 | **ported** | `790bade5` | `87b4aac3` | Route automation input to embedded `WKWebView` on macOS |
+| 32 | **dropped** | — | — | `zindex-once`: fixed upstream in `ed285c3f` (PR `#2436`) |
+| 33 | **ported** | `e66ba47a` | `f44bb0bc` | Expose `QuitEvent.Relaunch` on quit listeners |
+| 34 | **ported** | `e0ef75ab` | `74678562` | Add `PageOptions.Untrusted` to disable file URL cross-access |
+| 35 | **ported** | `a8775831`, `09168446` | `43d387bf` + `f2e3ffc8` | Verify extracted update bundle version is newer than running app (`09168446`: `!js` tag on test) |
+| 36 | **ported** | `7cc7a18f` | `16efcc60` | Route automation keys through AppKit under `MYGO_AUTOMATION_NATIVE_KEYS=1` |
+| 37 | **ported** | `cf26e5cb` | `68470bc5` | Expose `IsBackground()` for apps launched in the background |
+| 38 | **ported** | `ab5b1ebd` | `c6c04f5a` | Add `-compile-only` and `-binary` flags to `mygo build` |
+| 39 | **still to redesign** | — | `72a746a9` | Yield `Cmd+Z`/`Shift+Cmd+Z` when text field has empty undo history |
+| 40 | **ported** | `0b59b2fd`, `0e997bbf` | `646a72bb` | Draw covered windows under `MYGO_DRAW_COVERED=1` (`0e997bbf`: macOS animation test) |
+| 41 | **ported** | `9d0812bf` | `fef78d21` | Load Metal symbols before pushing autorelease pool in `Prewarm` |
+| 42 | **dropped** | — | `dadfc7bb` | `Element.ScrollFreely`: no Hive caller |
+| 43 | **still to redesign** | — | `e1135e3a` | Prevent rapid tooltip flashing across adjacent element edges |
+| 44 | **ported** | `b6d47ec5` | `fe851475` | Add `WebView.Unfocus` to return keyboard focus to window content |
+| 45 | **ported** | `d9bfaad9` | `29d88b63` | Use timer path instead of display link under `MYGO_DRAW_COVERED=1` |
+| 46 | **moot** | — | `19dfb52f` | Eliminate per-frame allocations in `GlyphRun`, Markdown (per-frame rebuild and `GlyphRun` callers gone in 1.0) |
+| 47 | **redesigned** | `e7400e09`, `f7bd22c5`, `7b7750f1`, `119aa7e7` | `2b08155b` | App-wide reduced motion (`ui.SetReduceMotion`) through the existing window list |
+| 48 | **moot** | — | `3cb10388` | Terminal output repaints without building the window (1.0 invalidates rows directly) |
+| upkeep | **moot** | — | `ee87a456` | 0.x test/API-table upkeep (test files gone; 1.0's `uiapi.go` is generated) |
 
-| # | Commit | Summary |
-|---|---|---|
-| 1 | `1114a2e4` | macOS: stay in the background when launched there |
-| 2 | `64ea5f73` | macOS: nothing the app does by itself brings it forward |
-| 4 | `cf3ed83c` | macOS: prewarm GPU pipelines as the program starts (`ui.PrewarmGPU`) |
-| 5 | `971503f7` | Secrets that never show UI (`Secrets.NoUI`) |
-| 6 | `a9a2fe6a` | Markdown: find in a view's text (`Options.Find`, `Matches`, `TextMatches`) |
-| 7 | `1a80b990` | Drops from other apps: `Terminal.DropFiles` and `Tester.DragDataOver`/`DropData` |
-| 8 | `29be65d6` | Markdown: a code block's copy button is an icon |
-| 9 | `a08c371d` + `61eed3e0` | Diffs: find highlights in both texts and collapsed lines (`OldBackgrounds`, `NewBackgrounds`, `CollapsedLines`) |
-| 10 | `b228ce56` | Editors with `FitContent` out of view build no blocks |
-| 11 | `a0bf66a8` | Incremental rewrap for edits in long soft-wrapped lines |
-| 12 | `629fd37e` | Lock touchpad scroll gestures to their starting axis |
-| 13 | `9cafb840` | `Tester` rasterizes frames lazily when pixels are read |
-| 14 | `6987469b` | Automation settle does not wait on endless loops |
-| 15 | `7b1c5fbc` | `MYGO_REDUCE_MOTION=1` enables `ReduceMotion` without changing OS settings |
-| 16 | `e2c30555` | Run `mygo-automation` commands in-process via `plugins/automation/cli` |
-| 17 | `2ace9da6` | Build pending frame before handling key/text input |
-| 18 | `b3a180fd` | Commit pending text edits before a window closes |
-| 19 | `37feba71` | Add `Window.CaptureSettled` and `Context.Capturing` |
-| 20 | `37381567` | End file drag when a data target handles the drag |
-| 21 | `696b3dbc` | Add `Window.ShowWindowButtons(minimize, zoom)` |
-| 22 | `e011b9a9` | Automation settle ignores deferred frames in covered windows |
-| 23 | `c6572410` | Preserve `MYGO_RELAUNCH_ENV` variables across macOS relaunches |
-| 24 | `0e7d581f` | Keep `AttachTo` elements clear of window title bar controls |
-| 25 | `13ccbbc3` | Report open popups via `Context.PopupShown` and `Window.PopupMenuOpen` |
-| 26 | `c8389d65` | Render `ui.MenuItem.Trailing` in macOS native menus |
-| 27 | `1328515b` | Insert newline on `Alt+Enter` in multi-line text areas |
-| 28 | `98f0cbef` | Add `close-window` and `reopen` commands to automation |
-| 29 | `5f819666` | Do not autolink email-like file path segments in Markdown |
-| 30 | `3ff65125` | Wrap wide Markdown table columns to fit the view width |
-| 31 | `87b4aac3` | Route automation input to embedded `WKWebView` on macOS |
-| 33 | `f44bb0bc` | Expose `QuitEvent.Relaunch` on quit listeners |
-| 34 | `74678562` | Add `PageOptions.Untrusted` to disable file URL cross-access |
-| 35 | `43d387bf` | Verify extracted update bundle version is newer than running app |
-| 36 | `16efcc60` | Route automation keys through AppKit under `MYGO_AUTOMATION_NATIVE_KEYS=1` |
-| 37 | `68470bc5` | Expose `IsBackground()` for apps launched in the background |
-| 38 | `c6c04f5a` | Add `-compile-only` and `-binary` flags to `mygo build` |
-| 39 | `72a746a9` | Yield `Cmd+Z`/`Shift+Cmd+Z` when text field has empty undo history |
-| 40 | `646a72bb` | Draw covered windows under `MYGO_DRAW_COVERED=1` |
-| 41 | `fef78d21` | Load Metal symbols before pushing autorelease pool in `Prewarm` |
-| 42 | `dadfc7bb` | Add `Element.ScrollFreely` to opt handlers out of scroll axis lock |
-| 43 | `e1135e3a` | Prevent rapid tooltip flashing across adjacent element edges |
-| 44 | `fe851475` | Add `WebView.Unfocus` to return keyboard focus to window content |
-| 45 | `29d88b63` | Use timer path instead of display link under `MYGO_DRAW_COVERED=1` |
-| 46 | `19dfb52f` | Eliminate per-frame allocations in `GlyphRun`, `inlineText`, `coreLink`, and Markdown views |
-| 47 | `2b08155b` | `ui.SetReduceMotion`: an app's own Reduce motion setting over the desktop's ([ISSUE-47](ISSUE-47-reduce-motion-override.md)) |
-| 48 | `3cb10388` | Terminal output repaints the terminal without building the window (`Services.Repaint`, `Painter.Repaintable`) ([ISSUE-48](ISSUE-48-terminal-repaint-only.md)) |
+## Redesigned for 1.0
 
-Upkeep commit:
-- `ee87a456`: Update upstream tests (`ui/layoutcache_test.go`, `ui/tooltip_test.go`) and `internal/uimigrate/uiapi.go` for Hive patches.
+| # | Commit | 0.x commit | Summary |
+|---|---|---|---|
+| 6 | `ccf0c156`, `4422aa11` | `a9a2fe6a` | Markdown: find in a view's text (`Options.Find`, `Matches`, `TextMatches`, `ViewElement.Matches`) |
+| 14 | `1b4ffcd8` | `6987469b` | Automation's settle doesn't wait on loops that never end (`FrameLoop` endless, `FramePending`) |
+| 17 | `81bb1519` | `2ace9da6` | Keys typed before the frame reach the field `AutoFocus` focuses |
+| 19 | `2277dc48` | `37feba71` | `Window.CaptureSettled`, `ui.Context.Capturing() Reader[bool]`, `Tester.CaptureSettled` |
+| 24 | `399d8366` | `0e7d581f` | Anchored layers (popovers, tooltips, menus, selects, `ui.AttachTo`) keep clear of the title bar's controls |
+| 25 | `3e3bb8fb` | `13ccbbc3` | `ui.Context.PopupShown() Reader[bool]` (the Window half, `PopupMenuOpen`, is `ea316b7d`) |
+| 47 | `e7400e09`, `f7bd22c5`, `7b7750f1`, `119aa7e7` | `2b08155b` | App-wide reduced motion through the existing window list |
+
+### #6: what changed from 0.x
+
+- `Options.Find` was a `*Find` the view read on every build; it is now a
+  `func() Find`, read once as the view is made and then followed in a
+  binding. Views sharing `Options` can still be given their own as they
+  are made.
+- `Find` (`Query`, `Selected`, `Reveal`), `TextMatches(text, query)`,
+  `Matches(src, ext, query)` and `Theme.Found`/`FoundSelected` are
+  unchanged.
+- New: `ViewElement.Matches() ui.Reader[int]`, the count a view
+  highlights.
+- Reveal scrolls the selected match's text (or code chunk) to the center,
+  with `ScrollIntoViewOptions{Align: style.Center}`.
+
+### #14: what changed from 0.x
+
+- Still needed on 1.0. `TestAutomationSettlesWithEndlessLoops` fails
+  without it for a `ui.Loop` with motion on, for a `NonMotion` pulse
+  (`Keyframes` with `RepeatForever`) with Reduce Motion on or off, and for
+  a `Timeline` repeating for ever. Only a plain `ui.Loop` under Reduce
+  Motion (`MYGO_REDUCE_MOTION=1`) already settled, because 1.0's Loop rests
+  there.
+- 0.x flagged frames asked for by `Element.Loop`. 1.0 has no per-frame
+  build, so the flag is on the frame loop: `FrameLoop.endless`, set by an
+  `Animated` playing `RepeatForever` keyframes and by a `Timeline`
+  repeating forwards for ever. A frame asked for only by endless loops is
+  marked `engine.endless`, which any other wake clears. `FramePending`
+  and `Settle` ignore it. The loops still get their frames.
+- No API. Hive changes nothing.
+
+### #19: what changed from 0.x
+
+- `mygo.Window.CaptureSettled() ([]byte, error)` is unchanged.
+- `ui.Context.Capturing` was a `bool` read while a frame was built. It is
+  now `Capturing() ui.Reader[bool]`, true only while the capture's frame
+  is made. Views bind it: `.Hidden(c.Capturing().Get)`. With `Hidden`, the
+  element comes back at once after the capture. A `Show` would remake it
+  and play its Enter.
+- The capture's frame: the hover is cleared (and `rehover` keeps it
+  cleared during the frame), tips are hidden (the keyboard focus's tip
+  too), `DisableAnimations` is on, and motion tracks finish, so elements
+  that are leaving are gone. Endless loops keep going. Afterwards, the
+  hover and what the view hid come back at once (also under
+  `DisableAnimations`), and the window draws its next frame. `OnHover`
+  hears the pointer leave and come back.
+- New: `ui.Tester.CaptureSettled() *image.RGBA`.
+
+### #24: what changed from 0.x
+
+- 0.x did it in `attachedAt`, which 1.0 removed. 1.0 does it in
+  `engine.layoutLayer` for every anchored layer, so it covers popovers,
+  tooltips, menus drawn in the window, selects' options, combo boxes and
+  `ui.AttachTo`. Fill layers and menus at a point (context menus) stay
+  where they are.
+- The controls' rooms come from `TitleBar` (`Left`/`Right`, `Bottom` or
+  `Height`), padded by the placement's `EdgeMargin` (4 by default; 0.x used
+  `windowMargin`). A panel that overlaps them first tries the other side
+  of its anchor, which updates `AttachedPlacement`. Otherwise it moves
+  below the controls or past them, whichever is the smaller move.
+- No API. Hive's callers move to 1.0's `ui.AttachTo(target, Placement,
+  fn)` as part of the port.
+- A title-bar change that doesn't also resize the window or lay something
+  out (for example `ShowWindowButtons` while a popover is open) moves the
+  panel only at the next layout.
+
+### #25: what changed from 0.x
+
+- `ui.Context.PopupShown` was a `bool` meaning "this frame built a popup so
+  far". It is now `PopupShown() ui.Reader[bool]`: true while a popover, a
+  menu drawn in the window (and its submenus), a combo box's options or a
+  dialog is open and not hidden with whatever opened it. Tooltips, toasts,
+  preview cards, overlays and `AttachTo` panels don't count. The signal
+  is made the first time a view asks for it. Before that, nothing is
+  counted.
+- Hive reads it with `.Peek()` in its idle check (`ext_theme.go`'s
+  `uiIdle`), or with `.Get()` in a `ui.Effect`/`Watch`.
+
+## New on 1.0
+
+Fixes the trial needed that 0.x has no patch for, each upstreamable on
+its own.
+
+| Commit | Summary |
+|---|---|
+| `752fc6cf` | A virtual list measures its rows at the width it lays them out at (`TestFollowEndDeltaShapesOnce`; upstream [#2995](https://github.com/egoist/mygo/issues/2995), PR #3015 — drop on merge) |
+| `c356e52b` | A web view in a window of native UI takes no keyboard while hidden (a page's autofocus as it loads), `WebView.Focus` of a hidden one waits until it shows, and `Element.Focus`/`AutoFocus` of the content takes the keyboard back from a page (`TestContentWindowWebViewAutofocusKeepsTheKeyboard`) |
+| `2d626784` | `Tester.Click` clicks a row round a label at its middle that gives its click to a control outside it (`LabelledBy`), the same on every platform: before, which of the row and the label it clicked followed where the platform's font put the text (`TestClickRowWhoseMiddleIsALabelOfAnother`) |
+| `53085053` | #2's `internal/darwin/behind.go` is tagged `darwin && !ios`, as the package's other files, for iOS vet |
+
+Tests added on the branch for fork patches whose authors couldn't check
+them on macOS: `TestTitleBarRoomIsTheTrafficLights` (#24's room is
+where AppKit has the traffic lights) and `TestDrawCoveredRunsAnimations`
+(#40: a covered window's animations run under `MYGO_DRAW_COVERED=1`).

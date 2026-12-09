@@ -1,0 +1,114 @@
+goos: linux
+goarch: amd64
+pkg: github.com/egoist/mygo/ui
+cpu: AMD EPYC 9V45 96-Core Processor                
+BenchmarkTrialSame/1000-8      	    1077	   1100370 ns/op	         1.000 builds/op	      4004 built/op	       985.0 culled/op	      4004 elements	      4004 laidout/op	      16 B/op	       1 allocs/op
+BenchmarkTrialSame/1000-8      	    1104	   1089715 ns/op	         1.000 builds/op	      4004 built/op	       985.0 culled/op	      4004 elements	      4004 laidout/op	      16 B/op	       1 allocs/op
+BenchmarkTrialSame/1000-8      	    1082	   1104642 ns/op	         1.000 builds/op	      4004 built/op	       985.0 culled/op	      4004 elements	      4004 laidout/op	      16 B/op	       1 allocs/op
+BenchmarkTrialSame/1000-8      	    1098	   1076814 ns/op	         1.000 builds/op	      4004 built/op	       985.0 culled/op	      4004 elements	      4004 laidout/op	      16 B/op	       1 allocs/op
+BenchmarkTrialSame/1000-8      	    1102	   1081572 ns/op	         1.000 builds/op	      4004 built/op	       985.0 culled/op	      4004 elements	      4004 laidout/op	      16 B/op	       1 allocs/op
+BenchmarkTrialSame/1000-8      	    1108	   1087868 ns/op	         1.000 builds/op	      4004 built/op	       985.0 culled/op	      4004 elements	      4004 laidout/op	      16 B/op	       1 allocs/op
+BenchmarkTrialSame/3000-8      	     135	   8800857 ns/op	         1.000 builds/op	     12004 built/op	      2985 culled/op	     12004 elements	     12004 laidout/op	      16 B/op	       1 allocs/op
+BenchmarkTrialSame/3000-8      	     136	   8731041 ns/op	         1.000 builds/op	     12004 built/op	      2985 culled/op	     12004 elements	     12004 laidout/op	      16 B/op	       1 allocs/op
+BenchmarkTrialSame/3000-8      	     136	   8743877 ns/op	         1.000 builds/op	     12004 built/op	      2985 culled/op	     12004 elements	     12004 laidout/op	      16 B/op	       1 allocs/op
+BenchmarkTrialSame/3000-8      	     135	   8824441 ns/op	         1.000 builds/op	     12004 built/op	      2985 culled/op	     12004 elements	     12004 laidout/op	      16 B/op	       1 allocs/op
+BenchmarkTrialSame/3000-8      	     136	   8753721 ns/op	         1.000 builds/op	     12004 built/op	      2985 culled/op	     12004 elements	     12004 laidout/op	      16 B/op	       1 allocs/op
+BenchmarkTrialSame/3000-8      	     136	   8687475 ns/op	         1.000 builds/op	     12004 built/op	      2985 culled/op	     12004 elements	     12004 laidout/op	      16 B/op	       1 allocs/op
+BenchmarkTrialSame/6000-8      	      58	  20515070 ns/op	         1.000 builds/op	     24004 built/op	      5985 culled/op	     24004 elements	     24004 laidout/op	      16 B/op	       1 allocs/op
+BenchmarkTrialSame/6000-8      	      57	  20477474 ns/op	         1.000 builds/op	     24004 built/op	      5985 culled/op	     24004 elements	     24004 laidout/op	      16 B/op	       1 allocs/op
+BenchmarkTrialSame/6000-8      	      58	  20307798 ns/op	         1.000 builds/op	     24004 built/op	      5985 culled/op	     24004 elements	     24004 laidout/op	      16 B/op	       1 allocs/op
+BenchmarkTrialSame/6000-8      	      58	  20199125 ns/op	         1.000 builds/op	     24004 built/op	      5985 culled/op	     24004 elements	     24004 laidout/op	      16 B/op	       1 allocs/op
+BenchmarkTrialSame/6000-8      	      57	  20279433 ns/op	         1.000 builds/op	     24004 built/op	      5985 culled/op	     24004 elements	     24004 laidout/op	      16 B/op	       1 allocs/op
+BenchmarkTrialSame/6000-8      	      57	  20120822 ns/op	         1.000 builds/op	     24004 built/op	      5985 culled/op	     24004 elements	     24004 laidout/op	      16 B/op	       1 allocs/op
+BenchmarkTrialChange/1000-8    	    1077	   1112991 ns/op	         1.000 builds/op	      4004 built/op	       985.0 culled/op	      4004 elements	      4004 laidout/op	      45 B/op	       2 allocs/op
+BenchmarkTrialChange/1000-8    	    1027	   1166780 ns/op	         1.000 builds/op	      4004 built/op	       985.0 culled/op	      4004 elements	      4004 laidout/op	      34 B/op	       2 allocs/op
+BenchmarkTrialChange/1000-8    	    1040	   1141939 ns/op	         1.000 builds/op	      4004 built/op	       985.0 culled/op	      4004 elements	      4004 laidout/op	      34 B/op	       2 allocs/op
+BenchmarkTrialChange/1000-8    	    1029	   1140277 ns/op	         1.000 builds/op	      4004 built/op	       985.0 culled/op	      4004 elements	      4004 laidout/op	      34 B/op	       2 allocs/op
+BenchmarkTrialChange/1000-8    	    1035	   1138377 ns/op	         1.000 builds/op	      4004 built/op	       985.0 culled/op	      4004 elements	      4004 laidout/op	      34 B/op	       2 allocs/op
+BenchmarkTrialChange/1000-8    	    1045	   1140225 ns/op	         1.000 builds/op	      4004 built/op	       985.0 culled/op	      4004 elements	      4004 laidout/op	      34 B/op	       2 allocs/op
+BenchmarkTrialChange/3000-8    	     138	   8766641 ns/op	         1.000 builds/op	     12004 built/op	      2985 culled/op	     12004 elements	     12004 laidout/op	     136 B/op	       3 allocs/op
+BenchmarkTrialChange/3000-8    	     135	   8836906 ns/op	         1.000 builds/op	     12004 built/op	      2985 culled/op	     12004 elements	     12004 laidout/op	     144 B/op	       3 allocs/op
+BenchmarkTrialChange/3000-8    	     135	   8795084 ns/op	         1.000 builds/op	     12004 built/op	      2985 culled/op	     12004 elements	     12004 laidout/op	     138 B/op	       3 allocs/op
+BenchmarkTrialChange/3000-8    	     138	   8628700 ns/op	         1.000 builds/op	     12004 built/op	      2985 culled/op	     12004 elements	     12004 laidout/op	     136 B/op	       3 allocs/op
+BenchmarkTrialChange/3000-8    	     139	   8584324 ns/op	         1.000 builds/op	     12004 built/op	      2985 culled/op	     12004 elements	     12004 laidout/op	     135 B/op	       3 allocs/op
+BenchmarkTrialChange/3000-8    	     140	   8503339 ns/op	         1.000 builds/op	     12004 built/op	      2985 culled/op	     12004 elements	     12004 laidout/op	     140 B/op	       3 allocs/op
+BenchmarkTrialChange/6000-8    	      56	  20433991 ns/op	         1.000 builds/op	     24004 built/op	      5985 culled/op	     24004 elements	     24004 laidout/op	     289 B/op	       5 allocs/op
+BenchmarkTrialChange/6000-8    	      57	  20780561 ns/op	         1.000 builds/op	     24004 built/op	      5985 culled/op	     24004 elements	     24004 laidout/op	     285 B/op	       5 allocs/op
+BenchmarkTrialChange/6000-8    	      56	  20815332 ns/op	         1.000 builds/op	     24004 built/op	      5985 culled/op	     24004 elements	     24004 laidout/op	     289 B/op	       5 allocs/op
+BenchmarkTrialChange/6000-8    	      56	  21593089 ns/op	         1.000 builds/op	     24004 built/op	      5985 culled/op	     24004 elements	     24004 laidout/op	     296 B/op	       5 allocs/op
+BenchmarkTrialChange/6000-8    	      56	  21059097 ns/op	         1.000 builds/op	     24004 built/op	      5985 culled/op	     24004 elements	     24004 laidout/op	     296 B/op	       5 allocs/op
+BenchmarkTrialChange/6000-8    	      55	  21294640 ns/op	         1.000 builds/op	     24004 built/op	      5985 culled/op	     24004 elements	     24004 laidout/op	     300 B/op	       5 allocs/op
+BenchmarkTrialTypeOverRows/1000-8         	     561	   2149582 ns/op	         2.499 builds/op	     10006 built/op	      1480 culled/op	      4004 elements	      6017 laidout/op	    1193 B/op	      30 allocs/op
+BenchmarkTrialTypeOverRows/1000-8         	     528	   2219452 ns/op	         2.500 builds/op	     10010 built/op	      1481 culled/op	      4004 elements	      6021 laidout/op	    1196 B/op	      30 allocs/op
+BenchmarkTrialTypeOverRows/1000-8         	     543	   2162353 ns/op	         2.499 builds/op	     10006 built/op	      1480 culled/op	      4004 elements	      6017 laidout/op	    1194 B/op	      30 allocs/op
+BenchmarkTrialTypeOverRows/1000-8         	     542	   2184952 ns/op	         2.500 builds/op	     10010 built/op	      1481 culled/op	      4004 elements	      6021 laidout/op	    1194 B/op	      30 allocs/op
+BenchmarkTrialTypeOverRows/1000-8         	     559	   2248326 ns/op	         2.499 builds/op	     10006 built/op	      1480 culled/op	      4004 elements	      6017 laidout/op	    1194 B/op	      30 allocs/op
+BenchmarkTrialTypeOverRows/1000-8         	     528	   2214398 ns/op	         2.500 builds/op	     10010 built/op	      1481 culled/op	      4004 elements	      6021 laidout/op	    1195 B/op	      30 allocs/op
+BenchmarkTrialTypeOverRows/3000-8         	      72	  16568042 ns/op	         2.500 builds/op	     30010 built/op	      4560 culled/op	     12004 elements	     18339 laidout/op	    1211 B/op	      31 allocs/op
+BenchmarkTrialTypeOverRows/3000-8         	      73	  16131975 ns/op	         2.493 builds/op	     29928 built/op	      4539 culled/op	     12004 elements	     18253 laidout/op	    1210 B/op	      31 allocs/op
+BenchmarkTrialTypeOverRows/3000-8         	      72	  16433354 ns/op	         2.500 builds/op	     30010 built/op	      4560 culled/op	     12004 elements	     18339 laidout/op	    1206 B/op	      31 allocs/op
+BenchmarkTrialTypeOverRows/3000-8         	      70	  16575574 ns/op	         2.500 builds/op	     30010 built/op	      4563 culled/op	     12004 elements	     18349 laidout/op	    1211 B/op	      31 allocs/op
+BenchmarkTrialTypeOverRows/3000-8         	      63	  17942048 ns/op	         2.492 builds/op	     29915 built/op	      4549 culled/op	     12004 elements	     18292 laidout/op	    1223 B/op	      31 allocs/op
+BenchmarkTrialTypeOverRows/3000-8         	      69	  16817731 ns/op	         2.493 builds/op	     29923 built/op	      4542 culled/op	     12004 elements	     18267 laidout/op	    1215 B/op	      31 allocs/op
+BenchmarkTrialTypeOverRows/6000-8         	      27	  40921512 ns/op	         2.481 builds/op	     59565 built/op	      9310 culled/op	     24004 elements	     37340 laidout/op	    1291 B/op	      33 allocs/op
+BenchmarkTrialTypeOverRows/6000-8         	      27	  40931572 ns/op	         2.481 builds/op	     59565 built/op	      9310 culled/op	     24004 elements	     37340 laidout/op	    1278 B/op	      33 allocs/op
+BenchmarkTrialTypeOverRows/6000-8         	      27	  40888515 ns/op	         2.481 builds/op	     59565 built/op	      9310 culled/op	     24004 elements	     37340 laidout/op	    1291 B/op	      33 allocs/op
+BenchmarkTrialTypeOverRows/6000-8         	      27	  40757836 ns/op	         2.481 builds/op	     59565 built/op	      9310 culled/op	     24004 elements	     37340 laidout/op	    1291 B/op	      33 allocs/op
+BenchmarkTrialTypeOverRows/6000-8         	      27	  40663907 ns/op	         2.481 builds/op	     59565 built/op	      9310 culled/op	     24004 elements	     37340 laidout/op	    1265 B/op	      33 allocs/op
+BenchmarkTrialTypeOverRows/6000-8         	      28	  40738862 ns/op	         2.500 builds/op	     60010 built/op	      9405 culled/op	     24004 elements	     37721 laidout/op	    1271 B/op	      32 allocs/op
+BenchmarkTrialStreamAppend/1000-8         	     900	   2722625 ns/op	         1.000 builds/op	      7604 built/op	      1436 culled/op	      7604 elements	      5806 laidout/op	   27955 B/op	     106 allocs/op
+BenchmarkTrialStreamAppend/1000-8         	     844	   2601449 ns/op	         1.000 builds/op	      7380 built/op	      1408 culled/op	      7380 elements	      5694 laidout/op	   28041 B/op	     106 allocs/op
+BenchmarkTrialStreamAppend/1000-8         	     864	   2573161 ns/op	         1.000 builds/op	      7460 built/op	      1418 culled/op	      7460 elements	      5734 laidout/op	   28035 B/op	     106 allocs/op
+BenchmarkTrialStreamAppend/1000-8         	     902	   2695253 ns/op	         1.000 builds/op	      7612 built/op	      1436 culled/op	      7612 elements	      5810 laidout/op	   27932 B/op	     106 allocs/op
+BenchmarkTrialStreamAppend/1000-8         	     900	   2683280 ns/op	         1.000 builds/op	      7604 built/op	      1436 culled/op	      7604 elements	      5806 laidout/op	   27954 B/op	     106 allocs/op
+BenchmarkTrialStreamAppend/1000-8         	     891	   2628014 ns/op	         1.000 builds/op	      7568 built/op	      1431 culled/op	      7568 elements	      5788 laidout/op	   27983 B/op	     106 allocs/op
+BenchmarkTrialStreamAppend/3000-8         	     120	   9897620 ns/op	         1.000 builds/op	     12484 built/op	      3046 culled/op	     12484 elements	     12246 laidout/op	   26627 B/op	     106 allocs/op
+BenchmarkTrialStreamAppend/3000-8         	     128	   9357611 ns/op	         1.000 builds/op	     12516 built/op	      3050 culled/op	     12516 elements	     12262 laidout/op	   26584 B/op	     106 allocs/op
+BenchmarkTrialStreamAppend/3000-8         	     128	   9300602 ns/op	         1.000 builds/op	     12516 built/op	      3050 culled/op	     12516 elements	     12262 laidout/op	   26591 B/op	     106 allocs/op
+BenchmarkTrialStreamAppend/3000-8         	     130	   9242360 ns/op	         1.000 builds/op	     12524 built/op	      3050 culled/op	     12524 elements	     12266 laidout/op	   26438 B/op	     106 allocs/op
+BenchmarkTrialStreamAppend/3000-8         	     129	   9318106 ns/op	         1.000 builds/op	     12520 built/op	      3050 culled/op	     12520 elements	     12264 laidout/op	   26512 B/op	     106 allocs/op
+BenchmarkTrialStreamAppend/3000-8         	     129	   9278418 ns/op	         1.000 builds/op	     12520 built/op	      3050 culled/op	     12520 elements	     12264 laidout/op	   26515 B/op	     106 allocs/op
+BenchmarkTrialStreamAppend/6000-8         	      55	  21186898 ns/op	         1.000 builds/op	     24224 built/op	      6013 culled/op	     24224 elements	     24116 laidout/op	   24587 B/op	     106 allocs/op
+BenchmarkTrialStreamAppend/6000-8         	      55	  21063660 ns/op	         1.000 builds/op	     24224 built/op	      6013 culled/op	     24224 elements	     24116 laidout/op	   24581 B/op	     106 allocs/op
+BenchmarkTrialStreamAppend/6000-8         	      56	  21093318 ns/op	         1.000 builds/op	     24228 built/op	      6014 culled/op	     24228 elements	     24118 laidout/op	   25760 B/op	     106 allocs/op
+BenchmarkTrialStreamAppend/6000-8         	      56	  21120773 ns/op	         1.000 builds/op	     24228 built/op	      6014 culled/op	     24228 elements	     24118 laidout/op	   25760 B/op	     106 allocs/op
+BenchmarkTrialStreamAppend/6000-8         	      57	  21265324 ns/op	         1.000 builds/op	     24232 built/op	      6014 culled/op	     24232 elements	     24120 laidout/op	   25592 B/op	     106 allocs/op
+BenchmarkTrialStreamAppend/6000-8         	      56	  20853604 ns/op	         1.000 builds/op	     24228 built/op	      6014 culled/op	     24228 elements	     24118 laidout/op	   25757 B/op	     106 allocs/op
+BenchmarkTrialTextAreaType/1000-8         	    1681	    723314 ns/op	         2.999 laidout/op	  105044 B/op	      80 allocs/op
+BenchmarkTrialTextAreaType/1000-8         	    1600	    728974 ns/op	         3.000 laidout/op	  105048 B/op	      80 allocs/op
+BenchmarkTrialTextAreaType/1000-8         	    1698	    731902 ns/op	         3.000 laidout/op	  105043 B/op	      80 allocs/op
+BenchmarkTrialTextAreaType/1000-8         	    1611	    725160 ns/op	         2.999 laidout/op	  105047 B/op	      80 allocs/op
+BenchmarkTrialTextAreaType/1000-8         	    1653	    744015 ns/op	         2.999 laidout/op	  105042 B/op	      80 allocs/op
+BenchmarkTrialTextAreaType/1000-8         	    1604	    724979 ns/op	         3.000 laidout/op	  105046 B/op	      80 allocs/op
+BenchmarkTrialTextAreaType/10000-8        	    1479	    807849 ns/op	         2.999 laidout/op	  769304 B/op	      80 allocs/op
+BenchmarkTrialTextAreaType/10000-8        	    1424	    807915 ns/op	         3.000 laidout/op	  769311 B/op	      80 allocs/op
+BenchmarkTrialTextAreaType/10000-8        	    1464	    807870 ns/op	         3.000 laidout/op	  769302 B/op	      80 allocs/op
+BenchmarkTrialTextAreaType/10000-8        	    1458	    801067 ns/op	         3.000 laidout/op	  769309 B/op	      80 allocs/op
+BenchmarkTrialTextAreaType/10000-8        	    1482	    795799 ns/op	         3.000 laidout/op	  769306 B/op	      80 allocs/op
+BenchmarkTrialTextAreaType/10000-8        	    1456	    797234 ns/op	         3.000 laidout/op	  769304 B/op	      80 allocs/op
+BenchmarkTrialFollowDelta/1000-8          	    2518	   2232183 ns/op	         1.000 builds/op	         9.000 built/op	         1.952 culled/op	         9.000 elements	        15.35 laidout/op	  909045 B/op	    1264 allocs/op
+BenchmarkTrialFollowDelta/1000-8          	    2655	   2298825 ns/op	         1.000 builds/op	         9.000 built/op	         1.954 culled/op	         9.000 elements	        15.02 laidout/op	  956673 B/op	    1329 allocs/op
+BenchmarkTrialFollowDelta/1000-8          	    2611	   2294998 ns/op	         1.000 builds/op	         9.000 built/op	         1.953 culled/op	         9.000 elements	        15.13 laidout/op	  941422 B/op	    1308 allocs/op
+BenchmarkTrialFollowDelta/1000-8          	    2565	   2252008 ns/op	         1.000 builds/op	         9.000 built/op	         1.952 culled/op	         9.000 elements	        15.24 laidout/op	  925446 B/op	    1286 allocs/op
+BenchmarkTrialFollowDelta/1000-8          	    2566	   2252159 ns/op	         1.000 builds/op	         9.000 built/op	         1.952 culled/op	         9.000 elements	        15.23 laidout/op	  925793 B/op	    1287 allocs/op
+BenchmarkTrialFollowDelta/1000-8          	    2596	   2239523 ns/op	         1.000 builds/op	         9.000 built/op	         1.953 culled/op	         9.000 elements	        15.16 laidout/op	  936226 B/op	    1301 allocs/op
+BenchmarkTrialFollowDelta/3000-8          	    2619	   2271977 ns/op	         1.000 builds/op	         9.000 built/op	         1.953 culled/op	         9.000 elements	        15.11 laidout/op	  944267 B/op	    1312 allocs/op
+BenchmarkTrialFollowDelta/3000-8          	    2604	   2229295 ns/op	         1.000 builds/op	         9.000 built/op	         1.953 culled/op	         9.000 elements	        15.14 laidout/op	  939073 B/op	    1305 allocs/op
+BenchmarkTrialFollowDelta/3000-8          	    2554	   2211145 ns/op	         1.000 builds/op	         9.000 built/op	         1.952 culled/op	         9.000 elements	        15.26 laidout/op	  921683 B/op	    1281 allocs/op
+BenchmarkTrialFollowDelta/3000-8          	    2635	   2270959 ns/op	         1.000 builds/op	         9.000 built/op	         1.954 culled/op	         9.000 elements	        15.07 laidout/op	  949809 B/op	    1319 allocs/op
+BenchmarkTrialFollowDelta/3000-8          	    2506	   2173491 ns/op	         1.000 builds/op	         9.000 built/op	         1.951 culled/op	         9.000 elements	        15.38 laidout/op	  904910 B/op	    1258 allocs/op
+BenchmarkTrialFollowDelta/3000-8          	    2671	   2265026 ns/op	         1.000 builds/op	         9.000 built/op	         1.954 culled/op	         9.000 elements	        14.99 laidout/op	  962310 B/op	    1336 allocs/op
+BenchmarkTrialFollowAppend/1000-8         	   12358	     98022 ns/op	         1.000 builds/op	        55.00 built/op	         1.000 culled/op	        55.00 elements	        55.00 laidout/op	    3703 B/op	      98 allocs/op
+BenchmarkTrialFollowAppend/1000-8         	   12476	     97403 ns/op	         1.000 builds/op	        55.00 built/op	         1.000 culled/op	        55.00 elements	        55.00 laidout/op	    3706 B/op	      98 allocs/op
+BenchmarkTrialFollowAppend/1000-8         	   12169	     99263 ns/op	         1.000 builds/op	        55.00 built/op	         1.000 culled/op	        55.00 elements	        55.00 laidout/op	    3702 B/op	      98 allocs/op
+BenchmarkTrialFollowAppend/1000-8         	   12453	     97768 ns/op	         1.000 builds/op	        55.00 built/op	         1.000 culled/op	        55.00 elements	        55.00 laidout/op	    3705 B/op	      98 allocs/op
+BenchmarkTrialFollowAppend/1000-8         	   12594	     96312 ns/op	         1.000 builds/op	        55.00 built/op	         1.000 culled/op	        55.00 elements	        55.00 laidout/op	    3707 B/op	      98 allocs/op
+BenchmarkTrialFollowAppend/1000-8         	   12597	     96476 ns/op	         1.000 builds/op	        55.00 built/op	         1.000 culled/op	        55.00 elements	        55.00 laidout/op	    3707 B/op	      98 allocs/op
+BenchmarkTrialFollowAppend/3000-8         	   12711	     95593 ns/op	         1.000 builds/op	        55.00 built/op	         1.000 culled/op	        55.00 elements	        55.00 laidout/op	    3722 B/op	      98 allocs/op
+BenchmarkTrialFollowAppend/3000-8         	   12290	     98129 ns/op	         1.000 builds/op	        55.00 built/op	         1.000 culled/op	        55.00 elements	        55.00 laidout/op	    3717 B/op	      98 allocs/op
+BenchmarkTrialFollowAppend/3000-8         	   12525	     96669 ns/op	         1.000 builds/op	        55.00 built/op	         1.000 culled/op	        55.00 elements	        55.00 laidout/op	    3720 B/op	      98 allocs/op
+BenchmarkTrialFollowAppend/3000-8         	   12502	     96892 ns/op	         1.000 builds/op	        55.00 built/op	         1.000 culled/op	        55.00 elements	        55.00 laidout/op	    3720 B/op	      98 allocs/op
+BenchmarkTrialFollowAppend/3000-8         	   12420	     97591 ns/op	         1.000 builds/op	        55.00 built/op	         1.000 culled/op	        55.00 elements	        55.00 laidout/op	    3718 B/op	      98 allocs/op
+BenchmarkTrialFollowAppend/3000-8         	   12630	     96299 ns/op	         1.000 builds/op	        55.00 built/op	         1.000 culled/op	        55.00 elements	        55.00 laidout/op	    3721 B/op	      98 allocs/op
+PASS
+ok  	github.com/egoist/mygo/ui	200.388s

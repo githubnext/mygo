@@ -16,6 +16,9 @@ type Conn struct {
 	Surface platform.Surface
 	// Window is the *mygo.Window.
 	Window any
+	// Menus gives the window's menus: a MenuShortcuts, held as an any so
+	// that only what asserts it, a shortcut recorder, links its method.
+	Menus any
 	// Clipboard is the system clipboard.
 	Clipboard platform.Clipboard
 	// StartDrag moves the window with the pointer, for drag regions;
@@ -78,6 +81,16 @@ type Conn struct {
 	// Post runs fn on the main thread soon, unless the window has closed;
 	// it is safe from any goroutine.
 	Post func(fn func())
+	// Handle runs fn, on the main thread, as the content runs an event
+	// handler: with its context current, untracked, the writes of its
+	// signals batched (Window.Update); the content sets it.
+	Handle func(fn func())
+	// PostMain runs fn on the main thread soon, whatever window shows,
+	// and reports false once the app has quit, which drops it;
+	// IsMainThread reports whether the caller runs on the main thread.
+	// Both are safe from any goroutine.
+	PostMain     func(fn func()) bool
+	IsMainThread func() bool
 	// Ready tells that the content presented its first frame: the window
 	// is ready to show (Window.OnReadyToShow).
 	Ready func()
@@ -120,9 +133,9 @@ type Conn struct {
 	LocaleChanged func()
 	// Capture renders the content as it is now into premultiplied RGBA.
 	Capture func() (width, height int, rgba []byte)
-	// CaptureSettled renders a frame built for the capture as the content
-	// would rest: nothing hovered, no tooltip, every animation at its end
-	// and no copies of elements leaving (Window.CaptureSettled).
+	// CaptureSettled renders a frame made for the capture, the content as
+	// it rests: nothing hovered, no tooltip, what moves at its end, and
+	// what the view hides while capturing (Window.CaptureSettled).
 	CaptureSettled func() (width, height int, rgba []byte)
 	// ToggleDevTools opens or closes the content's inspector, for the
 	// Toggle Developer Tools menu item, when DevTools is set.
@@ -143,3 +156,14 @@ type WebView interface {
 	// window of conn and not destroyed, else nil. Main thread only.
 	SurfaceWebView(conn *Conn) platform.WebView
 }
+
+// MenuShortcuts gives a shortcut recorder the window's menus, to refuse
+// a shortcut one of their items has.
+type MenuShortcuts interface {
+	// Menus returns the window's menu bar and the app's menu, either nil
+	// where it has none, as the backends get them.
+	Menus() (window, app *platform.Menu)
+}
+
+// RefreshPreferences re-reads open windows’ preferences on the main thread.
+var RefreshPreferences func()

@@ -1,0 +1,262 @@
+package ui
+
+// The MyGo 1.0 trial's frame-cost harness, 1.0 side (retained, signals).
+// Copied into ui/ of a 1.0 checkout to run; not committed there.
+// Its twin for 0.x is trial0x_bench_test.go: same fixtures, same steps.
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/egoist/mygo/style"
+)
+
+// trialSizes are rows of liveRows (a row, its label, its button and the
+// button's text) for about 4k, 12k and 24k elements.
+var trialSizes = []int{1000, 3000, 6000}
+
+func trialReport(b *testing.B, t *Tester, before Stats, ops int) {
+	d := diff(t.Stats(), before)
+	d.Moved = t.Stats().Moved - before.Moved
+	per := func(n int) float64 { return float64(n) / float64(ops) }
+	b.ReportMetric(per(d.Frames), "frames/op")
+	b.ReportMetric(per(d.Bindings), "bindings/op")
+	b.ReportMetric(per(d.Made), "made/op")
+	b.ReportMetric(per(d.Measured), "measured/op")
+	b.ReportMetric(per(d.Arranged), "arranged/op")
+	b.ReportMetric(per(d.Shaped), "shaped/op")
+	b.ReportMetric(per(d.Painted), "painted/op")
+	b.ReportMetric(per(d.Reused), "reused/op")
+	b.ReportMetric(per(d.Restyled), "restyled/op")
+}
+
+func trialRows(b *testing.B, n int, step func(t *Tester, v *liveRows, i int)) {
+	v := newLiveRows(n)
+	t := NewTester(v.view, 800, 600)
+	for range 3 {
+		t.Frame()
+	}
+	b.ReportMetric(float64(t.Stats().Made), "elements")
+	before := t.Stats()
+	b.ReportAllocs()
+	b.ResetTimer()
+	i := 0
+	for b.Loop() {
+		step(t, v, i)
+		i++
+	}
+	b.StopTimer()
+	trialReport(b, t, before, i)
+}
+
+func BenchmarkTrialSame(b *testing.B) {
+	for _, n := range trialSizes {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			trialRows(b, n, func(t *Tester, v *liveRows, i int) { t.Frame() })
+		})
+	}
+}
+
+func BenchmarkTrialChange(b *testing.B) {
+	for _, n := range trialSizes {
+		b.Run(fmt.Sprint(n), func(b *testing.B) { trialRows(b, n, changeLabel) })
+	}
+}
+
+// One label of the rows changes, one in view (the fifth).
+func BenchmarkTrialChangeShown(b *testing.B) {
+	for _, n := range trialSizes {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			trialRows(b, n, func(t *Tester, v *liveRows, i int) {
+				v.labels[5].Set(fmt.Sprint("Changed ", i%2))
+				t.Frame()
+			})
+		})
+	}
+}
+
+// A key typed into the text input above the rows (a composer above a
+// long transcript), alternating with Backspace.
+func BenchmarkTrialTypeOverRows(b *testing.B) {
+	for _, n := range trialSizes {
+		b.Run(fmt.Sprint(n), func(b *testing.B) { trialRows(b, n, typeKey) })
+	}
+}
+
+// streamRows is a transcript: rows appended one a frame under a text
+// input, none virtualized, made by a For over a signal of the rows.
+type streamRows struct {
+	rows  *Signal[[]string]
+	query *Signal[string]
+}
+
+func (v *streamRows) view() {
+	Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		TextInput(v.query).Placeholder("Search")
+		ScrollView().Children(func() {
+			For(v.rows, func(s string) string { return s }, func(s string) {
+				Row().Style(style.Gap(8), style.Padding(4, 8)).Children(func() {
+					Text(s).Style(style.Grow(1))
+					Button("Open")
+				})
+			})
+		})
+	})
+}
+
+func BenchmarkTrialStreamAppend(b *testing.B) {
+	for _, n := range trialSizes {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			rows := make([]string, 0, n)
+			for i := range n {
+				rows = append(rows, fmt.Sprintf("Row %d", i))
+			}
+			v := &streamRows{
+				rows:  NewSignalFunc(rows, func(a, b []string) bool { return false }),
+				query: NewSignal(""),
+			}
+			t := NewTester(v.view, 800, 600)
+			for range 3 {
+				t.Frame()
+			}
+			b.ReportMetric(float64(t.Stats().Made), "elements")
+			before := t.Stats()
+			b.ReportAllocs()
+			b.ResetTimer()
+			i := 0
+			for b.Loop() {
+				rows = append(rows, fmt.Sprintf("Streamed %d", i))
+				v.rows.Set(rows)
+				t.Frame()
+				i++
+			}
+			b.StopTimer()
+			trialReport(b, t, before, i)
+		})
+	}
+}
+
+// trialCodeLines is the 0.x harness's codeLines.
+func trialCodeLines(n int) string {
+	var sb strings.Builder
+	for i := range n {
+		fmt.Fprintf(&sb, "\tif err := step%d(ctx, items[%d]); err != nil { return err } // line %d\n", i%97, i%13, i)
+	}
+	return sb.String()
+}
+
+// Typing into a text area of many lines, focused, caret in its first line.
+func BenchmarkTrialTextAreaType(b *testing.B) {
+	for _, n := range []int{1000, 10000} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			s := NewSignal(trialCodeLines(n))
+			t := NewTester(func() {
+				TextArea(s).Style(style.Width(style.Fill), style.Height(style.Fill))
+			}, 1200, 800)
+			t.ClickAt(Point{40, 20})
+			t.Frame()
+			before := t.Stats()
+			b.ReportAllocs()
+			b.ResetTimer()
+			i := 0
+			for b.Loop() {
+				if i%2 == 0 {
+					t.Type("a")
+				} else {
+					t.Key(0, KeyBackspace)
+				}
+				i++
+			}
+			b.StopTimer()
+			trialReport(b, t, before, i)
+		})
+	}
+}
+
+// followRows is a transcript as Hive's 1.0 port makes it: a virtualized
+// List following its end, keyed rows, the last one's text growing as a
+// reply streams in.
+type followRows struct {
+	keys *Signal[[]int]
+	text []*Signal[string]
+}
+
+func newFollowRows(n int) *followRows {
+	v := &followRows{}
+	ids := make([]int, n)
+	for i := range n {
+		ids[i] = i
+		v.text = append(v.text, NewSignal(fmt.Sprintf("Message %d: some words that wrap across the row as a reply does in a transcript", i)))
+	}
+	v.keys = NewSignalFunc(ids, func(a, b []int) bool { return false })
+	return v
+}
+
+func (v *followRows) view() {
+	Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		List(v.keys, func(i int) int { return i }, func(i int, r ListRow) {
+			Text(v.text[i]).Style(style.Padding(4, 8))
+		}).FollowEnd().EstimatedRowHeight(40).Style(style.Grow(1), style.MinHeight(0))
+	})
+}
+
+// v0 is the reply streaming into the last row: 300 words.
+func v0(n int) string { return strings.Repeat("word ", 300) }
+
+func benchFollow(b *testing.B, n int, step func(v *followRows, i int)) {
+	benchFollowFrom(b, n, "", step)
+}
+
+func benchFollowFrom(b *testing.B, n int, last string, step func(v *followRows, i int)) {
+	v := newFollowRows(n)
+	if last != "" {
+		v.text[n-1].Set(last)
+	}
+	t := NewTester(v.view, 800, 600)
+	for range 3 {
+		t.Frame()
+	}
+	before := t.Stats()
+	b.ReportAllocs()
+	b.ResetTimer()
+	i := 0
+	for b.Loop() {
+		step(v, i)
+		t.Frame()
+		i++
+	}
+	b.StopTimer()
+	trialReport(b, t, before, i)
+}
+
+// A delta streamed into the last row.
+func BenchmarkTrialFollowDelta(b *testing.B) {
+	for _, n := range []int{1000, 3000} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			last := v0(n)
+			benchFollowFrom(b, n, last, func(v *followRows, i int) {
+				// A reply of 300 words, a word streaming in and out: the
+				// same length on both sides, however many times it runs.
+				if i%2 == 0 {
+					v.text[len(v.text)-1].Set(last + " word")
+				} else {
+					v.text[len(v.text)-1].Set(last)
+				}
+			})
+		})
+	}
+}
+
+// A row appended at the end.
+func BenchmarkTrialFollowAppend(b *testing.B) {
+	for _, n := range []int{1000, 3000} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			benchFollow(b, n, func(v *followRows, i int) {
+				ids := v.keys.Peek()
+				v.text = append(v.text, NewSignal(fmt.Sprintf("Streamed %d", i)))
+				v.keys.Set(append(ids, len(ids)))
+			})
+		})
+	}
+}

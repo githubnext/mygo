@@ -1,9 +1,10 @@
 package text
 
 import (
-	"encoding/binary"
 	"image"
 	"math"
+	"strconv"
+	"strings"
 )
 
 // JoinsGlyphs reports whether glyphs of a run whose edges share pixels
@@ -62,55 +63,41 @@ func (s *System) GlyphRun(f *Font, ids []uint32, xs []float32, scale float32, sh
 	if len(ids) == 0 || len(ids) != len(xs) {
 		return GlyphImage{}
 	}
-	s.mu.Lock()
-	effShade := f.shadeFor(shade)
-	subpixel := opaque && s.subpixel
-	origin := math.Floor(float64(xs[0]))
-	var stack [256]byte
-	buf := stack[:0]
-	buf = binary.LittleEndian.AppendUint32(buf, uint32(scale*256+0.5))
-	flags := byte(effShade)
-	if subpixel {
-		flags |= 0x80
-	}
-	if s.unhinted(hint) {
-		flags |= 0x40
-	}
-	buf = append(buf, flags)
-	for i, id := range ids {
-		q, _, carry := s.place(f, scale, subpixel, xs[i])
-		buf = binary.LittleEndian.AppendUint32(buf, id)
-		buf = binary.LittleEndian.AppendUint32(buf, uint32(int32(math.Floor(float64(xs[i]))-origin+float64(carry))))
-		buf = append(buf, byte(q))
-	}
-	if fm := s.runs[f]; fm != nil {
-		if e, ok := fm[string(buf)]; ok {
-			e.used = s.frame
-			s.mu.Unlock()
-			return e.GlyphImage
-		}
-	}
-	if fm := s.outRuns[f]; fm != nil {
-		if _, out := fm[string(buf)]; out {
-			s.mu.Unlock()
-			return GlyphImage{}
-		}
-	}
-	key := string(buf)
-	s.mu.Unlock()
-
-	// Cache miss: rasterize individual glyphs outside the lock (s.Glyph locks s.mu).
+	// The glyphs, as placed alone, which the key names.
 	gs := make([]GlyphImage, len(ids))
 	for i, id := range ids {
 		gs[i] = s.Glyph(f, id, scale, xs[i], shade, opaque, hint)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if fm := s.runs[f]; fm != nil {
-		if e, ok := fm[key]; ok {
-			e.used = s.frame
-			return e.GlyphImage
-		}
+	shade = f.shadeFor(shade)
+	subpixel := opaque && s.subpixel
+	origin := math.Floor(float64(xs[0]))
+	var key strings.Builder
+	key.WriteString(strconv.FormatUint(uint64(uint32(scale*256+0.5)), 10))
+	key.WriteByte(byte('0' + shade))
+	if subpixel {
+		key.WriteByte('s')
+	}
+	if s.unhinted(hint) {
+		key.WriteByte('u')
+	}
+	for i, id := range ids {
+		q, _, carry := s.place(f, scale, subpixel, xs[i])
+		key.WriteByte(' ')
+		key.WriteString(strconv.FormatUint(uint64(id), 10))
+		key.WriteByte('@')
+		key.WriteString(strconv.Itoa(int(math.Floor(float64(xs[i])) - origin + float64(carry))))
+		key.WriteByte('+')
+		key.WriteString(strconv.Itoa(q))
+	}
+	rk := runKey{f, key.String()}
+	if e, ok := s.runs[rk]; ok {
+		e.used = s.frame
+		return e.GlyphImage
+	}
+	if _, out := s.outRuns[rk]; out {
+		return GlyphImage{}
 	}
 	b := s.addGlyphs(gs, xs, origin)
 	if b.w <= 0 || b.h <= 0 || b.w > 4096 || b.h > 2048 {
@@ -120,14 +107,9 @@ func (s *System) GlyphRun(f *Font, ids []uint32, xs []float32, scale float32, sh
 	x, y, ok := s.alloc(inColor, b.w, b.h)
 	if !ok {
 		if s.outRuns == nil {
-			s.outRuns = map[*Font]map[string]struct{}{}
+			s.outRuns = map[runKey]struct{}{}
 		}
-		fm := s.outRuns[f]
-		if fm == nil {
-			fm = map[string]struct{}{}
-			s.outRuns[f] = fm
-		}
-		fm[key] = struct{}{}
+		s.outRuns[rk] = struct{}{}
 		return GlyphImage{}
 	}
 	if inColor {
@@ -137,13 +119,13 @@ func (s *System) GlyphRun(f *Font, ids []uint32, xs []float32, scale float32, sh
 	}
 	g := GlyphImage{OK: true, Subpixel: b.subpixel, Thin: f.thin,
 		X: uint16(x), Y: uint16(y), W: uint16(b.w), H: uint16(b.h), Left: float32(b.left), Top: float32(b.top)}
-	fm := s.runs[f]
-	if fm == nil {
-		fm = map[string]*atlasEntry{}
-		s.runs[f] = fm
-	}
-	fm[key] = &atlasEntry{g, s.frame}
+	s.runs[rk] = &atlasEntry{g, s.frame}
 	return g
+}
+
+type runKey struct {
+	font *Font
+	key  string
 }
 
 // addGlyphs adds the coverage of glyphs placed alone, their pens at xs,

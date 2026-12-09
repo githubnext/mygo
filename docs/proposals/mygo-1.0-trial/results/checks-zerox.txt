@@ -1,0 +1,12 @@
+build-linux PASS 18s
+build-darwin PASS 15s
+build-windows PASS 15s
+vet-linux PASS 3s
+vet-darwin PASS 11s
+vet-windows PASS 12s
+vet-noinspector PASS 12s
+vet-wasm PASS 14s
+test FAIL(1) 93s
+e2e-build PASS 1s
+e2e FAIL(1) 89s
+DONE

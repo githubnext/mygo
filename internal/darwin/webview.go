@@ -142,6 +142,10 @@ func (s *surface) PlaceWebViews(views []platform.WebViewPlacement) {
 			if sendBool(v.clip, "isHidden") {
 				send(v.clip, "setHidden:", 0)
 			}
+			if v.focusOnShow {
+				v.focusOnShow = false
+				send(host.win, "makeFirstResponder:", uintptr(v.web))
+			}
 			shown = append(shown, v)
 		}
 		for _, v := range host.webViews {
@@ -367,6 +371,7 @@ func (w *window) TabInto(back bool) {
 // ReleaseKeyboard gives the content the keyboard back when the web view, or
 // a view in it, has it (mygo.WebView.Unfocus).
 func (w *window) ReleaseKeyboard() {
+	w.focusOnShow = false
 	s := w.host.surface
 	if s == nil || w.host.closed || !w.hasKeyboard() {
 		return
@@ -506,6 +511,17 @@ func webViewMethods() []objc.MethodDef {
 		sendSuper(self, "MyGoWebView", cmd, uintptr(ev))
 	}
 	return []objc.MethodDef{
+		// A web view the content doesn't show takes no keyboard: WebKit
+		// makes it the first responder as its page focuses an element
+		// (autofocus, element.focus()), which would take the keys from
+		// the content while nothing of the page shows. Focus waits for
+		// the placement that shows it.
+		method("becomeFirstResponder", func(self id, cmd objc.SEL) bool {
+			if w := theBackend.byWebView[self]; w != nil && w.host != nil && !w.foreign && w.clip != 0 && sendBool(w.clip, "isHidden") {
+				return false
+			}
+			return byte(sendSuper(self, "MyGoWebView", cmd)) != 0
+		}),
 		// An embedded page follows its host window's activation policy.
 		method("acceptsFirstMouse:", func(self id, _ objc.SEL, ev id) bool {
 			w := theBackend.byWebView[self]

@@ -294,11 +294,6 @@ func (t *Terminal) readsClipboard() bool {
 	return t.term != nil && t.term.Mode(vt.ModePasteEvents)
 }
 
-// dropFiles pastes the paths of files dropped on the terminal, as Ghostty
-// does: each quoted for the program's shell, spaces between them, so that
-// a shell takes them as arguments and an agent as files it attaches. A
-// program that reads the clipboard itself (mode 5522) is offered them as a
-// file list too, when the paths make one.
 // DropFiles pastes paths as files dropped on the terminal paste them:
 // each quoted for the shell (or the program) running in it, a space
 // between, with the files themselves for a program that reads the
@@ -306,6 +301,11 @@ func (t *Terminal) readsClipboard() bool {
 // terminal's view.
 func (t *Terminal) DropFiles(paths []string) { t.dropFiles(paths) }
 
+// dropFiles pastes the paths of files dropped on the terminal, as Ghostty
+// does: each quoted for the program's shell, spaces between them, so that
+// a shell takes them as arguments and an agent as files it attaches. A
+// program that reads the clipboard itself (mode 5522) is offered them as a
+// file list too, when the paths make one.
 func (t *Terminal) dropFiles(paths []string) {
 	if len(paths) == 0 {
 		return

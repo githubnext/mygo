@@ -371,8 +371,8 @@ p.HighContrast       // the desktop asks for more contrast
 p.TextScale          // how many times larger text should be; 1 is the usual size
 ```
 
-The accent is 8-bit sRGB with straight alpha; `ui.RGB(p.Accent.R, p.Accent.G, p.Accent.B)`
-makes it a `ui.Color` for drawing of your own.
+The accent is 8-bit sRGB with straight alpha; `style.RGB(p.Accent.R, p.Accent.G, p.Accent.B)`
+makes it a `style.Color` for drawing of your own.
 
 `ReduceMotion` is macOS's Reduce Motion, Windows's animation effects and
 GNOME's animations turned off, and KDE's Instant animation speed (the
@@ -383,6 +383,14 @@ Increase Contrast, Windows's contrast themes and the higher contrast of
 the settings portal (or a HighContrast GTK theme) on Linux. macOS has no
 text scale, so `TextScale` is 1 there. The accent is missing on Linux
 desktops whose settings portal has none, and in browsers.
+
+An app with a Reduce motion setting of its own lays it over the desktop's
+in native UI with `ui.SetReduceMotion`: `ui.ReduceMotionOn` and
+`ui.ReduceMotionOff` override the desktop for every window, open or opened
+later, and `ui.ReduceMotionSystem` (the default) follows it again.
+`Context.Preferences().ReduceMotion` and every animation follow the app's
+choice; `mygo.Theme.Preferences()` still tells the desktop's.
+`MYGO_REDUCE_MOTION=1` wins over both.
 
 `Theme.OnUpdated` fires when the desktop changes any of them, as
 `SetSource` does. Reading them can call out to the desktop (the settings

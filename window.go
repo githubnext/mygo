@@ -269,8 +269,8 @@ type WindowOptions struct {
 	// The view first runs once NewWindow returned, so that it can use the
 	// window NewWindow returns, kept in a variable:
 	//
-	//	a.win = mygo.NewWindow(mygo.WindowOptions{Content: ui.View(func(c *ui.Context) {
-	//		ui.Text(c, a.win.Title())
+	//	a.win = mygo.NewWindow(mygo.WindowOptions{Content: ui.View(func() {
+	//		ui.Text(a.win.Title())
 	//	})})
 	//
 	// Called on the main thread, as in App.WhenReady or an event handler,
@@ -2024,12 +2024,15 @@ func (w *Window) CapturePage() ([]byte, error) {
 }
 
 // CaptureSettled returns a PNG screenshot of the window as it rests, for a
-// report about what it shows (a bug report's picture): for a window
-// showing Content, a frame built for the capture with nothing under the
-// pointer (no hover, no tooltip), every animation at its end, no copies of
-// elements leaving, and what the view leaves out while ui's
-// Context.Capturing reports true. The window's next frame is built anew,
-// with the hover back. A page window's is CapturePage's.
+// picture of what it shows rather than of a passing moment (a bug
+// report's, an agent's look at the app). For a window showing Content it
+// renders a frame made for the capture: nothing under the pointer (no
+// hover, no tooltip), what moves at its end (as ui's
+// Context.DisableAnimations), elements leaving gone, and what the view
+// hides while ui's Context.Capturing reports true. Then the window puts
+// the pointer's hover and what the view hid back, at once, and draws its
+// next frame; what moved stays where the capture put it. A page window's
+// is CapturePage's.
 func (w *Window) CaptureSettled() ([]byte, error) {
 	if w.content {
 		return w.captureContent(true)
@@ -2729,6 +2732,6 @@ func (w *Window) filesDropped(paths []string, x, y int) {
 // PopupMenuOpen reports whether a popup menu the content asked for (a
 // context menu, a select's options) is open, or about to open: the
 // system's menu runs a loop of its own, during which the content's frames
-// may go on. A menu drawn in the window (ui.PopoverMenus) is the frame's
-// (ui.Context.PopupShown). Safe from any goroutine.
+// may go on. A menu drawn in the window (ui.PopoverMenus) is not counted.
+// Safe from any goroutine.
 func (w *Window) PopupMenuOpen() bool { return w != nil && w.popups.Load() > 0 }
