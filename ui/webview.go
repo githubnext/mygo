@@ -207,6 +207,31 @@ func (e *engine) webs() *webViews {
 	return w
 }
 
+// keyboardReleaser is the side of a web view that gives the keyboard back
+// to the window's content when its page has it (mygo.WebView.Unfocus).
+type keyboardReleaser interface{ ReleaseKeyboard() }
+
+// focused gives the content the keyboard back from the window's web views
+// as the app gives the element id the focus (Focus, AutoFocus): the page
+// of one may hold it while the focus is elsewhere in the content (it
+// focused an element of its own as it loaded, or it was clicked and the
+// app moved the focus since), and the keys would go to the page while
+// the element with the focus shows a caret. Focus on a web view's element
+// leaves its page the keyboard.
+func (w *webViews) focused(id nodeID) {
+	e := w.e
+	if x := e.ext[id]; x != nil {
+		if _, ok := x.widget.(*webElem); ok {
+			return
+		}
+	}
+	for _, we := range w.elems {
+		if r, ok := we.native.(keyboardReleaser); ok {
+			r.ReleaseKeyboard()
+		}
+	}
+}
+
 // show makes the element id show v.
 func (w *webViews) show(id nodeID, v NativeWebView) {
 	e := w.e

@@ -7,6 +7,7 @@ import (
 	"image"
 	"math"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -696,6 +697,13 @@ func TestTrafficLightsBox(handle uintptr) (left, top, right, bottom float64) {
 		top, bottom = math.Min(top, height-math.Max(a.Y, b.Y)), math.Max(bottom, height-math.Min(a.Y, b.Y))
 	}
 	return left, top, right, bottom
+}
+
+// TestWebViewHasKeyboard reports whether a web view of the window, or a
+// view in it, is the window's first responder.
+func TestWebViewHasKeyboard(handle uintptr) bool {
+	w := theBackend.byNSWindow[id(handle)]
+	return w != nil && slices.ContainsFunc(w.webViews, (*window).hasKeyboard)
 }
 
 // TestSetWindowAppearance gives a window its own dark or light appearance,

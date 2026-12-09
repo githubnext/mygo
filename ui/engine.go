@@ -1959,6 +1959,10 @@ func (el Element) Focus(options ...FocusOptions) {
 		}
 		moved := e.focused != id
 		e.setFocus(id, true)
+		if w, ok := e.web.(*webViews); ok && e.focused == id {
+			// A page holding the keyboard gives it back.
+			w.focused(id)
+		}
 		if moved && e.focused == id && e.pressed == 0 && (len(options) == 0 || !options[0].PreventScroll) {
 			e.revealFocus = true
 			e.wake()

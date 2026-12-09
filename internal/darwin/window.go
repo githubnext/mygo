@@ -165,6 +165,9 @@ type window struct {
 	pointerIn bool
 	// automationButton holds an automation press on this page until its release (button + 1).
 	automationButton int
+	// focusOnShow says Focus asked for the keyboard while the web view
+	// was hidden: the placement that shows it gives it the keyboard.
+	focusOnShow bool
 	// accessParent is the element of the content showing a web view,
 	// which assistive technology finds its page in.
 	accessParent id
@@ -1488,9 +1491,16 @@ func (w *window) takeKeyWithoutActivating() {
 
 func (w *window) Focus() {
 	if w.host != nil {
-		if !w.closed {
-			send(w.win, "makeFirstResponder:", uintptr(w.web))
+		if w.closed {
+			return
 		}
+		if sendBool(w.clip, "isHidden") {
+			// A hidden web view takes no keyboard (becomeFirstResponder):
+			// it takes it once it shows.
+			w.focusOnShow = true
+			return
+		}
+		send(w.win, "makeFirstResponder:", uintptr(w.web))
 		return
 	}
 	if w.opts.Flyout != nil {
