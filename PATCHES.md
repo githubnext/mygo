@@ -214,6 +214,11 @@ its own.
 | `639ec492` | Attaching native UI no longer links settled capture; the public capture entry point asks for it (#19). |
 | `eb88f393` | Closing a window without a `PopupShown` reader does not link its signal updates (#25). |
 | `7eed3762` | A settled capture stops safely if reacting to `Capturing` closes the window (#19). |
+| `02b58379` | #2 gets a test-only switch (`darwin.TestSetStaysBehind`): MyGo's own GUI tests run without it, as upstream's expect, and `TestStaysBehindAnotherApp` checks #2 itself in a process launched behind |
+| `b854c057` | e2e: an NSAlert shows through its glass child window on macOS 27, whose own panel never says it's visible (`TestDialogFromClick`) — upstreamable |
+| `6da80448`, `bb4e18d2` | Windows: #14's and #20's tests no longer lean on `time.Now()` advancing between frames or on `/tmp/a` being absolute |
+| `99728a2f` | `TestMenuSeparatorStyle` samples the line at its middle: upstream `029d0003`'s hunk, which beta.8 brings — drop on merge |
+| `ea4f3c40`, `a324ecf8` | e2e: a test that leaves a dialog running fails by name and the dialog goes (`watchLeftBehind`); a native flyout's size wait fails without reading a nil page — upstreamable |
 
 Tests added on the branch for fork patches whose authors couldn't check
 them on macOS: `TestTitleBarRoomIsTheTrafficLights` (#24's room is
