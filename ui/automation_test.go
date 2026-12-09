@@ -262,6 +262,15 @@ func TestAutomationSettlesWithEndlessLoops(t *testing.T) {
 			if a.FramePending() {
 				t.Error("pending after the change stopped")
 			}
+			if tl != nil {
+				h.e.frame(h.e.now.Add(100 * time.Millisecond))
+				// The loop is already running; reversing it does not need
+				// to change the current style to make its next frame pending.
+				h.e.handle(tl.Reverse)
+				if !tl.Playing() || !a.FramePending() {
+					t.Fatalf("after reversing: playing %v, pending %v", tl.Playing(), a.FramePending())
+				}
+			}
 		})
 	}
 }

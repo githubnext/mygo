@@ -95,6 +95,15 @@ func (l *FrameLoop) Start() {
 	e.wake()
 }
 
+func (l *FrameLoop) setEndless(endless bool) {
+	if l.endless != endless {
+		l.endless = endless
+		if l.running {
+			l.e.wake()
+		}
+	}
+}
+
 // Stop stops the loop, which runs no more until it starts again.
 func (l *FrameLoop) Stop() {
 	if !l.running {

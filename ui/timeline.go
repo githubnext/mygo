@@ -274,7 +274,7 @@ func (t *Timeline) cue() {
 	} else {
 		// Played forwards for ever, it never ends: its frames are no
 		// change to wait for (FrameLoop.endless).
-		t.loop.endless = t.o.Repeat == RepeatForever && !t.reverse
+		t.loop.setEndless(t.o.Repeat == RepeatForever && !t.reverse)
 		t.loop.Start()
 	}
 }

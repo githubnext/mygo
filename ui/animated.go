@@ -194,7 +194,8 @@ func (x *Animated) Animate(target float32, a Animation) {
 	checkAnimation(a)
 	e := x.e
 	now := e.time()
-	x.seq, x.loop.endless = nil, false
+	x.seq = nil
+	x.loop.setEndless(false)
 	if e.reduceMotion && !a.NonMotion || e.instant {
 		// Less motion, or no animations (DisableAnimations): at once.
 		x.settle(target, now)
@@ -240,7 +241,8 @@ func (x *Animated) Jump(v float32) {
 	} else if x.jumped && dt <= 0 {
 		vel = tr.velocity[0]
 	}
-	x.seq, x.loop.endless = nil, false
+	x.seq = nil
+	x.loop.setEndless(false)
 	tr.jump([]float64{float64(v)}, now)
 	tr.velocity[0] = vel
 	x.jumped = true
@@ -281,12 +283,13 @@ func (x *Animated) Play(frames []Keyframe, options ...KeyframeOptions) {
 	x.jumped = false
 	x.seq = s
 	x.moving(true)
-	x.loop.endless = o.Repeat == RepeatForever
+	x.loop.setEndless(o.Repeat == RepeatForever)
 }
 
 // settle sets the value at v, at rest.
 func (x *Animated) settle(v float32, now time.Time) {
-	x.seq, x.jumped, x.loop.endless = nil, false, false
+	x.seq, x.jumped = nil, false
+	x.loop.setEndless(false)
 	x.tr.jump([]float64{float64(v)}, now)
 	x.set(v)
 	x.moving(false)
