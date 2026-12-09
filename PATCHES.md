@@ -213,6 +213,7 @@ its own.
 | `d1a8f57c` | Native focus can reclaim the keyboard from a retired web view before its placement is removed. |
 | `639ec492` | Attaching native UI no longer links settled capture; the public capture entry point asks for it (#19). |
 | `eb88f393` | Closing a window without a `PopupShown` reader does not link its signal updates (#25). |
+| `7eed3762` | A settled capture stops safely if reacting to `Capturing` closes the window (#19). |
 
 Tests added on the branch for fork patches whose authors couldn't check
 them on macOS: `TestTitleBarRoomIsTheTrafficLights` (#24's room is
