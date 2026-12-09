@@ -273,6 +273,26 @@ func (e *engine) labelClicks(label Element, ctrl Element) {
 		}
 	}
 	e.n(id).flags |= flagClickable
+	st := e.more()
+	if st.labels == nil {
+		st.labels = map[nodeID]labelLink{}
+	}
+	st.labels[id] = labelLink{e.n(id).gen, ctrl}
+}
+
+// labelsOutside reports whether id is a label (LabelledBy) giving its
+// clicks to a control that isn't inside root.
+func (e *engine) labelsOutside(id, root nodeID) bool {
+	st, _ := e.inputs.(*inputState)
+	if st == nil {
+		return false
+	}
+	l, ok := st.labels[id]
+	if !ok || l.gen != e.n(id).gen {
+		return false
+	}
+	c := l.ctrl.node()
+	return c != 0 && !e.inside(c, root)
 }
 
 // LabelledBy has label, a text the view draws as the element's caption,

@@ -355,3 +355,36 @@ func TestTesterFocusedAmongSameNames(t *testing.T) {
 		t.Error("Focused with the focus gone from the field")
 	}
 }
+
+// Of a row button and the text inside it that names it (its Label) and
+// is also the LabelledBy of a switch beside it, Click by that name clicks
+// the row, wherever the layout puts the text: at the row's middle (a
+// short row, or the system's font at its size on macOS) as off it. The
+// text takes clicks of its own (LabelledBy gives them to the switch), so
+// the row's middle could be the text's, which made Click take the text,
+// and flip the switch, on one platform and the row on the other.
+func TestClickRowWhoseMiddleIsALabelOfAnother(t *testing.T) {
+	for _, justify := range []style.Alignment{style.Center, style.Start} {
+		opened := 0
+		on := NewSignal(true)
+		tt := NewTester(func() {
+			Row().Style(style.Width(300), style.Height(40)).Children(func() {
+				var name Element
+				Row().Role(RoleButton).Label("Beta").Focusable().OnClick(func() { opened++ }).
+					Style(style.Grow(1), style.Height(40), style.Justify(justify), style.Align(style.Center)).Children(func() {
+					if justify == style.Start {
+						Box().Style(style.Width(28), style.Height(28), style.NoShrink(true))
+					}
+					name = Text("Beta")
+				})
+				Switch(on, "").LabelledBy(name)
+			})
+		}, 400, 100)
+		if err := tt.Click("Beta"); err != nil {
+			t.Fatalf("justify %v: %v", justify, err)
+		}
+		if opened != 1 || !on.Peek() {
+			t.Errorf("justify %v: Click(\"Beta\") opened the row %d times, the switch is on: %v; want the row, the switch left on", justify, opened, on.Peek())
+		}
+	}
+}

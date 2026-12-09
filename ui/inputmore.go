@@ -48,6 +48,15 @@ type inputState struct {
 	// owners are told, by element, whether the focus is theirs as it
 	// moves (followFocusOwned).
 	owners map[nodeID]func(bool)
+	// labels are the controls the labels of LabelledBy give their clicks
+	// to, by label, for Tester.Click to tell a label from what it is in.
+	labels map[nodeID]labelLink
+}
+
+// labelLink is the control a label (of generation gen) gives its clicks.
+type labelLink struct {
+	gen  uint32
+	ctrl Element
 }
 
 // more returns the window's inputState, made on first use.

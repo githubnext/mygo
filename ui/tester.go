@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"fmt"
 	"image"
 	"runtime"
@@ -487,62 +488,118 @@ func (t *Tester) Find(s string) (Rect, bool) {
 // field, or what is inside one, as a button's text) and that a click at
 // its middle reaches, nothing covering it; else the first that takes no
 // clicks and that nothing taking clicks covers, as a text. So a button
-// is clicked rather than a toast showing the same words. It returns an
-// error, sending nothing, when no element shows s or every one is
-// covered; ClickAt clicks a point whatever is there.
+// is clicked rather than a toast showing the same words. Where a label
+// inside the one that takes clicks has its middle and gives its click to
+// a control outside it (LabelledBy: the name in a row beside a switch),
+// Click clicks it at the point nearest its middle that reaches it, of a
+// grid over its box, as a user clicks round what is in the way: which
+// element is clicked follows from the tree, not from where the
+// platform's fonts put the text. It
+// returns an error, sending nothing, when no element shows s or every
+// one is covered; ClickAt clicks a point whatever is there.
 func (t *Tester) Click(s string) error {
-	id, err := t.clickTarget(s)
+	_, at, err := t.clickTarget(s)
 	if err != nil {
 		return err
 	}
-	t.ClickAt(t.e.windowRect(t.e.shownBox(id)).Center())
+	t.ClickAt(t.e.windowPoint(at))
 	return nil
 }
 
-// clickTarget returns the element Click clicks for s.
-func (t *Tester) clickTarget(s string) (nodeID, error) {
+// clickTarget returns the element Click clicks for s, and where in the
+// content it clicks it.
+func (t *Tester) clickTarget(s string) (nodeID, Point, error) {
 	e := t.e
 	ids := t.findAll(s)
 	if len(ids) == 0 {
-		return 0, fmt.Errorf("ui: no element labeled %q among %q", s, t.Texts())
+		return 0, Point{}, fmt.Errorf("ui: no element labeled %q among %q", s, t.Texts())
 	}
 	var plain nodeID
+	var plainAt Point
 	for _, id := range ids {
 		r := e.shownBox(id)
 		if !t.reachable(r) {
 			continue
 		}
+		mid := r.Center()
 		if taken, own := t.pageTakes(id, r); taken {
 			// A web view takes the press, whatever is over it.
 			if own {
-				return id, nil
+				return id, mid, nil
 			}
 			continue
 		}
-		if _, under := e.hitUnder(r.Center()); under != 0 {
-			if bar, _, _ := e.barAt(under, r.Center()); bar != 0 {
-				// A scroll bar that shows takes the press.
-				continue
-			}
-		}
-		h := e.hit(r.Center())
-		e.hitScroller = 0
-		want, got := e.pressTarget(id), e.pressTarget(h)
-		if e.n(id).kind == kindRun && h != 0 && h == e.paraOf(e.n(id).parent) {
-			// A run of a RichText: its paragraph takes the press, for it.
-			got = want
+		want := e.pressTarget(id)
+		got, bar := t.pressAt(id, want, mid)
+		if bar {
+			// A scroll bar that shows takes the press.
+			continue
 		}
 		if want != 0 && got == want {
-			return id, nil
+			return id, mid, nil
+		}
+		if want != 0 && got != 0 && e.inside(got, want) && e.labelsOutside(got, want) {
+			// A label inside it has its middle, which gives its click to
+			// a control outside it (LabelledBy): it is clicked round it.
+			if at, ok := t.pointReaching(id, want, r); ok {
+				return id, at, nil
+			}
 		}
 		if want == 0 && got == 0 && plain == 0 {
-			plain = id
+			plain, plainAt = id, mid
 		}
 	}
 	if plain != 0 {
-		return plain, nil
+		return plain, plainAt, nil
 	}
-	return 0, fmt.Errorf("ui: no element labeled %q takes a click at its middle: another or a scroll bar covers it, it has no size, or it is outside the window", s)
+	return 0, Point{}, fmt.Errorf("ui: no element labeled %q takes a click at its middle: another or a scroll bar covers it, it has no size, or it is outside the window", s)
+}
+
+// pressAt returns what takes a press at p, a point of the content, as
+// pressTarget has it, for Click of id, which want takes presses for; bar
+// says a scroll bar that shows there takes it.
+func (t *Tester) pressAt(id, want nodeID, p Point) (got nodeID, bar bool) {
+	e := t.e
+	if _, under := e.hitUnder(p); under != 0 {
+		if b, _, _ := e.barAt(under, p); b != 0 {
+			return 0, true
+		}
+	}
+	h := e.hit(p)
+	e.hitScroller = 0
+	got = e.pressTarget(h)
+	if e.n(id).kind == kindRun && h != 0 && h == e.paraOf(e.n(id).parent) {
+		// A run of a RichText: its paragraph takes the press, for it.
+		got = want
+	}
+	return got, false
+}
+
+// clickGrid is how many points across and down pointReaching tries.
+const clickGrid = 8
+
+// pointReaching returns the point of r, id's box, nearest its middle
+// that a click reaches want at, of a grid of clickGrid by clickGrid
+// points over it, in the window; ties go to the higher, then the left.
+func (t *Tester) pointReaching(id, want nodeID, r Rect) (Point, bool) {
+	mid := r.Center()
+	pts := make([]Point, 0, clickGrid*clickGrid)
+	for j := range clickGrid {
+		for i := range clickGrid {
+			p := Point{r.X + r.W*(float32(i)+0.5)/clickGrid, r.Y + r.H*(float32(j)+0.5)/clickGrid}
+			if p.X >= 0 && p.Y >= 0 && p.X < t.e.width && p.Y < t.e.height {
+				pts = append(pts, p)
+			}
+		}
+	}
+	dist := func(p Point) float32 { dx, dy := p.X-mid.X, p.Y-mid.Y; return dx*dx + dy*dy }
+	slices.SortStableFunc(pts, func(a, b Point) int { return cmp.Compare(dist(a), dist(b)) })
+	for _, p := range pts {
+		if got, bar := t.pressAt(id, want, p); !bar && got == want {
+			return p, true
+		}
+	}
+	return Point{}, false
 }
 
 // reachable reports whether the middle of r, a box of the content, is in
@@ -585,7 +642,7 @@ func (t *Tester) rightClickTarget(s string) (nodeID, error) {
 		}
 		switch {
 		case got == 0 && want == 0:
-			if c, err := t.clickTarget(s); err == nil && c == id {
+			if c, _, err := t.clickTarget(s); err == nil && c == id {
 				return id, nil
 			}
 		case got == want:
