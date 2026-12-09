@@ -127,16 +127,17 @@ Every patch from the 0.x `PATCHES.md` (#1–#48 plus upkeep `ee87a456`):
 
 ### #24: what changed from 0.x
 
-- 0.x did it in `attachedAt`, which 1.0 removed. 1.0 does it in
-  `engine.layoutLayer` for every anchored layer, so it covers popovers,
+- 0.x did it in `attachedAt`, which 1.0 removed. 1.0 installs clearance
+  when it opens an anchored layer, so it covers popovers,
   tooltips, menus drawn in the window, selects' options, combo boxes and
   `ui.AttachTo`. Fill layers and menus at a point (context menus) stay
   where they are.
 - The controls' rooms come from `TitleBar` (`Left`/`Right`, `Bottom` or
   `Height`), padded by the placement's `EdgeMargin` (4 by default; 0.x used
   `windowMargin`). A panel that overlaps them first tries the other side
-  of its anchor, which updates `AttachedPlacement`. Otherwise it moves
-  below the controls or past them, whichever is the smaller move.
+  of its anchor, which updates `AttachedPlacement`. Otherwise it takes
+  the smallest in-bounds move that clears both sides, or stays in its
+  original position if no such move fits.
 - No API. Hive's callers move to 1.0's `ui.AttachTo(target, Placement,
   fn)` as part of the port.
 - A title-bar change that doesn't also resize the window or lay something
@@ -203,6 +204,13 @@ its own.
 | `c356e52b` | A web view in a window of native UI takes no keyboard while hidden (a page's autofocus as it loads), `WebView.Focus` of a hidden one waits until it shows, and `Element.Focus`/`AutoFocus` of the content takes the keyboard back from a page (`TestContentWindowWebViewAutofocusKeepsTheKeyboard`) |
 | `2d626784` | `Tester.Click` clicks a row round a label at its middle that gives its click to a control outside it (`LabelledBy`), the same on every platform: before, which of the row and the label it clicked followed where the platform's font put the text (`TestClickRowWhoseMiddleIsALabelOfAnother`) |
 | `53085053` | #2's `internal/darwin/behind.go` is tagged `darwin && !ios`, as the package's other files, for iOS vet |
+| `a983dd4d` | Settled capture flushes capture bindings in event handlers and resets readers created during a capture (#19). |
+| `b6e17827`, `f9a83de6` | Capture in a paint callback uses the last completed frame instead of re-entering the frame (#19). |
+| `71d71f59` | Settling rechecks running loops that switch between endless and finite (#14). |
+| `b8902bf6` | Label click forwarding follows the node's lifetime and is cleared when `OnClick` replaces it. |
+| `9f8d21e4` | Retained `PopupShown` readers reset when the window closes (#25). |
+| `61a1c45c` | Anchored layers stay in bounds and clear both controls' rooms where possible; apps without anchored layers need not link the clearance logic (#24). |
+| `d1a8f57c` | Native focus can reclaim the keyboard from a retired web view before its placement is removed. |
 
 Tests added on the branch for fork patches whose authors couldn't check
 them on macOS: `TestTitleBarRoomIsTheTrafficLights` (#24's room is
