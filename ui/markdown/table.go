@@ -113,14 +113,67 @@ func (st *viewState) measure(p *para, s spanStyle) float32 {
 	return l.Width
 }
 
-// table makes a table: rows of cells as wide as their columns, scrolling
-// sideways when wider than the view.
+// fitColumns narrows the widest columns of widths, which wrap their cells,
+// until together they are avail wide, none below floor (or its natural
+// width, if less). Past that the table scrolls.
+func fitColumns(widths []float32, avail, floor float32) {
+	total := float32(0)
+	for _, w := range widths {
+		total += w
+	}
+	if avail <= 0 || total <= avail {
+		return
+	}
+	lo, hi := floor, floor
+	for _, w := range widths {
+		hi = max(hi, w)
+	}
+	sum := func(l float32) (t float32) {
+		for _, w := range widths {
+			t += min(w, max(l, floor))
+		}
+		return t
+	}
+	for range 24 {
+		mid := (lo + hi) / 2
+		if sum(mid) > avail {
+			hi = mid
+		} else {
+			lo = mid
+		}
+	}
+	for k, w := range widths {
+		widths[k] = min(w, max(lo, floor))
+	}
+}
+
+// table makes a table: rows of cells as wide as their columns, narrowing
+// the widest columns to fit the view width and scrolling sideways past
+// the minimum column width.
 func (st *viewState) table(r *blockRow) {
 	th := &st.th
 	ts := r.tab
 	padX, padY := th.em(th.TableCellPadding[0]), th.em(th.TableCellPadding[1])
 	border := th.TableBorder
-	ui.Column().Style(style.Overflow(style.ScrollX), style.Align(style.Start)).Children(func() {
+	floor := th.em(6)
+	scroll := ui.Column().Style(style.Overflow(style.ScrollX), style.Align(style.Start), style.MinWidth(0))
+	size := scroll.Size()
+	avail := ui.NewMemo(func() float32 { return size.Get().Width - 2 }) // 2: the grid's own border
+	fitted := ui.NewMemoFunc(func() []float32 {
+		w := ts.widths.Get()
+		a := avail.Get()
+		var total float32
+		for _, cw := range w {
+			total += cw
+		}
+		if a <= 0 || total <= a {
+			return w
+		}
+		out := slices.Clone(w)
+		fitColumns(out, a, floor)
+		return out
+	}, slices.Equal)
+	scroll.Children(func() {
 		grid := ui.Column().Style(style.BorderWidth(1), style.BorderColor(border), style.Radius(th.em(0.3)), style.Overflow(style.Clip), style.NoShrink(true)).Role(ui.RoleTable)
 		grid.Children(func() {
 			ui.For(r.kids, rowKey, func(row *blockRow) {
@@ -149,7 +202,7 @@ func (st *viewState) table(r *blockRow) {
 						box := ui.Column().Role(role).Style(style.Dynamic(func() style.Attr {
 							k := cell.number.Get()
 							s := style.Of(style.Padding(padY, padX), style.NoShrink(true))
-							if w := ts.widths.Get(); k < len(w) {
+							if w := fitted.Get(); k < len(w) {
 								s = style.Of(s, style.Width(w[k]))
 							}
 							return s
