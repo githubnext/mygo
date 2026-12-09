@@ -30,8 +30,12 @@ func waitSize(t *testing.T, what string, w *mygo.Window, size func() (int, int),
 }
 
 // pageMeasures returns what a page measures of its viewport and its root
-// element, for a failure to say.
+// element, for a failure to say, and nothing for native UI, which has no
+// page.
 func pageMeasures(w *mygo.Window) any {
+	if w.Page() == nil {
+		return "none (native UI)"
+	}
 	v, err := w.Page().Eval(`(() => { const r = document.documentElement, b = r.getBoundingClientRect(); return {inner: [innerWidth, innerHeight], client: [r.clientWidth, r.clientHeight], scroll: [r.scrollWidth, r.scrollHeight], root: [b.width, b.height], zoom: devicePixelRatio} })()`)
 	if err != nil {
 		return err
