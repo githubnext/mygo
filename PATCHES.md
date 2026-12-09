@@ -102,6 +102,7 @@ its own.
 | Commit | Summary |
 |---|---|
 | `c356e52b` | A web view in a window of native UI takes no keyboard while hidden (a page's autofocus as it loads), `WebView.Focus` of a hidden one waits until it shows, and `Element.Focus`/`AutoFocus` of the content takes the keyboard back from a page (`TestContentWindowWebViewAutofocusKeepsTheKeyboard`) |
+| `2d626784` | `Tester.Click` clicks a row round a label at its middle that gives its click to a control outside it (`LabelledBy`), the same on every platform: before, which of the row and the label it clicked followed where the platform's font put the text (`TestClickRowWhoseMiddleIsALabelOfAnother`) |
 | `53085053` | #2's `internal/darwin/behind.go` is tagged `darwin && !ios`, as the package's other files, for iOS vet |
 
 Tests added on the branch for fork patches whose authors couldn't check
