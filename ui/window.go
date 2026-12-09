@@ -863,14 +863,7 @@ func (h *windowHost) captureSettled() (int, int, []byte) {
 	var w, ht int
 	var pix []byte
 	h.e.captureSettled(time.Now(), func() {
-		s := h.last
-		if s == nil {
-			return
-		}
-		var img raster.Image
-		img.Resize(s.Width, s.Height)
-		raster.Render(&img, s)
-		w, ht, pix = img.W, img.H, img.RGBA()
+		w, ht, pix = h.captureFrame()
 	})
 	return w, ht, pix
 }
