@@ -48,6 +48,9 @@ func TestTitleBarRoomIsTheTrafficLights(t *testing.T) {
 			if !wait.Poll(func() bool {
 				got, left, top, right, bottom := read()
 				why = fmt.Sprintf("TitleBar %+v, the lights at %v,%v to %v,%v", got, left, top, right, bottom)
+				if right <= left || bottom <= top || got.Height <= 0 {
+					return false
+				}
 				if tc.pos != nil && (left != float64(tc.pos.X) || top != float64(tc.pos.Y)) {
 					return false
 				}

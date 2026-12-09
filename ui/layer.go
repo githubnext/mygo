@@ -177,6 +177,9 @@ func (c *Context) pushLayer(l *layer, fn func(root Element)) {
 	if l.anchor != 0 {
 		l.anchorGen = e.n(l.anchor).gen
 	}
+	if l.flags&layerFill == 0 && (l.anchor != 0 || l.at.W > 0 || l.at.H > 0) && e.clearLayerControls == nil {
+		e.clearLayerControls = e.clearOfControls
+	}
 	at := len(e.layers)
 	for l.flags&layerTop == 0 && at > 0 && e.layers[at-1].flags&layerTop != 0 {
 		at--
@@ -466,10 +469,10 @@ func (e *engine) layoutLayer(l *layer) {
 			x = a.X - gap - w
 		}
 	}
-	if l.anchor != 0 || a.W > 0 || a.H > 0 {
+	if e.clearLayerControls != nil && (l.anchor != 0 || a.W > 0 || a.H > 0) {
 		// Not at a point, as a context menu, which opens where it is
 		// asked even under the controls, as the system's menus do.
-		x, y, side = e.clearOfControls(l, a, x, y, w, h, side)
+		x, y, side = e.clearLayerControls(l, a, x, y, w, h, side)
 	}
 	if l.side != side {
 		l.side = side
@@ -529,7 +532,7 @@ func (r Rect) overlaps(o Rect) bool {
 // whichever moves it less. It returns where the panel goes and the side
 // it is on.
 func (e *engine) clearOfControls(l *layer, a Rect, x, y, w, h float32, side Side) (float32, float32, Side) {
-	rooms := e.controls
+	rooms := e.controlsRooms()
 	if rooms[0].W <= 0 && rooms[1].W <= 0 || w <= 0 || h <= 0 {
 		return x, y, side
 	}
@@ -565,22 +568,27 @@ func (e *engine) clearOfControls(l *layer, a Rect, x, y, w, h float32, side Side
 	if clear(ox, oy) && in(ox, oy) {
 		return ox, oy, other
 	}
-	for _, k := range rooms {
+	bestX, bestY, distance := x, y, float32(inf)
+	try := func(nx, ny float32) {
+		d := abs32(nx-x) + abs32(ny-y)
+		if d < distance && in(nx, ny) && clear(nx, ny) {
+			bestX, bestY, distance = nx, ny, d
+		}
+	}
+	for i, k := range rooms {
 		if !(Rect{x, y, w, h}).overlaps(k) {
 			continue
 		}
-		below := k.Y + k.H
+		try(x, k.Y+k.H)
 		beside := k.X + k.W // past the room on the left
-		if k.X > 0 {
+		if i == 1 {
 			beside = k.X - w // before the room on the right
 		}
-		if below-y <= abs32(beside-x) && in(x, below) || !in(beside, y) {
-			y = below
-		} else {
-			x = beside
-		}
+		try(beside, y)
 	}
-	return x, y, side
+	// If neither move fits, leave the panel in the window rather than
+	// pushing it off the edge.
+	return bestX, bestY, side
 }
 
 // flipped reports whether the layout put l's panel on the other side of

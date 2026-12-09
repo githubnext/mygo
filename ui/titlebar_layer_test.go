@@ -36,6 +36,10 @@ func TestAttachedClearOfControls(t *testing.T) {
 		// Below a button at the right, under the window buttons: below
 		// them.
 		{"below, moves below", windows, Rect{356, 0, 40, 28}, Placement{Offset: 2, Align: style.End}, Rect{356, 36, 40, 30}, SideBottom},
+		{"beside either would overlap the other", TitleBar{Left: 195, Right: 175, Bottom: 50}, Rect{150, 0, 30, 20},
+			Placement{Side: SideRight, Offset: 4}, Rect{184, 54, 40, 30}, SideRight},
+		{"neither move fits", TitleBar{Left: 395, Bottom: 285}, Rect{150, 0, 30, 20},
+			Placement{Side: SideRight, Offset: 4}, Rect{184, 4, 40, 30}, SideRight},
 		// Clear of the controls: as asked.
 		{"clear", macOS, Rect{200, 100, 40, 20}, Placement{Side: SideTop, Offset: 6}, Rect{200, 64, 40, 30}, SideTop},
 		{"no title bar", TitleBar{}, Rect{60, 40, 40, 20}, Placement{Side: SideTop, Offset: 6}, Rect{60, 4, 40, 30}, SideTop},

@@ -72,10 +72,8 @@ type engine struct {
 	// Context.WindowActive, WindowHidden and Region, nil until a view
 	// asks (windowstate.go).
 	activeSig, hiddenSig, regionSig any
-	// controls are the rooms the window's controls take over its content,
-	// on the left and on the right, as the layers last laid out
-	// (controlsRooms).
-	controls [2]Rect
+	// clearLayerControls is installed by pushLayer for anchored panels.
+	clearLayerControls func(*layer, Rect, float32, float32, float32, float32, Side) (float32, float32, Side)
 	// capturing is set while a frame is made for a capture of the window
 	// as it rests (captureSettled), and capturingSig is the signal of
 	// Context.Capturing, nil until a view asks (capture.go).
