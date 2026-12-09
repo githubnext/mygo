@@ -911,6 +911,7 @@ func (e *engine) close() {
 	e.layers = nil
 	e.nodes, e.texts, e.tcache, e.ext = nil, nil, nil, nil
 	e.cur, e.prev = &scene.Scene{}, &scene.Scene{}
+	e.updatePopupShown()
 }
 
 // framePath tells how the window drew its last frame, for

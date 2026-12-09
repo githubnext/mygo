@@ -100,3 +100,19 @@ func TestPopupShown(t *testing.T) {
 		t.Errorf("untracked reads: %v", u)
 	}
 }
+
+func TestPopupShownAfterWindowCloses(t *testing.T) {
+	open := NewSignal(true)
+	var shown Reader[bool]
+	tt := NewTester(func() {
+		shown = Current().PopupShown()
+		Dialog(open, func(Element) { Text("Dialog") })
+	}, 300, 200)
+	if !shown.Peek() {
+		t.Fatal("the dialog is not reported open")
+	}
+	tt.e.close()
+	if shown.Peek() {
+		t.Fatal("the closed window still reports an open popup")
+	}
+}

@@ -32,6 +32,10 @@ func (e *engine) popupsChanged(l *layer) {
 	if l.flags&layerPopup == 0 {
 		return
 	}
+	e.updatePopupShown()
+}
+
+func (e *engine) updatePopupShown() {
 	if s, ok := e.popupSig.(*reactive.Signal[bool]); ok {
 		s.Set(e.popupsOpen())
 	}
