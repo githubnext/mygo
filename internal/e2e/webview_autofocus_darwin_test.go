@@ -86,8 +86,9 @@ func TestContentWindowWebViewAutofocusKeepsTheKeyboard(t *testing.T) {
 	v.Page().LoadHTML(autofocusPage, "")
 	loaded(v)
 	if !pageHas() {
-		t.Log("WebKit left the keyboard to the content as the page focused its input")
+		v.Focus()
 	}
+	eventually(t, "the visible web view owning the keyboard before restoring it", pageHas)
 	mygo.RunOnMain(func() { input.Focus() })
 	if pageHas() {
 		t.Fatal("Focus of the composer left the keyboard to the page")

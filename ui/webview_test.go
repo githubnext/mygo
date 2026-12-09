@@ -21,11 +21,12 @@ func (v *testWebView) SurfaceWebView(*surface.Conn) platform.WebView { return v.
 // it, the rest of platform.WebView left out.
 type testNative struct {
 	platform.WebView
-	tabbed, back, closed bool
+	tabbed, back, closed, keyboard bool
 }
 
 func (n *testNative) TabInto(back bool) { n.tabbed, n.back = true, back }
 func (n *testNative) Close()            { n.closed = true }
+func (n *testNative) ReleaseKeyboard()  { n.keyboard = false }
 
 // webPlaced returns where the last frame showed v, if it did.
 func webPlaced(tt *Tester, v *testWebView) (platform.WebViewPlacement, bool) {
@@ -220,6 +221,30 @@ func TestWebViewTab(t *testing.T) {
 	tt.send(platform.SurfaceEvent{Kind: platform.WebViewTabOut, WebView: page.n, Mods: platform.ModShift})
 	if !tt.Focused("Before") {
 		t.Error("Shift+Tab out of the page did not move the focus back")
+	}
+}
+
+func TestFocusTakesKeyboardBeforeRetiredWebViewIsUnplaced(t *testing.T) {
+	page := newTestWebView()
+	show := NewSignal(true)
+	var input *TextInputElement
+	tt := NewTester(func() {
+		Column().Style(fill).Children(func() {
+			input = TextInput(NewSignal(""))
+			Show(show, func() { WebView(page).Style(style.Grow(1)) })
+		})
+	}, 300, 300)
+	if _, ok := webPlaced(tt, page); !ok {
+		t.Fatal("web view is not placed")
+	}
+	page.n.keyboard = true
+	show.Set(false)
+	if _, ok := webPlaced(tt, page); !ok {
+		t.Fatal("the platform already unplaced the web view")
+	}
+	input.Focus()
+	if page.n.keyboard {
+		t.Fatal("the retired but still placed web view kept the keyboard")
 	}
 }
 

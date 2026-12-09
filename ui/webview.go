@@ -230,6 +230,16 @@ func (w *webViews) focused(id nodeID) {
 			r.ReleaseKeyboard()
 		}
 	}
+	// A retired element can still have a visible native view until the
+	// next placement, including when a handler removes it and focuses
+	// an input before that frame.
+	for _, we := range w.shown {
+		if !e.alive(we.id, we.gen) {
+			if r, ok := we.native.(keyboardReleaser); ok {
+				r.ReleaseKeyboard()
+			}
+		}
+	}
 }
 
 // show makes the element id show v.

@@ -373,7 +373,7 @@ func (w *window) TabInto(back bool) {
 func (w *window) ReleaseKeyboard() {
 	w.focusOnShow = false
 	s := w.host.surface
-	if s == nil || w.host.closed || !w.hasKeyboard() {
+	if w.closed || s == nil || w.host.closed || !w.hasKeyboard() {
 		return
 	}
 	send(w.win, "makeFirstResponder:", uintptr(s.view))
