@@ -42,7 +42,7 @@ Every patch from the 0.x `PATCHES.md` (#1–#48 plus upkeep `ee87a456`):
 | 27 | **ported** | `b2986a9d` | `1328515b` | Insert newline on `Alt+Enter` in multi-line text areas |
 | 28 | **ported** | `e2bf15a3` | `98f0cbef` | Add `close-window` and `reopen` commands to automation |
 | 29 | **ported** | `3a5b00e9` | `5f819666` | Do not autolink email-like file path segments in Markdown |
-| 30 | **still to redesign** | — | `3ff65125` | Wrap wide Markdown table columns to fit the view width |
+| 30 | **redesigned** | `1a97c1d3` | `3ff65125` | Wrap wide Markdown table columns to fit the view width |
 | 31 | **ported** | `790bade5` | `87b4aac3` | Route automation input to embedded `WKWebView` on macOS |
 | 32 | **dropped** | — | — | `zindex-once`: fixed upstream in `ed285c3f` (PR `#2436`) |
 | 33 | **ported** | `e66ba47a` | `f44bb0bc` | Expose `QuitEvent.Relaunch` on quit listeners |
@@ -55,7 +55,7 @@ Every patch from the 0.x `PATCHES.md` (#1–#48 plus upkeep `ee87a456`):
 | 40 | **ported** | `0b59b2fd`, `0e997bbf` | `646a72bb` | Draw covered windows under `MYGO_DRAW_COVERED=1` (`0e997bbf`: macOS animation test) |
 | 41 | **ported** | `9d0812bf` | `fef78d21` | Load Metal symbols before pushing autorelease pool in `Prewarm` |
 | 42 | **dropped** | — | `dadfc7bb` | `Element.ScrollFreely`: no Hive caller |
-| 43 | **still to redesign** | — | `e1135e3a` | Prevent rapid tooltip flashing across adjacent element edges |
+| 43 | **redesigned** | `8a683c03` | `e1135e3a` | Prevent rapid tooltip flashing across adjacent element edges |
 | 44 | **ported** | `b6d47ec5` | `fe851475` | Add `WebView.Unfocus` to return keyboard focus to window content |
 | 45 | **ported** | `d9bfaad9` | `29d88b63` | Use timer path instead of display link under `MYGO_DRAW_COVERED=1` |
 | 46 | **moot** | — | `19dfb52f` | Eliminate per-frame allocations in `GlyphRun`, Markdown (per-frame rebuild and `GlyphRun` callers gone in 1.0) |
@@ -73,7 +73,9 @@ Every patch from the 0.x `PATCHES.md` (#1–#48 plus upkeep `ee87a456`):
 | 19 | `2277dc48` | `37feba71` | `Window.CaptureSettled`, `ui.Context.Capturing() Reader[bool]`, `Tester.CaptureSettled` |
 | 24 | `399d8366` | `0e7d581f` | Anchored layers (popovers, tooltips, menus, selects, `ui.AttachTo`) keep clear of the title bar's controls |
 | 25 | `3e3bb8fb` | `13ccbbc3` | `ui.Context.PopupShown() Reader[bool]` (the Window half, `PopupMenuOpen`, is `ea316b7d`) |
+| 30 | `1a97c1d3` | `3ff65125` | Wrap wide Markdown table columns to fit the view width (`Element.Size`, `fitColumns`) |
 | 39 | `39c614ba` | `72a746a9` | Yield `Cmd+Z`/`Shift+Cmd+Z` (and `Ctrl+Y` off macOS) when a text field's undo/redo history is empty |
+| 43 | `8a683c03` | `e1135e3a` | Prevent rapid tooltip flashing across adjacent element edges (`tooltipSwitch`) |
 | 47 | `e7400e09`, `f7bd22c5`, `7b7750f1`, `119aa7e7` | `2b08155b` | App-wide reduced motion through the existing window list |
 
 ### #6: what changed from 0.x
@@ -153,6 +155,18 @@ Every patch from the 0.x `PATCHES.md` (#1–#48 plus upkeep `ee87a456`):
 - Hive reads it with `.Peek()` in its idle check (`ext_theme.go`'s
   `uiIdle`), or with `.Get()` in a `ui.Effect`/`Watch`.
 
+### #30: what changed from 0.x
+
+- 0.x read `scroll.Bounds().W` on every build and requested an
+  `AnimationFrame` to re-run the table builder when the width changed.
+- 1.0 sets `style.MinWidth(0)` on the `ScrollX` column in `table()`,
+  reads its width via `scroll.Size()`, memoizes the available width
+  (`Width - 2` for the grid border) so height-only changes from wrapping
+  do not re-run `fitColumns`, and feeds cells from a `ui.NewMemoFunc`
+  comparing column slices with `slices.Equal`. Columns narrow down to a
+  `6em` floor and scroll horizontally past it.
+- No API change. Hive changes nothing.
+
 ### #39: what changed from 0.x
 
 - On the key path (`textEdit.editKey`), `takeBack` now returns a `bool`
@@ -164,6 +178,18 @@ Every patch from the 0.x `PATCHES.md` (#1–#48 plus upkeep `ee87a456`):
   now fall through to `engine.commandKey` when `*textEdit` declines them,
   enabling and invoking the window's `Cmd+Z` / `Shift+Cmd+Z` shortcuts on
   macOS while keeping them disabled when no shortcut matches.
+- No API change. Hive changes nothing.
+
+### #43: what changed from 0.x
+
+- 0.x held `t.shown` inside `engine.showTooltip` on each frame when
+  `now.Sub(t.hoverSince) < 120ms`.
+- 1.0 keeps the currently shown hover tooltip layer pushed in
+  `tipState.update` and schedules a switch after `tooltipSwitch` (120 ms)
+  when moving directly onto another tipped element or link run. Returning
+  to the shown element before 120 ms cancels the timer without hiding or
+  rebuilding the tooltip layer; keyboard focus and leaving tipped elements
+  still act immediately.
 - No API change. Hive changes nothing.
 
 ## New on 1.0
