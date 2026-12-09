@@ -215,9 +215,9 @@ func (w *Window) contentChanged() {
 	}
 }
 
-// captureContent renders the Content into a PNG image: as it is, or as
-// it rests (settled, CaptureSettled).
-func (w *Window) captureContent(settled bool) ([]byte, error) {
+// captureContent renders the Content into a PNG image. If pick is nil
+// it captures the content as it is.
+func (w *Window) captureContent(pick func(*surface.Conn) func() (int, int, []byte)) ([]byte, error) {
 	var (
 		width, height int
 		pix           []byte
@@ -228,8 +228,8 @@ func (w *Window) captureContent(settled bool) ([]byte, error) {
 			return
 		}
 		capture := w.conn.Capture
-		if settled && w.conn.CaptureSettled != nil {
-			capture = w.conn.CaptureSettled
+		if pick != nil {
+			capture = pick(w.conn)
 		}
 		if capture != nil {
 			width, height, pix = capture()

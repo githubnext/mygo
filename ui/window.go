@@ -140,7 +140,7 @@ func (v *Content) AttachContent(conn *surface.Conn) {
 	}
 	conn.ActiveChanged = h.activeChanged
 	conn.Capture = h.capture
-	conn.CaptureSettled = h.captureSettled
+	conn.CaptureHost = h
 	conn.Detach = h.detach
 	if enableAccessibility != nil {
 		enableAccessibility()
@@ -850,9 +850,9 @@ func (h *windowHost) captureFrame() (int, int, []byte) {
 	return img.W, img.H, img.RGBA()
 }
 
-// captureSettled renders a frame made for the capture: the content as it
+// CaptureSettledPixels renders a frame made for the capture: the content as it
 // rests (engine.captureSettled).
-func (h *windowHost) captureSettled() (int, int, []byte) {
+func (h *windowHost) CaptureSettledPixels() (int, int, []byte) {
 	h.mount()
 	if h.e.inFrame || h.e.closed || h.e.capturing {
 		return h.captureFrame()

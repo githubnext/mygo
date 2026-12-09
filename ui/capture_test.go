@@ -156,7 +156,7 @@ func TestWindowCaptureDoesNotReenterFirstFrame(t *testing.T) {
 		Box().Style(style.Width(30), style.Height(30)).Draw(func(*Painter, Rect) {
 			draws++
 			if draws == 1 {
-				if w, _, _ := h.captureSettled(); w != 0 {
+				if w, _, _ := h.CaptureSettledPixels(); w != 0 {
 					t.Errorf("capture in the first paint returned a %d-pixel frame", w)
 				}
 			}

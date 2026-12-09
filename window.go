@@ -1994,7 +1994,7 @@ func (p *Page) Print() { p.w.page(platform.Window.Print) }
 // the window closes before the screenshot is ready.
 func (w *Window) CapturePage() ([]byte, error) {
 	if w.content {
-		return w.captureContent(false)
+		return w.captureContent(nil)
 	}
 	type result struct {
 		png []byte
@@ -2031,11 +2031,17 @@ func (w *Window) CapturePage() ([]byte, error) {
 // Context.DisableAnimations), elements leaving gone, and what the view
 // hides while ui's Context.Capturing reports true. Then the window puts
 // the pointer's hover and what the view hid back, at once, and draws its
-// next frame; what moved stays where the capture put it. A page window's
-// is CapturePage's.
+// next frame; what moved stays where the capture put it. From a paint
+// callback it uses the previous completed frame, if any, instead of
+// starting a new one. A page window's capture is CapturePage's.
 func (w *Window) CaptureSettled() ([]byte, error) {
 	if w.content {
-		return w.captureContent(true)
+		return w.captureContent(func(c *surface.Conn) func() (int, int, []byte) {
+			if h, ok := c.CaptureHost.(surface.SettledCapturer); ok {
+				return h.CaptureSettledPixels
+			}
+			return c.Capture
+		})
 	}
 	return w.CapturePage()
 }
