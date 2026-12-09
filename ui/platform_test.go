@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -527,17 +528,20 @@ func TestFileDragEndsAtDataTarget(t *testing.T) {
 					func(d transfer.Drop) { got = append(got, d) })
 		})
 	}, 300, 300)
-	if !tt.DragFiles(Point{50, 50}, "/tmp/a") || !fileOver {
+	// An absolute path on every system: the list of a relative one, as
+	// /tmp/a is on Windows, is no data (transfer.FileData).
+	file := filepath.Join(t.TempDir(), "a")
+	if !tt.DragFiles(Point{50, 50}, file) || !fileOver {
 		t.Fatal("the file target does not show files over it")
 	}
-	if !tt.DragFiles(Point{50, 150}, "/tmp/a") || fileOver {
+	if !tt.DragFiles(Point{50, 150}, file) || fileOver {
 		t.Error("the file target still shows files over it once the data target has them")
 	}
-	tt.DragFiles(Point{50, 50}, "/tmp/a")
-	if !tt.DropDraggedFiles(Point{50, 150}, "/tmp/a") || len(got) != 1 || fileOver {
+	tt.DragFiles(Point{50, 50}, file)
+	if !tt.DropDraggedFiles(Point{50, 150}, file) || len(got) != 1 || fileOver {
 		t.Errorf("dropped on the data target: %d drops, file target over %v", len(got), fileOver)
 	}
-	tt.DragFiles(Point{50, 50}, "/tmp/a")
+	tt.DragFiles(Point{50, 50}, file)
 	tt.LeaveDrag()
 	if fileOver {
 		t.Error("the file target shows files over it after they left")
