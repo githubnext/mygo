@@ -23,6 +23,7 @@ func (c *Context) PopupShown() Reader[bool] {
 	}
 	s := reactive.NewSignal(e.popupsOpen()).OwnedWrite()
 	e.popupSig = s
+	e.popupChanged = func() { s.Set(e.popupsOpen()) }
 	return s
 }
 
@@ -36,8 +37,8 @@ func (e *engine) popupsChanged(l *layer) {
 }
 
 func (e *engine) updatePopupShown() {
-	if s, ok := e.popupSig.(*reactive.Signal[bool]); ok {
-		s.Set(e.popupsOpen())
+	if e.popupChanged != nil {
+		e.popupChanged()
 	}
 }
 

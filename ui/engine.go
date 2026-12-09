@@ -85,7 +85,8 @@ type engine struct {
 	keepLoops bool
 	// popupSig is the signal of Context.PopupShown, nil until a view asks
 	// (popupshown.go).
-	popupSig any
+	popupSig     any
+	popupChanged func()
 	// byFinger says a finger pressed last, not the mouse, and no key was
 	// typed since: what it focuses shows an on-screen keyboard.
 	byFinger bool
