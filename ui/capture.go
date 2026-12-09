@@ -34,17 +34,32 @@ func (c *Context) Capturing() Reader[bool] {
 // hover comes back where the pointer is, at once too, and the window asks
 // for its next frame. OnHover hears the pointer leave and come back.
 func (e *engine) captureSettled(now time.Time, draw func()) {
-	if e.inFrame || e.closed {
+	if e.inFrame || e.closed || e.capturing {
 		draw()
 		return
 	}
-	sig, _ := e.capturingSig.(*reactive.Signal[bool])
 	set := func(on bool) {
 		e.capturing = on
-		if sig != nil {
-			e.handle(func() { sig.Set(on) })
+		if sig, ok := e.capturingSig.(*reactive.Signal[bool]); ok {
+			e.handle(func() {
+				sig.Set(on)
+				reactive.Flush()
+			})
 		}
 	}
+	defer func() {
+		// The first capture frame can mount a reader of Capturing.
+		// Look up the signal again when restoring it.
+		e.instant, e.keepLoops = true, true
+		set(false)
+		if !e.closed {
+			e.rehover()
+			if e.tips != nil {
+				e.tips.update()
+			}
+			e.wake()
+		}
+	}()
 	e.instant, e.keepLoops = true, true
 	set(true)
 	e.setHover(0)
@@ -53,14 +68,6 @@ func (e *engine) captureSettled(now time.Time, draw func()) {
 	}
 	e.frame(now)
 	draw()
-	// What the capture took away comes back at once, as it was.
-	e.instant, e.keepLoops = true, true
-	set(false)
-	e.rehover()
-	if e.tips != nil {
-		e.tips.update()
-	}
-	e.wake()
 }
 
 // CaptureSettled returns a picture of the window as it rests, as

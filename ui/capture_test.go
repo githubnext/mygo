@@ -116,6 +116,35 @@ func TestCaptureSettled(t *testing.T) {
 	}
 }
 
+func TestCaptureSettledInsideHandler(t *testing.T) {
+	var before, during, after []string
+	tt := NewTester(func() {
+		Text("Passing").Hidden(Current().Capturing().Get)
+	}, 100, 100)
+	before = visibleTexts(tt)
+	tt.e.handle(func() {
+		tt.e.captureSettled(tt.now, func() { during = visibleTexts(tt) })
+		after = visibleTexts(tt)
+	})
+	if !contains(before, "Passing") || contains(during, "Passing") || !contains(after, "Passing") {
+		t.Fatalf("before %q, during %q, after %q", before, during, after)
+	}
+}
+
+func TestCaptureRestoresSignalFirstReadDuringFrame(t *testing.T) {
+	var c *Context
+	var capturing Reader[bool]
+	tt := NewTester(func() { c = Current() }, 100, 100)
+	tt.e.beforeLayout = append(tt.e.beforeLayout, func() {
+		capturing = c.Capturing()
+	})
+	var during bool
+	tt.e.captureSettled(tt.now, func() { during = capturing.Peek() })
+	if !during || capturing.Peek() {
+		t.Fatalf("Capturing during = %v, after = %v; want true, false", during, capturing.Peek())
+	}
+}
+
 // visibleTexts returns the texts the window shows, in its view and its
 // layers, those leaving too, but not those hidden.
 func visibleTexts(tt *Tester) []string {
