@@ -93,3 +93,18 @@ are in [docs/proposals/mygo-1.0-trial.md](docs/proposals/mygo-1.0-trial.md)
   counted.
 - Hive reads it with `.Peek()` in its idle check (`ext_theme.go`'s
   `uiIdle`), or with `.Get()` in a `ui.Effect`/`Watch`.
+
+## New on 1.0
+
+Fixes the trial needed that 0.x has no patch for, each upstreamable on
+its own.
+
+| Commit | Summary |
+|---|---|
+| `c356e52b` | A web view in a window of native UI takes no keyboard while hidden (a page's autofocus as it loads), `WebView.Focus` of a hidden one waits until it shows, and `Element.Focus`/`AutoFocus` of the content takes the keyboard back from a page (`TestContentWindowWebViewAutofocusKeepsTheKeyboard`) |
+| `53085053` | #2's `internal/darwin/behind.go` is tagged `darwin && !ios`, as the package's other files, for iOS vet |
+
+Tests added on the branch for fork patches whose authors couldn't check
+them on macOS: `TestTitleBarRoomIsTheTrafficLights` (#24's room is
+where AppKit has the traffic lights) and `TestDrawCoveredRunsAnimations`
+(#40: a covered window's animations run under `MYGO_DRAW_COVERED=1`).
