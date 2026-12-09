@@ -51,7 +51,7 @@ Every patch from the 0.x `PATCHES.md` (#1–#48 plus upkeep `ee87a456`):
 | 36 | **ported** | `7cc7a18f` | `16efcc60` | Route automation keys through AppKit under `MYGO_AUTOMATION_NATIVE_KEYS=1` |
 | 37 | **ported** | `cf26e5cb` | `68470bc5` | Expose `IsBackground()` for apps launched in the background |
 | 38 | **ported** | `ab5b1ebd` | `c6c04f5a` | Add `-compile-only` and `-binary` flags to `mygo build` |
-| 39 | **still to redesign** | — | `72a746a9` | Yield `Cmd+Z`/`Shift+Cmd+Z` when text field has empty undo history |
+| 39 | **redesigned** | `39c614ba` | `72a746a9` | Yield `Cmd+Z`/`Shift+Cmd+Z` when text field has empty undo history |
 | 40 | **ported** | `0b59b2fd`, `0e997bbf` | `646a72bb` | Draw covered windows under `MYGO_DRAW_COVERED=1` (`0e997bbf`: macOS animation test) |
 | 41 | **ported** | `9d0812bf` | `fef78d21` | Load Metal symbols before pushing autorelease pool in `Prewarm` |
 | 42 | **dropped** | — | `dadfc7bb` | `Element.ScrollFreely`: no Hive caller |
@@ -73,6 +73,7 @@ Every patch from the 0.x `PATCHES.md` (#1–#48 plus upkeep `ee87a456`):
 | 19 | `2277dc48` | `37feba71` | `Window.CaptureSettled`, `ui.Context.Capturing() Reader[bool]`, `Tester.CaptureSettled` |
 | 24 | `399d8366` | `0e7d581f` | Anchored layers (popovers, tooltips, menus, selects, `ui.AttachTo`) keep clear of the title bar's controls |
 | 25 | `3e3bb8fb` | `13ccbbc3` | `ui.Context.PopupShown() Reader[bool]` (the Window half, `PopupMenuOpen`, is `ea316b7d`) |
+| 39 | `39c614ba` | `72a746a9` | Yield `Cmd+Z`/`Shift+Cmd+Z` (and `Ctrl+Y` off macOS) when a text field's undo/redo history is empty |
 | 47 | `e7400e09`, `f7bd22c5`, `7b7750f1`, `119aa7e7` | `2b08155b` | App-wide reduced motion through the existing window list |
 
 ### #6: what changed from 0.x
@@ -151,6 +152,19 @@ Every patch from the 0.x `PATCHES.md` (#1–#48 plus upkeep `ee87a456`):
   counted.
 - Hive reads it with `.Peek()` in its idle check (`ext_theme.go`'s
   `uiIdle`), or with `.Get()` in a `ui.Effect`/`Watch`.
+
+### #39: what changed from 0.x
+
+- On the key path (`textEdit.editKey`), `takeBack` now returns a `bool`
+  indicating whether an edit was undone or redone, so `Cmd+Z`,
+  `Shift+Cmd+Z`, and (off macOS) `Ctrl+Y` return `false` when the field's
+  history is empty (or the field is read-only) and fall through to
+  `engine.shortcutFor`.
+- On the Edit menu command path (`engine.command`), `"undo"` and `"redo"`
+  now fall through to `engine.commandKey` when `*textEdit` declines them,
+  enabling and invoking the window's `Cmd+Z` / `Shift+Cmd+Z` shortcuts on
+  macOS while keeping them disabled when no shortcut matches.
+- No API change. Hive changes nothing.
 
 ## New on 1.0
 
