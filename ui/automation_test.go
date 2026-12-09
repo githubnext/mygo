@@ -224,8 +224,20 @@ func TestAutomationSettlesWithEndlessLoops(t *testing.T) {
 			}
 			a := automated{h}
 			frames := func() int { return h.e.stats.Frames }
-			h.event(platform.SurfaceEvent{Kind: platform.SurfaceFrame})
-			h.event(platform.SurfaceEvent{Kind: platform.SurfaceFrame})
+			// Each frame the surface asks for comes a refresh after the
+			// last, as a display's do: drawn at time.Now(), two frames in
+			// a row could have the same time where the clock moves in
+			// ticks (Windows), and a loop's value stays put between them.
+			frame := func() {
+				at := h.e.now
+				if now := time.Now(); now.After(at) {
+					at = now
+				}
+				h.frameAt = at.Add(16 * time.Millisecond)
+				h.event(platform.SurfaceEvent{Kind: platform.SurfaceFrame})
+			}
+			frame()
+			frame()
 			running := pulse != nil && pulse.loop.Running() || tl != nil && tl.Playing()
 			if want := !c.reduce || c.nonMotion; running != want {
 				t.Fatalf("the pulse runs %v, want %v", running, want)
@@ -240,7 +252,7 @@ func TestAutomationSettlesWithEndlessLoops(t *testing.T) {
 			}
 			if running {
 				// The surface still draws the pulse's frames.
-				h.event(platform.SurfaceEvent{Kind: platform.SurfaceFrame})
+				frame()
 				if frames() == n {
 					t.Error("the pulse drew no frame")
 				}
@@ -252,13 +264,13 @@ func TestAutomationSettlesWithEndlessLoops(t *testing.T) {
 			if !a.FramePending() {
 				t.Fatal("no frame pending after a change")
 			}
-			h.event(platform.SurfaceEvent{Kind: platform.SurfaceFrame})
+			frame()
 			if a.FramePending() != !c.reduce {
 				// Under Reduce Motion the change moves at once.
 				t.Fatalf("pending %v while the change animates, Reduce Motion %v", a.FramePending(), c.reduce)
 			}
 			h.e.handle(grow.Stop)
-			h.event(platform.SurfaceEvent{Kind: platform.SurfaceFrame})
+			frame()
 			if a.FramePending() {
 				t.Error("pending after the change stopped")
 			}
