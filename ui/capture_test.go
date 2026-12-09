@@ -147,9 +147,33 @@ func TestCaptureRestoresSignalFirstReadDuringFrame(t *testing.T) {
 	}
 }
 
+func TestCapturingEffectCanCloseTheWindow(t *testing.T) {
+	var capturing Reader[bool]
+	tt := NewTester(func() {
+		c := Current()
+		capturing = c.Capturing()
+		Effect(func() {
+			if capturing.Get() {
+				c.e.close()
+			}
+		})
+		Button("Close")
+	}, 100, 100)
+	if err := tt.Hover("Close"); err != nil {
+		t.Fatal(err)
+	}
+	if tt.e.under == 0 {
+		t.Fatal("the pointer is not over the window's content")
+	}
+	tt.e.captureSettled(tt.now, func() { t.Error("capture drew after closing the window") })
+	if !tt.e.closed || capturing.Peek() {
+		t.Fatalf("closed = %v, Capturing = %v", tt.e.closed, capturing.Peek())
+	}
+}
+
 func TestWindowCaptureDoesNotReenterFirstFrame(t *testing.T) {
 	t.Setenv("MYGO_GPU", "0")
-	h := &windowHost{conn: &surface.Conn{Surface: &automatedSurface{}, Post: func(f func()) { f() }}}
+	h := &windowHost{conn: &surface.Conn{Surface: &testSurface{}, Post: func(f func()) { f() }}}
 	h.e = newEngine(h)
 	draws := 0
 	h.view = func() {

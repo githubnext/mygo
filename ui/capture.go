@@ -52,7 +52,7 @@ func (e *engine) captureSettled(now time.Time, draw func()) {
 		// Look up the signal again when restoring it.
 		e.instant, e.keepLoops = true, true
 		set(false)
-		if !e.closed {
+		if !e.closed && !e.closing {
 			e.rehover()
 			if e.tips != nil {
 				e.tips.update()
@@ -62,6 +62,9 @@ func (e *engine) captureSettled(now time.Time, draw func()) {
 	}()
 	e.instant, e.keepLoops = true, true
 	set(true)
+	if e.closed || e.closing {
+		return
+	}
 	e.setHover(0)
 	if e.tips != nil {
 		e.tips.update()
