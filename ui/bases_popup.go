@@ -68,7 +68,7 @@ func newPopup(c *Context, open *Signal[bool]) *popupBase {
 	p := &popupBase{c: c, e: c.e, open: open}
 	// A press outside closes it and goes on to what it is on, as a press
 	// outside a menu did before 1.0.
-	p.l = layer{flags: layerOutside | layerEscape, dismiss: func() { open.Set(false) }}
+	p.l = layer{flags: layerOutside | layerEscape | layerPopup, dismiss: func() { open.Set(false) }}
 	return p
 }
 
@@ -780,7 +780,7 @@ func (m *MenuParts) Submenu() *MenuParts {
 	p := m.p
 	sp := newPopup(p.c, NewSignal(false))
 	sp.parent, sp.round = p, true
-	sp.l.flags = layerOutside | layerEscape
+	sp.l.flags = layerOutside | layerEscape | layerPopup
 	sp.l.place = Placement{Side: SideRight, Offset: 2}
 	trigger := p.item(RoleMenuItem, nil)
 	p.items[p.indexOf(trigger.id)].sub = sp

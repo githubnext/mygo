@@ -11,6 +11,10 @@ are in [docs/proposals/mygo-1.0-trial.md](docs/proposals/mygo-1.0-trial.md)
 | # | Commit | 0.x commit | Summary |
 |---|---|---|---|
 | 6 | `ccf0c156`, `4422aa11` | `a9a2fe6a` | Markdown: find in a view's text (`Options.Find`, `Matches`, `TextMatches`, `ViewElement.Matches`) |
+| 14 | `1b4ffcd8` | `6987469b` | Automation's settle doesn't wait on loops that never end (`FrameLoop` endless, `FramePending`) |
+| 19 | `2277dc48` | `37feba71` | `Window.CaptureSettled`, `ui.Context.Capturing() Reader[bool]`, `Tester.CaptureSettled` |
+| 24 | `399d8366` | `0e7d581f` | Anchored layers (popovers, tooltips, menus, selects, `ui.AttachTo`) keep clear of the title bar's controls |
+| 25 | `3e3bb8fb` | `13ccbbc3` | `ui.Context.PopupShown() Reader[bool]` (the Window half, `PopupMenuOpen`, is `ea316b7d`) |
 | 47 | `e7400e09`, `f7bd22c5`, `119aa7e7` | `2b08155b` | App-wide reduced motion through the existing window list |
 
 ### #6: what changed from 0.x
@@ -26,3 +30,66 @@ are in [docs/proposals/mygo-1.0-trial.md](docs/proposals/mygo-1.0-trial.md)
   highlights.
 - Reveal scrolls the selected match's text (or code chunk) to the center,
   with `ScrollIntoViewOptions{Align: style.Center}`.
+
+### #14: what changed from 0.x
+
+- Still needed on 1.0. `TestAutomationSettlesWithEndlessLoops` fails
+  without it for a `ui.Loop` with motion on, for a `NonMotion` pulse
+  (`Keyframes` with `RepeatForever`) with Reduce Motion on or off, and for
+  a `Timeline` repeating for ever. Only a plain `ui.Loop` under Reduce
+  Motion (`MYGO_REDUCE_MOTION=1`) already settled, because 1.0's Loop rests
+  there.
+- 0.x flagged frames asked for by `Element.Loop`. 1.0 has no per-frame
+  build, so the flag is on the frame loop: `FrameLoop.endless`, set by an
+  `Animated` playing `RepeatForever` keyframes and by a `Timeline`
+  repeating forwards for ever. A frame asked for only by endless loops is
+  marked `engine.endless`, which any other wake clears. `FramePending`
+  and `Settle` ignore it. The loops still get their frames.
+- No API. Hive changes nothing.
+
+### #19: what changed from 0.x
+
+- `mygo.Window.CaptureSettled() ([]byte, error)` is unchanged.
+- `ui.Context.Capturing` was a `bool` read while a frame was built. It is
+  now `Capturing() ui.Reader[bool]`, true only while the capture's frame
+  is made. Views bind it: `.Hidden(c.Capturing().Get)`. With `Hidden`, the
+  element comes back at once after the capture. A `Show` would remake it
+  and play its Enter.
+- The capture's frame: the hover is cleared (and `rehover` keeps it
+  cleared during the frame), tips are hidden (the keyboard focus's tip
+  too), `DisableAnimations` is on, and motion tracks finish, so elements
+  that are leaving are gone. Endless loops keep going. Afterwards, the
+  hover and what the view hid come back at once (also under
+  `DisableAnimations`), and the window draws its next frame. `OnHover`
+  hears the pointer leave and come back.
+- New: `ui.Tester.CaptureSettled() *image.RGBA`.
+
+### #24: what changed from 0.x
+
+- 0.x did it in `attachedAt`, which 1.0 removed. 1.0 does it in
+  `engine.layoutLayer` for every anchored layer, so it covers popovers,
+  tooltips, menus drawn in the window, selects' options, combo boxes and
+  `ui.AttachTo`. Fill layers and menus at a point (context menus) stay
+  where they are.
+- The controls' rooms come from `TitleBar` (`Left`/`Right`, `Bottom` or
+  `Height`), padded by the placement's `EdgeMargin` (4 by default; 0.x used
+  `windowMargin`). A panel that overlaps them first tries the other side
+  of its anchor, which updates `AttachedPlacement`. Otherwise it moves
+  below the controls or past them, whichever is the smaller move.
+- No API. Hive's callers move to 1.0's `ui.AttachTo(target, Placement,
+  fn)` as part of the port.
+- A title-bar change that doesn't also resize the window or lay something
+  out (for example `ShowWindowButtons` while a popover is open) moves the
+  panel only at the next layout.
+
+### #25: what changed from 0.x
+
+- `ui.Context.PopupShown` was a `bool` meaning "this frame built a popup so
+  far". It is now `PopupShown() ui.Reader[bool]`: true while a popover, a
+  menu drawn in the window (and its submenus), a combo box's options or a
+  dialog is open and not hidden with whatever opened it. Tooltips, toasts,
+  preview cards, overlays and `AttachTo` panels don't count. The signal
+  is made the first time a view asks for it. Before that, nothing is
+  counted.
+- Hive reads it with `.Peek()` in its idle check (`ext_theme.go`'s
+  `uiIdle`), or with `.Get()` in a `ui.Effect`/`Watch`.

@@ -196,6 +196,7 @@ func (e *engine) muteLayer(l *layer, on bool) bool {
 	}
 	e.mark(l.root, dirtyLayout|dirtyPaint|dirtyAccess)
 	e.restack = true
+	e.popupsChanged(l)
 	e.wake()
 	return true
 }

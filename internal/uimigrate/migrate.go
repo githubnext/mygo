@@ -981,6 +981,8 @@ var readerMethods = map[string]string{
 	"WindowHidden": "ui.Reader[bool]",
 	"Vibrancy":     "ui.Reader[bool]",
 	"Region":       "ui.Reader[i18n.Region]",
+	"Capturing":    "ui.Reader[bool] (true while the window makes a frame for Window.CaptureSettled: hide what passes with .Hidden(c.Capturing().Get))",
+	"PopupShown":   "ui.Reader[bool] (a popover, a menu drawn in the window, a combo box's options or a dialog is open)",
 }
 
 // changedHints say how names of the old ui that 1.0 has work now.

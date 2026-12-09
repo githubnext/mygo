@@ -62,6 +62,9 @@ rounds:
 	}
 	// The layers after the view, which they may be placed by, settled as
 	// the view is: a virtual container in one places its rows again.
+	if len(e.layers) > 0 {
+		e.controls = e.controlsRooms()
+	}
 	for _, l := range e.layers {
 		if l.ghost {
 			continue

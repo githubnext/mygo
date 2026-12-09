@@ -113,6 +113,10 @@ const (
 	// layerNoTab keeps the layer's elements out of Tab's way, as a
 	// preview card's, which the pointer alone reaches.
 	layerNoTab
+	// layerPopup says the layer is a popup the user works in, which
+	// Context.PopupShown tells of: a popover, a menu drawn in the window,
+	// a combo box's options, a dialog.
+	layerPopup
 )
 
 // Placement places an overlay beside its anchor: on its Side (SideBottom
@@ -182,6 +186,7 @@ func (c *Context) pushLayer(l *layer, fn func(root Element)) {
 	if e.tips != nil {
 		e.tips.layerOpened(l)
 	}
+	e.popupsChanged(l)
 	e.wake()
 	l.owner = reactive.NewRoot()
 	root := Element{c: c, id: l.root, gen: e.n(l.root).gen}
@@ -220,6 +225,7 @@ func (e *engine) popLayer(l *layer) {
 		l.owner.Dispose()
 		return
 	}
+	defer e.popupsChanged(l)
 	had := e.focused != 0 && e.within(e.focused, l.root)
 	visible := e.focusVisible
 	i := slices.Index(e.layers, l)
@@ -460,6 +466,11 @@ func (e *engine) layoutLayer(l *layer) {
 			x = a.X - gap - w
 		}
 	}
+	if l.anchor != 0 || a.W > 0 || a.H > 0 {
+		// Not at a point, as a context menu, which opens where it is
+		// asked even under the controls, as the system's menus do.
+		x, y, side = e.clearOfControls(l, a, x, y, w, h, side)
+	}
 	if l.side != side {
 		l.side = side
 		if l.placed != nil {
@@ -477,6 +488,99 @@ func (e *engine) layoutLayer(l *layer) {
 		e.place(l.root, x, y)
 	}
 	e.arrange(l.root, w, h)
+}
+
+// controlsRooms returns the rooms the window's controls take over its
+// content in a window with a hidden title bar (TitleBar): the traffic
+// lights on macOS, on the left, and the window buttons on Linux and
+// Windows, on the right. Each is empty where there are none, and in full
+// screen.
+func (e *engine) controlsRooms() [2]Rect {
+	h, ok := e.host.(titleBarHost)
+	if !ok {
+		return [2]Rect{}
+	}
+	b := e.titleBar(h)
+	bottom := b.Bottom
+	if bottom == 0 {
+		bottom = b.Height
+	}
+	var rooms [2]Rect
+	if b.Left > 0 && bottom > 0 {
+		rooms[0] = Rect{0, 0, b.Left, bottom}
+	}
+	if b.Right > 0 && bottom > 0 {
+		rooms[1] = Rect{e.width - b.Right, 0, b.Right, bottom}
+	}
+	return rooms
+}
+
+// overlaps reports whether r and o share any area.
+func (r Rect) overlaps(o Rect) bool {
+	return r.W > 0 && r.H > 0 && o.W > 0 && o.H > 0 && r.X < o.X+o.W && o.X < r.X+r.W && r.Y < o.Y+o.H && o.Y < r.Y+r.H
+}
+
+// clearOfControls moves l's panel, w×h at x, y on side of its anchor's
+// box a, out of the rooms the window's controls take (controlsRooms),
+// with the placement's margin round them: they draw above the content,
+// so a panel under them would show under them, and a press there would
+// reach them. It goes to the other side of a where that is clear and in
+// the window, else out of the controls' way, below them or beside them,
+// whichever moves it less. It returns where the panel goes and the side
+// it is on.
+func (e *engine) clearOfControls(l *layer, a Rect, x, y, w, h float32, side Side) (float32, float32, Side) {
+	rooms := e.controls
+	if rooms[0].W <= 0 && rooms[1].W <= 0 || w <= 0 || h <= 0 {
+		return x, y, side
+	}
+	margin := l.place.margin()
+	for i := range rooms {
+		if r := &rooms[i]; r.W > 0 {
+			*r = Rect{r.X - margin, r.Y - margin, r.W + 2*margin, r.H + 2*margin}
+		}
+	}
+	clear := func(x, y float32) bool {
+		r := Rect{x, y, w, h}
+		return !r.overlaps(rooms[0]) && !r.overlaps(rooms[1])
+	}
+	if clear(x, y) {
+		return x, y, side
+	}
+	width := e.layerWidth(l)
+	in := func(x, y float32) bool {
+		return x >= margin-0.5 && y >= margin-0.5 && x+w <= width-margin+0.5 && y+h <= e.height-margin+0.5
+	}
+	gap := l.place.Offset
+	ox, oy, other := x, y, side
+	switch side {
+	case SideBottom:
+		oy, other = a.Y-gap-h, SideTop
+	case SideTop:
+		oy, other = a.Y+a.H+gap, SideBottom
+	case SideRight:
+		ox, other = a.X-gap-w, SideLeft
+	case SideLeft:
+		ox, other = a.X+a.W+gap, SideRight
+	}
+	if clear(ox, oy) && in(ox, oy) {
+		return ox, oy, other
+	}
+	for _, k := range rooms {
+		if !(Rect{x, y, w, h}).overlaps(k) {
+			continue
+		}
+		below := k.Y + k.H
+		beside := k.X + k.W // past the room on the left
+		if k.X > 0 {
+			beside = k.X - w // before the room on the right
+		}
+		if below-y <= abs32(beside-x) && in(x, below) || !in(beside, y) {
+			y = below
+		} else {
+			x = beside
+		}
+	}
+	return x, y, side
 }
 
 // flipped reports whether the layout put l's panel on the other side of

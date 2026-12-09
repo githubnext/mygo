@@ -72,6 +72,22 @@ type engine struct {
 	// Context.WindowActive, WindowHidden and Region, nil until a view
 	// asks (windowstate.go).
 	activeSig, hiddenSig, regionSig any
+	// controls are the rooms the window's controls take over its content,
+	// on the left and on the right, as the layers last laid out
+	// (controlsRooms).
+	controls [2]Rect
+	// capturing is set while a frame is made for a capture of the window
+	// as it rests (captureSettled), and capturingSig is the signal of
+	// Context.Capturing, nil until a view asks (capture.go).
+	capturing    bool
+	capturingSig any
+	// keepLoops keeps the loops that never end going through the frames
+	// DisableAnimations makes at once for a capture (captureSettled): the
+	// capture's and the one after it, which puts back what it took away.
+	keepLoops bool
+	// popupSig is the signal of Context.PopupShown, nil until a view asks
+	// (popupshown.go).
+	popupSig any
 	// byFinger says a finger pressed last, not the mouse, and no key was
 	// typed since: what it focuses shows an on-screen keyboard.
 	byFinger bool
@@ -515,6 +531,12 @@ type engine struct {
 	accessKey                           accessKey
 	accessDerivedTold, accessDerivedNew []bool
 	asked                               bool
+	// endless says that the frame asked for (asked) is asked only by
+	// frame loops that never end, as a pulse repeating for ever
+	// (FrameLoop.endless): no change is still to come, which
+	// plugins/automation's settle waits for (FramePending). Any other
+	// wake clears it.
+	endless bool
 	// inner is innerText's memory.
 	inner innerTexts
 	// held says that a frame left work for the next while nothing of
@@ -801,6 +823,7 @@ func (e *engine) mount(view func()) {
 // for the next as it ends if something is left to do (needsFrame), and
 // not for what it did itself.
 func (e *engine) wake() {
+	e.endless = false
 	if e.asked || e.closed || e.closing || e.host == nil {
 		return
 	}
@@ -853,13 +876,16 @@ const workBits = (dirtyLayout|dirtyWindow|dirtyPaint)*(1|1<<16) | dirtyRedraw
 // needsFrame reports whether something changed that the last frame did
 // not lay out or paint, or moves.
 func (e *engine) needsFrame() bool {
+	return e.needsWork() || e.loops != nil && e.loops.running()
+}
+
+// needsWork reports whether something changed that the last frame did
+// not lay out or paint, or moves, but for the frame loops.
+func (e *engine) needsWork() bool {
 	if len(e.moving) > 0 || len(e.beforeLayout) > 0 || len(e.tightDirty) > 0 || e.fingersMove || len(e.wheels) > 0 || len(e.again) > 0 || e.restack || e.n(e.root).dirty&workBits != 0 || e.width != e.laidW || e.height != e.laidH {
 		return true
 	}
 	if e.access && e.accessDirty {
-		return true
-	}
-	if e.loops != nil && e.loops.running() {
 		return true
 	}
 	for _, l := range e.layers {
@@ -884,7 +910,7 @@ func (e *engine) dirty() bool {
 
 // frame lays out and paints what changed, and presents it.
 func (e *engine) frame(now time.Time) {
-	e.asked = false
+	e.asked, e.endless = false, false
 	if e.closed {
 		return
 	}
@@ -902,12 +928,17 @@ func (e *engine) frame(now time.Time) {
 			e.close()
 			return
 		}
-		if !e.closed && e.needsFrame() {
+		if e.closed {
+			return
+		}
+		work := e.needsWork()
+		if loops := e.loops != nil && e.loops.running(); work || loops {
 			if e.outOfSight() {
 				e.held = true
 				return
 			}
 			e.wake()
+			e.endless = !work && e.loops.endless()
 		}
 	}()
 	if e.focusLost {
@@ -948,7 +979,7 @@ func (e *engine) frame(now time.Time) {
 		}
 		e.updateTextInput()
 		// DisableAnimations lasts until the next frame, this one.
-		e.instant = false
+		e.instant, e.keepLoops = false, false
 		return
 	}
 	e.fstats.lap(phaseAnimate)
@@ -993,7 +1024,7 @@ func (e *engine) frame(now time.Time) {
 			e.layout()
 		}
 	}
-	e.instant = false
+	e.instant, e.keepLoops = false, false
 	if e.moved != e.hoverMoved {
 		// What moved, as a list scrolling, brought another element under
 		// the pointer: the frame paints it hovering, not the one it left.

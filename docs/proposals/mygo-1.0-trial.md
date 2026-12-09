@@ -75,8 +75,8 @@ Of the 46 active patches in `PATCHES.md` (and the two unnumbered commits):
 |---|---|
 | **(a) In 1.0 or moot** | #10, #13, #18, #22, #46, #48, and the Tester half of #7 |
 | **(b) Still needed, ported, on the branch** | #1, #2, #4, #5, #7 (Terminal half), #8, #9, #12, #15, #16, #20, #21, #23, #25 (Window half), #26, #27, #28, #29, #31, #33, #34, #35, #36, #37, #38, #40, #41, #44, #45, and `f2e3ffc8` |
-| **(c) Still needed, redesigned and on the branch** | #6, #17, #47 |
-| **(c) Still needed, needs a redesign (not on the branch)** | #14, #19, #24, #25 (Context half), #30, #39, #43 |
+| **(c) Still needed, redesigned and on the branch** | #6, #14, #17, #19, #24, #25 (Context half), #47 |
+| **(c) Still needed, needs a redesign (not on the branch)** | #30, #39, #43 |
 | **Not ported: no Hive caller** | #11, #42 |
 | **Upkeep, moot** | `ee87a456` (its test files and table are gone; 1.0's table is generated) |
 
@@ -97,18 +97,18 @@ Of the 46 active patches in `PATCHES.md` (and the two unnumbered commits):
 | 11 | Incremental rewrap of long soft-wrapped lines | b, clean | `wrapBreaks` unchanged (`ui/editor/view.go:1336`) | **none**: every Hive editor and diff is unwrapped | not ported |
 | 12 | Lock touchpad scroll gestures to their axis | b, hand port | 1.0 has no axis lock (`ui/input.go:420`); the new test fails on beta.4 | behavior | `6b436811`, tests `cd446d9a`, `99c6e50a` |
 | 13 | Tester rasterizes lazily | **a** | `b3f534cb`: `present` keeps the frame, `Image()` draws on demand (`ui/tester.go:94-101,994-1004`) | — | — |
-| 14 | Settle doesn't wait on endless `Loop` | **c** | a running `Loop` keeps `needsFrame` true (`ui/engine.go:859,902-907`), so `FramePending` never clears (`ui/automation.go:87-96`) | implicit, via `--settle`; Loops in `pages.go:139`, `calls_pill.go:179`, `projci.go:153`, `meetings.go:295,383` | no: sketch below (possibly moot under #15, as 1.0's `Loop` stops under Reduce Motion, `ui/animated.go:277-280`) |
+| 14 | Settle doesn't wait on endless `Loop` | **c**, redesigned | a running `Loop` keeps `needsFrame` true (`ui/engine.go:859,902-907`), so `FramePending` never clears (`ui/automation.go:87-96`) | implicit, via `--settle`; Loops in `pages.go:139`, `calls_pill.go:179`, `projci.go:153`, `meetings.go:295,383` | `1b4ffcd8`: not moot under #15, since `NonMotion` pulses and repeating timelines go on under Reduce Motion, and Hive's `MYGO_REDUCE_MOTION=0` recordings and live automation run with motion on (`TestAutomationSettlesWithEndlessLoops`) |
 | 15 | `MYGO_REDUCE_MOTION=1` | b, moved | `ui/preferences.go` gone; now in `platformPreferences` (`ui/window.go:221`), real windows only | `e2e/app_test.go:645`, `screens_test.go:256` | `5636e22d` |
 | 16 | `mygo-automation` in-process | b, clean | `internal/automationcli/cli.go:56` same signature | `e2e/app_test.go:50,786` | `a94bc0dd` |
 | 17 | Build the pending frame before key input | **c, done** | 0.x's general case (a key against a view not yet built) is gone: 1.0 applies state at once. But `AutoFocus` still waits for the next frame's layout (`ui/focus.go:24`, `ui/engine.go:978`): a key that opens a field and the next key, typed before that frame, went to the old focus. Shown by `TestKeysBeforeTheFrameReachAutoFocus`, which fails on beta.4 | composer `AutoFocus()` (also in the port, `trial/mygo1/transcript.go:541`), `annotate.go` | `81bb1519` |
 | 18 | Commit pending text edits before a window closes | **a** | edits commit at once (`ui/textedit_input.go:108-111,180`; `e8f69328` removed the queue) | — | — |
-| 19 | `Window.CaptureSettled`, `Context.Capturing` | **c** | only `conn.Capture` (`ui/window.go:142,816`) | `internal/app/seetools.go:72`; `Capturing` in `toasts.go:197`, `view.go:269`, `wayfinder.go:325` | no: sketch below |
+| 19 | `Window.CaptureSettled`, `Context.Capturing` | **c**, redesigned | only `conn.Capture` (`ui/window.go:142,816`) | `internal/app/seetools.go:72`; `Capturing` in `toasts.go:197`, `view.go:269`, `wayfinder.go:325` | `2277dc48`: `Capturing() Reader[bool]` |
 | 20 | End file drag when a data target takes it | b, hand port | `ui/drop.go:237-242` never cleared `fileOver` for data drags | `internal/app/drop.go:166`, `attachments.go:466`; tests `drop_test.go:279-297` | `cbffa1b1` (with `Tester.DragFiles(p, paths...)`, `DropDraggedFiles`, `LeaveDrag`) |
 | 21 | `Window.ShowWindowButtons` | b, clean | only `HideWindowButtons` (`window.go:149`) | `internal/app/app.go:758`, `chrome.go:70` | `bc84cd63` |
 | 22 | Settle ignores deferred frames in covered windows | **a** | `bbfdff99`, `77f9a8db`; `ui/automation.go:91-92` | — | — |
 | 23 | `MYGO_RELAUNCH_ENV` across relaunches | b, clean on #1 | — | `scripts/upgrade-gate.sh:110,120` | `d4f6aaab` |
-| 24 | `AttachTo` panels clear of title-bar controls | **c** | `attachedAt` gone; `engine.layoutLayer` (`ui/layer.go:362-478`) ignores the title bar | `.AttachTo` in `bgwork.go:14`, `notifications.go:325`, `projci.go:176`, `tabcard.go:57`, `annotate.go:236` | no: sketch below |
-| 25 | `Window.PopupMenuOpen`; `Context.PopupShown` | Window half b; Context half **c** | popups are layers (`ui/layer.go:164,209`), not per-frame builds | `PopupMenuOpen`: `ext_theme.go:90,143`; `PopupShown`: `ext_theme.go:140` | `ea316b7d` (Window half) |
+| 24 | `AttachTo` panels clear of title-bar controls | **c**, redesigned | `attachedAt` gone; `engine.layoutLayer` (`ui/layer.go:362-478`) ignores the title bar | `.AttachTo` in `bgwork.go:14`, `notifications.go:325`, `projci.go:176`, `tabcard.go:57`, `annotate.go:236` | `399d8366`: in `engine.layoutLayer`, for every anchored layer |
+| 25 | `Window.PopupMenuOpen`; `Context.PopupShown` | Window half b; Context half **c**, redesigned | popups are layers (`ui/layer.go:164,209`), not per-frame builds | `PopupMenuOpen`: `ext_theme.go:90,143`; `PopupShown`: `ext_theme.go:140` | `ea316b7d` (Window half), `3e3bb8fb` (Context half: `PopupShown() Reader[bool]`) |
 | 26 | `MenuItem.Trailing` in macOS menus | b, menu hunk by hand | `ui/menu.go` still says system menus show the label alone | `projecthead.go:602`, `projectsidebar.go:223`, `threadview.go:248` | `7e55c455` |
 | 27 | Alt+Enter inserts a newline | b, one line | `textedit_input.go:566` took Enter with no modifier only | `composer.go:335-336`, `composer_test.go:56-73` | `b2986a9d` |
 | 28 | `close-window`, `reopen` automation commands | b, clean | — | `e2e/windowclose_test.go:88,108,117` | `e2bf15a3` |
@@ -171,20 +171,20 @@ test shows; #9 is on the branch.
   `ScrollIntoView` (`ui/scrollto.go:42`) on the row holding the current match,
   as `scrollToBlock` does (`view.go:1501`). The biggest of the redesigns, and
   Hive's find leans on it (`find_markdown.go`, `find_conversation.go`).
-- **#14 Settle with endless loops.** Give `FrameLoop` an `endless` flag, set
+- **#14 Settle with endless loops (done, `1b4ffcd8`; see `PATCHES.md`).** The sketch it followed: Give `FrameLoop` an `endless` flag, set
   when an `Animated` plays with `RepeatForever` and cleared as it settles; an
   `engine.onlyEndless()` says nothing but endless loops asks for frames; in
   sight, `FramePending` is `(asked && !onlyEndless()) || unshown ||
   deferred`. May be unneeded: Hive's e2e sets `MYGO_REDUCE_MOTION=1` (#15),
   under which 1.0's `Loop` stops unless it is `NonMotion`.
-- **#19 `CaptureSettled`, `Capturing`.** `windowHost.captureSettled` beside
+- **#19 `CaptureSettled`, `Capturing` (done, `2277dc48`; see `PATCHES.md`).** The sketch it followed: `windowHost.captureSettled` beside
   `capture` (`ui/window.go:816`), on `conn` (`:142`): clear `e.hovered`, set
   `e.instant`, set a `capturing` flag that `tipState.update`
   (`ui/tooltip.go:252`) and `startExit` (`ui/transition.go:1303`) honor, frame,
   rasterize, restore. `Context.Capturing` becomes a `Reader[bool]` on an
   engine signal, bound by views (`.Hidden(c.Capturing)`), since nothing
   rebuilds per frame to check it.
-- **#24 `AttachTo` clear of title-bar controls.** In `engine.layoutLayer`
+- **#24 `AttachTo` clear of title-bar controls (done, `399d8366`; see `PATCHES.md`).** The sketch it followed: In `engine.layoutLayer`
   (`ui/layer.go:362`), once a layer's side and box are final: take the
   controls' areas from `e.titleBar(h)` (`ui/zoom.go:194`), padded by
   `l.place.margin()`; on overlap flip the side (updating it for
@@ -192,7 +192,7 @@ test shows; #9 is on the branch.
   layers and point layers (context menus). One hook covers popovers,
   tooltips, menus, selects and `ui.AttachTo`. Hive's callers move to 1.0's
   `ui.AttachTo(target, Placement, fn)` (`ui/overlay.go:114`) anyway.
-- **#25 `Context.PopupShown`.** A count signal on the engine, raised in
+- **#25 `Context.PopupShown` (done, `3e3bb8fb`; see `PATCHES.md`).** The sketch it followed: A count signal on the engine, raised in
   `pushLayer` (`ui/layer.go:164`) and lowered in `popLayer` (`:209`), leaving
   out toasts (`layerTop`) and the inspector (`layerUncounted`); `PopupShown`
   reads it, so Hive's `ext_theme.go:140` reads it in a `Watch`.

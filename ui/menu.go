@@ -714,7 +714,7 @@ func (t *menuTrigger) show(p Point, keys bool) {
 	// A press outside closes it and goes on to what it is on: a
 	// right-click elsewhere opens the menu there, a press on a button
 	// presses it.
-	dm.l = layer{flags: layerOutside | layerEscape}
+	dm.l = layer{flags: layerOutside | layerEscape | layerPopup}
 	if t.button {
 		dm.l.anchor, dm.l.place = id, Placement{Offset: 4}
 		if o := t.opts; o != nil {
@@ -1420,7 +1420,7 @@ func (dm *drawnMenu) openSub(i int, keys bool) {
 	if dm.c.e.rtlAt(dm.rows[i]) {
 		side = SideLeft
 	}
-	sub.l = layer{flags: layerOutside | layerEscape, anchor: dm.rows[i],
+	sub.l = layer{flags: layerOutside | layerEscape | layerPopup, anchor: dm.rows[i],
 		place: Placement{Side: side, Offset: 2}}
 	dm.sub, dm.subOf = sub, i
 	dm.subAt.Set(i)

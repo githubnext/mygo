@@ -717,3 +717,51 @@ func TestContentFollowsAppMotion(t *testing.T) {
 		}
 	})
 }
+
+// CaptureSettled renders a frame made for the capture, in which the view
+// hides what it hides while Capturing, and the window's next frame shows
+// it again; CapturePage renders the window as it is. A page window's
+// CaptureSettled is its CapturePage.
+func TestContentCaptureSettled(t *testing.T) {
+	view := func() {
+		capturing := ui.Current().Capturing()
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(0, 0, 255))).Children(func() {
+			ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Width(100), style.Height(100),
+				style.Background(style.RGB(255, 0, 0))).Hidden(capturing.Get)
+		})
+	}
+	w, _, s := contentWindow(t, view)
+	pixel := func(capture func() ([]byte, error)) (r, b uint32) {
+		t.Helper()
+		data, err := capture()
+		if err != nil {
+			t.Fatal(err)
+		}
+		img, err := png.Decode(bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, _, b, _ = img.At(50, 50).RGBA()
+		return r >> 8, b >> 8
+	}
+	if r, b := pixel(w.CapturePage); r != 255 || b != 0 {
+		t.Errorf("CapturePage: the passing box paints %d, %d", r, b)
+	}
+	if r, b := pixel(w.CaptureSettled); r != 0 || b != 255 {
+		t.Errorf("CaptureSettled: the passing box paints %d, %d", r, b)
+	}
+	frames := s.Frames()
+	frame(s)
+	if s.Frames() != frames+1 || s.Pixel(50, 50) != [4]byte{0, 0, 255, 255} { // red, as BGRA
+		t.Errorf("after the capture: %d frames presented, the box paints %v", s.Frames()-frames, s.Pixel(50, 50))
+	}
+
+	page, _ := testWindow(t, WindowOptions{})
+	if png, err := page.CaptureSettled(); string(png) != "png" || err != nil {
+		t.Errorf("a page's CaptureSettled = %q, %v", png, err)
+	}
+	page.Destroy()
+	if png, err := page.CaptureSettled(); png != nil || !errors.Is(err, errDestroyed) {
+		t.Errorf("CaptureSettled of a destroyed window = %q, %v", png, err)
+	}
+}

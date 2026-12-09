@@ -4,11 +4,12 @@ package ui
 
 import (
 	"fmt"
-
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/internal/platform"
 	"github.com/egoist/mygo/internal/surface"
+	"github.com/egoist/mygo/style"
 )
 
 // automationFixture is a view with what plugins/automation drives: a
@@ -169,5 +170,98 @@ func TestAutomationSettlesOutOfSight(t *testing.T) {
 	h.event(platform.SurfaceEvent{Kind: platform.SurfaceFrame})
 	if a.FramePending() || find("Count: 2") == 0 {
 		t.Errorf("after its frame: pending %v", a.FramePending())
+	}
+}
+
+// TestAutomationSettlesWithEndlessLoops shows a pulse that repeats for
+// ever, as an app's "working" dot: plugins/automation's settle (Settle,
+// then FramePending until false) must not wait on it, which never stops,
+// while the pulse goes on in the frames the surface draws. A Loop rests
+// under Reduce Motion (MYGO_REDUCE_MOTION=1, as end-to-end tests run),
+// but a pulse of opacity that says NonMotion goes on there too. A finite
+// animation beside it is still pending until it ends.
+func TestAutomationSettlesWithEndlessLoops(t *testing.T) {
+	t.Setenv("MYGO_GPU", "0")
+	for _, c := range []struct {
+		name              string
+		reduce, nonMotion bool
+	}{
+		{"Loop", false, false},
+		{"Loop under Reduce Motion", true, false},
+		{"NonMotion pulse", false, true},
+		{"NonMotion pulse under Reduce Motion", true, true},
+		{"Timeline repeating for ever", false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			was := reduceMotionForced
+			reduceMotionForced = c.reduce
+			t.Cleanup(func() { reduceMotionForced = was })
+			s := &automatedSurface{}
+			h := &windowHost{conn: &surface.Conn{Surface: s, Post: func(f func()) { f() },
+				Preferences: func() platform.Preferences { return platform.Preferences{} }}}
+			h.e = newEngine(h)
+			h.preferences()
+			width := NewSignal[float32](10)
+			var pulse *Animated
+			var tl *Timeline
+			var grow *Animated
+			h.view = func() {
+				switch {
+				case c.name == "Timeline repeating for ever":
+					tl = NewTimeline(TimelineOptions{Repeat: RepeatForever})
+					op := tl.Tween(Tween{From: 0.3, To: 1, Duration: time.Second})
+					Box().Style(style.Width(10), style.Height(10), LiveOpacity(op.Get))
+				case c.nonMotion:
+					pulse = Keyframes([]Keyframe{{Value: 0.3}, {At: time.Second, Value: 1}},
+						KeyframeOptions{Repeat: RepeatForever, NonMotion: true})
+					Box().Style(style.Width(10), style.Height(10), LiveOpacity(pulse))
+				default:
+					pulse = Loop(time.Second, Linear)
+					Box().Style(style.Width(10), style.Height(10), LiveOpacity(pulse))
+				}
+				grow = AnimateTo(width.Get, Animation{Duration: time.Hour})
+				Box().Style(style.Dynamic(func() style.Attr { return style.Of(style.Width(grow.Get()), style.Height(10)) }))
+			}
+			a := automated{h}
+			frames := func() int { return h.e.stats.Frames }
+			h.event(platform.SurfaceEvent{Kind: platform.SurfaceFrame})
+			h.event(platform.SurfaceEvent{Kind: platform.SurfaceFrame})
+			running := pulse != nil && pulse.loop.Running() || tl != nil && tl.Playing()
+			if want := !c.reduce || c.nonMotion; running != want {
+				t.Fatalf("the pulse runs %v, want %v", running, want)
+			}
+			if a.FramePending() {
+				t.Fatal("pending with only the endless pulse running")
+			}
+			n := frames()
+			a.Settle()
+			if frames() != n || a.FramePending() {
+				t.Errorf("settling built %d frames, pending %v", frames()-n, a.FramePending())
+			}
+			if running {
+				// The surface still draws the pulse's frames.
+				h.event(platform.SurfaceEvent{Kind: platform.SurfaceFrame})
+				if frames() == n {
+					t.Error("the pulse drew no frame")
+				}
+			}
+
+			// A change that animates is pending while it moves, beside
+			// the pulse, and no more once it stops.
+			width.Set(50)
+			if !a.FramePending() {
+				t.Fatal("no frame pending after a change")
+			}
+			h.event(platform.SurfaceEvent{Kind: platform.SurfaceFrame})
+			if a.FramePending() != !c.reduce {
+				// Under Reduce Motion the change moves at once.
+				t.Fatalf("pending %v while the change animates, Reduce Motion %v", a.FramePending(), c.reduce)
+			}
+			h.e.handle(grow.Stop)
+			h.event(platform.SurfaceEvent{Kind: platform.SurfaceFrame})
+			if a.FramePending() {
+				t.Error("pending after the change stopped")
+			}
+		})
 	}
 }

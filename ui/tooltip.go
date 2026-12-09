@@ -251,6 +251,12 @@ func (t *tipState) tipped(id nodeID, focus bool) (bool, int) {
 
 func (t *tipState) update() {
 	e := t.e
+	if e.capturing {
+		// No tip in a capture of the window as it rests; the hover
+		// coming back after it shows it again.
+		t.hide()
+		return
+	}
 	now := e.clock()
 	var hover nodeID
 	hoverLink, focusLink := -1, -1

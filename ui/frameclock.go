@@ -35,6 +35,10 @@ type FrameLoop struct {
 	fn      func(Frame) bool
 	running bool
 	gone    bool
+	// endless says that the loop runs for ever once it starts, as an
+	// animated value or a timeline repeating for ever: the frames it
+	// asks for are no change still to come (engine.endless).
+	endless bool
 	// last is when the loop last ran, or started.
 	last time.Time
 }
@@ -119,6 +123,9 @@ type frameRunner interface {
 	run(now time.Time)
 	// running reports whether a loop runs, for which frames are asked.
 	running() bool
+	// endless reports whether every loop that runs runs for ever
+	// (FrameLoop.endless).
+	endless() bool
 }
 
 // frameLoops are the loops of a window that run, in the order they
@@ -130,6 +137,15 @@ type frameLoops struct {
 }
 
 func (ls *frameLoops) running() bool { return len(ls.list) > 0 }
+
+func (ls *frameLoops) endless() bool {
+	for _, l := range ls.list {
+		if !l.endless {
+			return false
+		}
+	}
+	return len(ls.list) > 0
+}
 
 // run runs the loops in one batch: what they set wakes its readers once,
 // before the frame lays out. A loop started by another runs from the next

@@ -322,6 +322,13 @@ func (t *track) goal() *[maxChannels]float64 {
 	return &t.target
 }
 
+// finish puts the values where they are headed, at rest, at now.
+func (t *track) finish(now time.Time) {
+	g := *t.goal()
+	t.pending = false
+	t.value, t.target, t.velocity, t.moving, t.at = g, g, [maxChannels]float64{}, false, now
+}
+
 // near reports whether the values are within d of where they go, and
 // go there now.
 func (t *track) near(d float64) bool {

@@ -272,6 +272,9 @@ func (t *Timeline) cue() {
 	if done || t.paused {
 		t.loop.Stop()
 	} else {
+		// Played forwards for ever, it never ends: its frames are no
+		// change to wait for (FrameLoop.endless).
+		t.loop.endless = t.o.Repeat == RepeatForever && !t.reverse
 		t.loop.Start()
 	}
 }
