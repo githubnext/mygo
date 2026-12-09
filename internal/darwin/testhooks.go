@@ -116,6 +116,14 @@ func TestOnScreen(handle uintptr) bool {
 	return sendInt(id(handle), "occlusionState")&occlusionStateVisible != 0
 }
 
+// TestSetDrawCovered sets whether covered windows draw, as
+// MYGO_DRAW_COVERED=1 does, and returns what it was.
+func TestSetDrawCovered(on bool) bool {
+	was := drawCovered
+	drawCovered = on
+	return was
+}
+
 // TestOrderedIn reports whether a window is ordered in, as AppKit has it
 // at once, before the window server shows it (TestOnScreen).
 func TestOrderedIn(handle uintptr) bool {
