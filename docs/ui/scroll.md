@@ -28,6 +28,28 @@ ui.Row().Style(s.Overflow(s.ScrollX), s.Gap(12), s.Padding(16)).Children(func() 
 ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.ScrollBoth)).Children(canvasContent)
 ```
 
+A child's percentages are of the scroll container's content box, the
+part that shows inside its padding, as CSS's: `s.Percent(50)` of a
+scroll view 300 DIPs high is 150, though what it holds may be higher.
+`s.MinWidth(s.Percent(100))` and `s.MinHeight(s.Percent(100))` make a
+child at least as large as the view and larger where its content is, as
+a zoomed picture centered while it is smaller than the view and
+scrolling once it is larger:
+
+```go
+ui.ScrollView().Style(s.Grow(1), s.Overflow(s.ScrollBoth)).Children(func() {
+	ui.Box().Style(s.MinWidth(s.Percent(100)), s.MinHeight(s.Percent(100)),
+		s.Align(s.Center), s.Justify(s.Center), s.Padding(16)).Children(func() {
+		ui.Image(photo).Style(s.Width(func() float32 { return w * zoom.Get() }),
+			s.Height(func() float32 { return h * zoom.Get() }), s.NoShrink(true))
+	})
+})
+```
+
+The room the children lay out in is unbounded along the directions it
+scrolls, still: one that grows (`s.Grow(1)`) is as large as its
+content there.
+
 Scroll containers respond to the mouse wheel (40 DIPs per notch; holding
 Shift scrolls horizontally), touchpads (exact DIP deltas), and touch
 screens (axis-locked panning, fling deceleration, and overscroll bounce

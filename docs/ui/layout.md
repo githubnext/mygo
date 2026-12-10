@@ -41,7 +41,9 @@ The size attributes (`s.Width`, `s.Height`, `s.MinWidth`, `s.MaxWidth`,
 - A positive number is DIPs: `s.Width(240)`.
 - `s.Width(0)` sets 0 DIPs, as `s.Px(0)` does.
 - `s.Percent(p)` takes a percentage of the parent's content box (when
-  bounded).
+  bounded). In a scroll container it is of the part that shows, as CSS's
+  (see [Scroll view](scroll.md)): `s.MinHeight(s.Percent(100))` makes a
+  child at least as high as the view.
 - `s.Fill` takes 100% of the parent's content box.
 - `s.Auto` sizes to the element's content (the default).
 
