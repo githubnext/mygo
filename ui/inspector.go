@@ -39,7 +39,15 @@ import (
 // window skips its own layers. Its own frames, which follow each frame of
 // the view, are not counted in the Performance tab.
 
-func init() { inspectorAttach = attachInspector }
+func init() {
+	inspectorAttach = attachInspector
+	inspRemakes = func(e *engine) *remakeLog {
+		if in, ok := e.insp.(*inspector); ok {
+			return in.remakes
+		}
+		return nil
+	}
+}
 
 // inspectorBuilt says the build has the inspector: without it
 // (inspector_off.go), the engine's calls of it are left out whole.
@@ -190,6 +198,9 @@ type inspector struct {
 	// lit fingerprints what the overlay painted, which it paints again
 	// when it changed.
 	lit string
+
+	// remakes counts what the view's Dynamics make anew (remakes.go).
+	remakes *remakeLog
 }
 
 // attachInspector gives a window whose developer tools are on its
@@ -240,6 +251,13 @@ func newInspector(e *engine) *inspector {
 	in.sourceOf = in.source
 	in.find = inspFind{open: NewSignal(false), query: NewSignal(""), current: NewSignal(0), count: NewSignal(0)}
 	e.insp = in
+	// A Tester's counts what its Dynamics make anew; a window's, the last
+	// ones.
+	if in.remakes = e.remakeLog(); in.remakes == nil {
+		in.remakes = newRemakeLog(e)
+		in.remakes.keep, in.remakes.warn = 256, logRemake
+	}
+	in.remakes.mine = in.mine
 	return in
 }
 
@@ -1119,6 +1137,10 @@ func noteInspDisposed(s string) {
 	}
 }
 
+// logRemake logs, once for each place, a Dynamic or DynamicOn made anew
+// for a key that prints the same, or over the budget time after time.
+func logRemake(_ *remakeSite, msg string) { log.Printf("mygo: %s", msg) }
+
 // disposedAdvice says what a use of a disposed memo means, and what to
 // do.
 const disposedAdvice = "it keeps its last value, and its changes never reach what reads it (make the memo in each view that shows it, or keep the state in signals of the model)"
@@ -1159,6 +1181,7 @@ func (in *inspector) listIssues() []string {
 			out = append(out, s)
 		}
 	}
+	out = append(out, in.remakes.issues()...)
 	for _, d := range in.dupes {
 		if !slices.Contains(out, d) {
 			out = append(out, d)
