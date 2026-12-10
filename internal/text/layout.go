@@ -1195,6 +1195,29 @@ func (s *System) forgetAll(f fontForgetter) {
 	f.forgetFonts()
 }
 
+// styleForgetter is an engine that keeps the font it found for each style,
+// which it finds anew once forgetStyles lets go of them.
+type styleForgetter interface{ forgetStyles() }
+
+// SystemFontsChanged forgets what the System found and made of the
+// system's fonts, which changed, as the user installed or removed one:
+// the fonts of styles, the families listed, layouts and glyphs. What is
+// laid out next finds its fonts anew (Generation).
+func (s *System) SystemFontsChanged() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.eng == nil {
+		return
+	}
+	if f, ok := s.eng.(styleForgetter); ok {
+		f.forgetStyles()
+	}
+	if f, ok := s.eng.(fontForgetter); ok {
+		s.forgetAll(f)
+	}
+	s.fontsChanged()
+}
+
 // Forget lets go of what the System can make again: layouts, fonts, glyphs,
 // as the system runs short of memory.
 func (s *System) Forget() {

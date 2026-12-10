@@ -138,6 +138,7 @@ func (v *Content) AttachContent(conn *surface.Conn) {
 		}
 		h.direction()
 	}
+	conn.FontsChanged = e.fontsChanged
 	conn.ActiveChanged = h.activeChanged
 	conn.Capture = h.capture
 	conn.CaptureHost = h

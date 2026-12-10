@@ -2126,6 +2126,10 @@ func (e *coreText) register(data []byte, family string) error {
 	return nil
 }
 
+// forgetStyles lets go of the fonts of styles, found again in the system's
+// fonts as they are now (styleForgetter).
+func (e *coreText) forgetStyles() { e.forgetPrimary() }
+
 // forgetPrimary lets go of the fonts of styles, and of their attributes.
 func (e *coreText) forgetPrimary() {
 	for _, f := range e.primary {

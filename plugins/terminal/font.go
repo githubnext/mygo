@@ -13,7 +13,11 @@ import (
 type Font struct {
 	// Family is the font family, a comma-separated list as
 	// ui.Element.Font takes it, to which ui.RegisterFont adds the app's
-	// own fonts: "monospace", the system's, when empty.
+	// own fonts: "monospace", the system's, when empty. A list that names
+	// no generic family ends in "monospace", as Ghostty falls back to its
+	// own monospaced font: a family that is not installed would otherwise
+	// fall to the system's proportional font, its letters spread across
+	// cells as wide as its widest.
 	Family string
 	// Size is the size in DIPs: 13 when zero.
 	Size float32
@@ -62,9 +66,7 @@ func (f *Font) key(scale float32) fontKey {
 	if runtime.GOOS == "darwin" {
 		k.features = unkerned(k.features)
 	}
-	if strings.TrimSpace(k.family) == "" {
-		k.family = "monospace"
-	}
+	k.family = monospaced(k.family)
 	if k.size <= 0 {
 		k.size = 13
 	}
@@ -79,6 +81,21 @@ func (f *Font) key(scale float32) fontKey {
 		k.lineHeight = 1
 	}
 	return k
+}
+
+// monospaced is a family list ending in "monospace" unless it names a
+// generic family, which the text system falls back to.
+func monospaced(family string) string {
+	for _, f := range strings.Split(family, ",") {
+		switch strings.ToLower(strings.Trim(strings.TrimSpace(f), `"'`)) {
+		case "monospace", "ui-monospace", "sans-serif", "ui-sans-serif", "serif", "ui-serif", "system-ui":
+			return family
+		}
+	}
+	if strings.TrimSpace(family) == "" {
+		return "monospace"
+	}
+	return family + ", monospace"
 }
 
 // variant returns the font of a variant of text: bold (1) and italic (2).

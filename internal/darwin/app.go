@@ -176,6 +176,10 @@ func (b *Backend) Init(h platform.AppHandler, opts platform.AppOptions) error {
 		uintptr(nsString("NSSystemColorsDidChangeNotification")), 0)
 	send(send(workspace(), "notificationCenter"), "addObserver:selector:name:object:", uintptr(b.delegate), uintptr(sel("preferencesChanged:")),
 		uintptr(nsString("NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification")), 0)
+	// Fonts installed or removed while the app runs: Core Text posts this
+	// on the local center, on the main thread, once for each change.
+	send(center, "addObserver:selector:name:object:", uintptr(b.delegate), uintptr(sel("fontsChanged:")),
+		uintptr(nsString("CTFontManagerFontChangedNotification")), 0)
 	// The languages and regional formats of the user: Foundation tells of
 	// a new current locale, and System Settings of new languages, a new
 	// time and date format, which the current locale may not change. The
@@ -421,6 +425,9 @@ func registerAppDelegate() {
 		}),
 		method("localeChanged:", func(self id, _ objc.SEL, n id) {
 			theBackend.h.LocaleChanged()
+		}),
+		method("fontsChanged:", func(self id, _ objc.SEL, n id) {
+			theBackend.h.FontsChanged()
 		}),
 	})
 }

@@ -348,6 +348,16 @@ func contentLocaleChanged() {
 	}
 }
 
+// contentFontsChanged tells the windows of native UI that the system's
+// fonts changed, which they lay out and draw anew. Main thread only.
+func contentFontsChanged() {
+	for _, w := range Windows() {
+		if c := w.conn; c != nil && c.FontsChanged != nil {
+			c.FontsChanged()
+		}
+	}
+}
+
 func contentThemeChanged() {
 	for _, w := range Windows() {
 		if c := w.conn; c != nil && c.ThemeChanged != nil {

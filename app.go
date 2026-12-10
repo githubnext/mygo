@@ -835,6 +835,7 @@ func (appHandler) ThemeChanged() {
 func (appHandler) MemoryWarning()   { fire(&App.onMemoryWarning) }
 func (appHandler) DisplaysChanged() { Screen.changed() }
 func (appHandler) LocaleChanged()   { App.localeChangedFromSystem() }
+func (appHandler) FontsChanged()    { contentFontsChanged() }
 func (appHandler) PowerEvent(event string) {
 	switch event {
 	case "suspend":

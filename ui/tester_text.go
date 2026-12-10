@@ -110,6 +110,14 @@ func (t *Tester) SetLocale(tag string) {
 
 func (h *testHost) locale() string { return h.lang }
 
+// FontsChanged tells the window that the system's fonts changed, as a
+// window hears when the user installs or removes one: its text finds its
+// fonts anew, and lays out and draws again.
+func (t *Tester) FontsChanged() {
+	t.e.fontsChanged()
+	t.Frame()
+}
+
 // Press presses the primary button at p with mods held, and Release
 // releases it at p: a drag between them moves the pointer with MoveTo.
 func (t *Tester) Press(p Point, mods Modifiers) {

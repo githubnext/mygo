@@ -292,6 +292,9 @@ type AppHandler interface {
 	// LocaleChanged is called when the languages the user prefers, or the
 	// regional formats, may have changed, on the systems that report it.
 	LocaleChanged()
+	// FontsChanged is called when the system's fonts changed, as the user
+	// installed or removed one, on the systems that report it.
+	FontsChanged()
 	// PowerEvent is "suspend", "resume", "lock-screen" or "unlock-screen".
 	PowerEvent(event string)
 	// NetworkChanged reports the network's status, once Network.Watch was

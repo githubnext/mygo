@@ -8,6 +8,7 @@ import (
 	"slices"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/internal/text"
 	"github.com/egoist/mygo/plugins/terminal/internal/vt"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -97,8 +98,12 @@ func (v *view) layout(r ui.Rect, scale float32) {
 	f := t.font()
 	fk := f.key(scale)
 	t.mu.Unlock()
-	if fk != v.font {
-		v.font, v.scale = fk, scale
+	// A new generation of the text system may find other fonts for the
+	// same family, as one installed since (or the app registered): the
+	// grid is measured anew.
+	gen := text.Shared().Generation()
+	if fk != v.font || gen != v.textGen {
+		v.font, v.scale, v.textGen = fk, scale, gen
 		for i := range v.fonts {
 			v.fonts[i] = fk.variant(i)
 		}

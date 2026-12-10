@@ -353,6 +353,17 @@ func (e *engine) setLanguage(tag string) {
 	e.markAll(dirtyText | dirtyLayout | dirtyPaint)
 }
 
+// fontsChanged has the text system find its fonts anew, as the system's
+// changed (a family installed may now be found, one removed falls back),
+// and the window lay out and draw its text again.
+func (e *engine) fontsChanged() {
+	e.text.SystemFontsChanged()
+	e.bumpTextStyle()
+	clear(e.tcache)
+	e.markAll(dirtyText | dirtyLayout | dirtyPaint)
+	e.wake()
+}
+
 var singleTextRejectMask = [sa.MaskWords]uint64{
 	0: 1<<sa.UPosition | 1<<sa.UAttach | 1<<sa.UAlignSelf |
 		1<<sa.UMarginTop | 1<<sa.UMarginRight | 1<<sa.UMarginBottom | 1<<sa.UMarginLeft | 1<<sa.UMarginFlags |

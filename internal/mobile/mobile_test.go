@@ -105,6 +105,7 @@ func (a *app) MenuItemClicked(int)                               {}
 func (a *app) ThemeChanged()                                     { a.themes.Add(1) }
 func (a *app) DisplaysChanged()                                  {}
 func (a *app) LocaleChanged()                                    {}
+func (a *app) FontsChanged()                                     {}
 func (a *app) PowerEvent(string)                                 {}
 func (a *app) NetworkChanged(platform.NetworkStatus)             {}
 func (a *app) HotkeyPressed(int)                                 {}

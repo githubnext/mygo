@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/internal/l10n"
+	"github.com/egoist/mygo/internal/text"
 	"github.com/egoist/mygo/plugins/terminal/internal/vt"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/transfer"
@@ -253,9 +254,11 @@ type view struct {
 	// pixels per DIP, and size the element's in DIPs. fitW is the width of
 	// a cell at the font's own advance, which glyphs too wide for their
 	// cells shrink to, whatever Font.CellWidth makes the cells.
-	size                   [2]float32
-	font                   fontKey
-	fonts                  [4]ui.Font
+	size  [2]float32
+	font  fontKey
+	fonts [4]ui.Font
+	// textGen is the text system's Generation the grid was measured in.
+	textGen                uint64
 	scale                  float32
 	cellW, cellH, baseline int
 	fitW                   int
@@ -473,7 +476,7 @@ func (v *view) hovered(in bool) {
 // paintRoot paints the background and the padding, and notices a new
 // size, scale or theme, which the grid follows in a refresh.
 func (v *view) paintRoot(p *ui.Painter, r ui.Rect) {
-	if r != v.box || p.Scale() != v.pscale || p.Theme().Dark != v.dark {
+	if r != v.box || p.Scale() != v.pscale || p.Theme().Dark != v.dark || v.scale != 0 && text.Shared().Generation() != v.textGen {
 		v.box, v.pscale, v.dark = r, p.Scale(), p.Theme().Dark
 		v.invalidate()
 	}
@@ -613,9 +616,9 @@ type overlayLook struct {
 // time; all paints every row, as after a change of the theme.
 func (v *view) update(now time.Time, all bool) {
 	t := v.t
-	oldFont, oldScale, oldCols, oldRows := v.font, v.scale, v.cols, v.rows
+	oldFont, oldGen, oldScale, oldCols, oldRows := v.font, v.textGen, v.scale, v.cols, v.rows
 	v.layout(v.box, v.pscale)
-	if v.font != oldFont || v.scale != oldScale || v.cols != oldCols || v.rows != oldRows {
+	if v.font != oldFont || v.textGen != oldGen || v.scale != oldScale || v.cols != oldCols || v.rows != oldRows {
 		all = true
 	}
 	t.mu.Lock()

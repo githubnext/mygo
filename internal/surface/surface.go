@@ -131,6 +131,9 @@ type Conn struct {
 	// LocaleChanged is called when Locale or Region changed, for the
 	// content to build its frame anew.
 	LocaleChanged func()
+	// FontsChanged is called when the system's fonts changed, as the user
+	// installed one, for the content to find its fonts anew.
+	FontsChanged func()
 	// Capture renders the content as it is now into premultiplied RGBA.
 	Capture func() (width, height int, rgba []byte)
 	// CaptureHost may implement SettledCapturer. Keep it as any so
