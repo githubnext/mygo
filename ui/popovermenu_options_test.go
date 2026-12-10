@@ -499,3 +499,62 @@ func TestMenuSeparatorStyle(t *testing.T) {
 		t.Errorf("the menu button's separator is %v, want %v wide", b, plain.W-24)
 	}
 }
+
+// TestPopoverMenuButtonHighlight: Highlight paints the highlighted row of
+// the menu and of its submenus in place of the theme's Accent fill.
+func TestPopoverMenuButtonHighlight(t *testing.T) {
+	grey := style.RGB(220, 220, 220)
+	styled := NewSignal(false)
+	tt := NewTester(func() {
+		Column().Style(style.Padding(20)).Children(func() {
+			Dynamic(func() {
+				var opts []PopoverMenuButtonOptions
+				if styled.Get() {
+					opts = append(opts, PopoverMenuButtonOptions{Highlight: style.Background(grey)})
+				}
+				PopoverMenuButton("Actions", func(m *Menu) {
+					m.Item("Open")
+					m.Submenu("More", func(m *Menu) { m.Item("Elsewhere") })
+				}, opts...)
+			})
+		})
+	}, 400, 400)
+	theme := tt.e.theme
+	// rowPixel is the color of item's row at its right end, past its label.
+	rowPixel := func(item string) style.Color {
+		a, ok := tt.AccessByRole(RoleMenuItem, item)
+		if !ok {
+			t.Fatalf("no item %q: %q", item, tt.Texts())
+		}
+		r := a.Bounds
+		c := tt.Image().RGBAAt(int(r.X+r.W-4), int(r.Y+r.H/2))
+		return style.RGBA(c.R, c.G, c.B, float32(c.A)/255)
+	}
+
+	tt.Click("Actions")
+	tt.Key(0, KeyDown)
+	tt.Advance(time.Second)
+	if got := rowPixel("Open"); got != theme.Accent {
+		t.Errorf("without Highlight the highlighted row paints %v, want the theme's %v", got, theme.Accent)
+	}
+	tt.Key(0, KeyEscape)
+
+	styled.Set(true)
+	tt.Frame()
+	tt.Click("Actions")
+	tt.Key(0, KeyDown)
+	tt.Advance(time.Second)
+	if got := rowPixel("Open"); got != grey {
+		t.Errorf("with Highlight the highlighted row paints %v, want %v", got, grey)
+	}
+	tt.Key(0, KeyDown)
+	tt.Key(0, KeyRight)
+	if !tt.HasText("Elsewhere") {
+		t.Fatalf("the submenu did not open: texts %q", tt.Texts())
+	}
+	tt.Key(0, KeyDown)
+	tt.Advance(time.Second)
+	if got := rowPixel("Elsewhere"); got != grey {
+		t.Errorf("the submenu's highlighted row paints %v, want %v", got, grey)
+	}
+}
