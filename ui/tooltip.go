@@ -182,10 +182,60 @@ func TooltipBase[V StringValue](anchor Element, text V, fn func(tip Element)) {
 	})
 }
 
+// TooltipOptions place an element's tip and time it, over the defaults
+// Element.Tooltip and TooltipBase give it.
+//
+// Placement is where it goes by the element, flipping to the other side
+// where there is no room, as a popover does (its panel's
+// AttachedPlacement says where it went, for an arrow pointing at the
+// element): the zero Placement is the default, above and centered, 6
+// DIPs off. Delay is how long the pointer rests on the element before its
+// tip shows, the theme's TooltipDelay when 0, and Warm for how long after
+// a tip went the element's shows at once, two thirds of the delay when 0.
+//
+//	ui.TooltipBase(b, "Threads", look)
+//	b.TooltipOptions(ui.TooltipOptions{
+//		Placement: ui.Placement{Side: ui.SideRight, Align: s.Center, Offset: 9},
+//		Delay:     450 * time.Millisecond, Warm: 500 * time.Millisecond,
+//	})
+type TooltipOptions struct {
+	Placement   Placement
+	Delay, Warm time.Duration
+}
+
+// TooltipOptions sets the element's tip's placement and timing (see
+// TooltipOptions); it gives the element no tip of its own, which Tooltip,
+// TooltipBase or TooltipTruncated do.
+func (el Element) TooltipOptions(o TooltipOptions) Element {
+	id := el.node()
+	if id == 0 {
+		return el
+	}
+	e := el.c.e
+	t, _ := e.tips.(*tipState)
+	if t == nil {
+		t = newTips(el.c)
+	}
+	if t.opts == nil {
+		t.opts = map[nodeID]TooltipOptions{}
+	}
+	t.opts[id] = o
+	gen := e.n(id).gen
+	OnCleanup(func() {
+		if e.n(id).gen == gen {
+			delete(t.opts, id)
+		}
+	})
+	return el
+}
+
+// tipPlace is the default placement of a tip: above its element, centered.
+var tipPlace = Placement{Side: SideTop, Align: style.Center, Offset: 6}
+
 // newTips has the window show tooltips.
 func newTips(c *Context) *tipState {
 	t := &tipState{e: c.e, c: c, hoverLink: -1, link: -1, waitLink: -1}
-	t.l = layer{flags: layerNoInput | layerEscape, place: Placement{Side: SideTop, Align: style.Center, Offset: 6}}
+	t.l = layer{flags: layerNoInput | layerEscape, place: tipPlace}
 	t.l.dismiss = func() {
 		t.dismissed = t.shown
 		t.hide()
@@ -220,18 +270,27 @@ type tipState struct {
 	// app's look of the others' (SetTooltipStyle).
 	looks map[nodeID]func(tip Element)
 	style style.Attr
+	// opts are the elements' TooltipOptions, by element.
+	opts map[nodeID]TooltipOptions
 }
 
 // delay returns how long the pointer rests on id before its tip shows,
 // and for how long after a tip went the next shows at once: the
 // TooltipDelay of id's theme, a Themed's around it too.
 func (t *tipState) delay(id nodeID) (time.Duration, time.Duration) {
-	d := t.e.themeOf(id).TooltipDelay
+	o := t.opts[id]
+	d := o.Delay
+	if d == 0 {
+		d = t.e.themeOf(id).TooltipDelay
+	}
 	switch {
 	case d < 0:
 		return 0, 0
 	case d == 0:
 		d = tooltipDelay
+	}
+	if o.Warm > 0 {
+		return d, o.Warm
 	}
 	return d, d * 2 / 3
 }
@@ -463,6 +522,10 @@ func (t *tipState) show(id nodeID, link int, byFocus bool) {
 	}
 	t.shown, t.link, t.byFocus = id, link, byFocus
 	t.l.anchor = id
+	t.l.place = tipPlace
+	if o, ok := t.opts[id]; ok && o.Placement.Side != 0 {
+		t.l.place = o.Placement
+	}
 	if t.text == nil {
 		t.text = NewSignal("")
 	}

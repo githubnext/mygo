@@ -138,12 +138,13 @@ var uiNames = set(
 	"TextSnapshot", "TextStroke", "TextUpstream", "Textf", "Theme", "ThemeValue", "Themed",
 	"TimeInput", "Timeline", "TimelineOptions", "TitleBar", "Toast", "ToastParts",
 	"ToastViewportBase", "Toggle", "ToggleBase", "ToggleGroup", "TokenField",
-	"TokenFieldElement", "Toolbar", "TooltipBase", "Touch", "TouchBegan", "TouchCanceled",
-	"TouchEnded", "TouchMoved", "TouchPhase", "Transforms", "TransformsValue", "Transition",
-	"TransitionValue", "Translation", "Tree", "TreeBase", "TreeElement", "TreeRow", "Tween",
-	"TweenPlacement", "UTF16ByteOffset", "UTF16Len", "Untrack", "Vertical", "Video",
-	"VideoDecoder", "VideoFrame", "VideoPlayer", "VideoSeeker", "View", "Watch", "WatchFunc",
-	"WebView", "WithPrevious", "YUVFormat", "YUVImage", "YUVMatrix", "ZStack",
+	"TokenFieldElement", "Toolbar", "TooltipBase", "TooltipOptions", "Touch", "TouchBegan",
+	"TouchCanceled", "TouchEnded", "TouchMoved", "TouchPhase", "Transforms",
+	"TransformsValue", "Transition", "TransitionValue", "Translation", "Tree", "TreeBase",
+	"TreeElement", "TreeRow", "Tween", "TweenPlacement", "UTF16ByteOffset", "UTF16Len",
+	"Untrack", "Vertical", "Video", "VideoDecoder", "VideoFrame", "VideoPlayer",
+	"VideoSeeker", "View", "Watch", "WatchFunc", "WebView", "WithPrevious", "YUVFormat",
+	"YUVImage", "YUVMatrix", "ZStack",
 )
 
 // styleNames are the names package style exports.
@@ -240,9 +241,9 @@ var uiMethods = set(
 	"SelectMany", "Selectable", "Selected", "SelectedColumns", "SelectedTexts", "Selecting",
 	"SelectionColor", "SelectionTextColor", "SetChanged", "SetTextSelection", "Shown",
 	"Size", "Sort", "SortBy", "Step", "Style", "TabStop", "TextClient", "TextInputClient",
-	"TextRanges", "TextSelection", "Tooltip", "TooltipTruncated", "TrackLines",
-	"TrackScroll", "Transitioning", "TruncateMiddle", "TruncateStart", "Truncated",
-	"Unselectable", "Valid", "Validate", "Value", "VirtualColumns", "Visible",
+	"TextRanges", "TextSelection", "Tooltip", "TooltipOptions", "TooltipTruncated",
+	"TrackLines", "TrackScroll", "Transitioning", "TruncateMiddle", "TruncateStart",
+	"Truncated", "Unselectable", "Valid", "Validate", "Value", "VirtualColumns", "Visible",
 	"WindowToLocal",
 )
 

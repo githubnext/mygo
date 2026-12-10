@@ -622,3 +622,68 @@ func TestTooltipTakesNoWheel(t *testing.T) {
 		t.Error("the wheel over the tip did not scroll the content under it")
 	}
 }
+
+// TestTooltipOptions: an element's TooltipOptions place its tip beside it
+// (out to the right, centred on it, 9 off, as a rail's), its panel's
+// AttachedPlacement says so, and time it: 0.45 seconds' rest, then the
+// next shows at once for half a second after one went. Elements without
+// keep the default, above them after 0.6 seconds.
+func TestTooltipOptions(t *testing.T) {
+	var side Side
+	tt := NewTester(func() {
+		Column().Style(style.Padding(80, 40), style.Gap(20), style.Align(style.Start)).Children(func() {
+			for _, name := range []string{"Threads", "Projects"} {
+				b := Button(name)
+				TooltipBase(b, name+" tip", func(tip Element) {
+					tip.Style(style.Padding(4))
+					Text(name + " tip")
+					Watch(func() Side { return tip.AttachedPlacement().Side }, func(s, _ Side) { side = s })
+				})
+				b.TooltipOptions(TooltipOptions{
+					Placement: Placement{Side: SideRight, Align: style.Center, Offset: 9},
+					Delay:     450 * time.Millisecond, Warm: 500 * time.Millisecond,
+				})
+			}
+			Button("Plain").Tooltip("Plain tip")
+		})
+	}, 400, 300)
+	tt.Hover("Threads")
+	tt.Advance(400 * time.Millisecond)
+	if tt.HasText("Threads tip") {
+		t.Fatal("the tip shows before the pointer rested 0.45 seconds")
+	}
+	tt.Advance(60 * time.Millisecond)
+	if !tt.HasText("Threads tip") {
+		t.Fatalf("no tip once the pointer rested 0.45 seconds; texts %q", tt.Texts())
+	}
+	tt.Frame()
+	b, r := box(t, tt, "Threads"), box(t, tt, "Threads tip")
+	if absf(r.X-4-(b.X+b.W+9)) > 1 || absf((r.Y+r.H/2)-(b.Y+b.H/2)) > 4 {
+		t.Errorf("the tip's text is at %v, not 9 right of %v and centred on it", r, b)
+	}
+	if side != SideRight {
+		t.Errorf("AttachedPlacement's side is %v, not SideRight", side)
+	}
+	// Gone 0.4 seconds, over the default warm 0.3 but under the half second: the next at once.
+	tt.MoveTo(Point{390, 290})
+	tt.Advance(16 * time.Millisecond)
+	tt.Advance(400 * time.Millisecond)
+	tt.Hover("Projects")
+	tt.Advance(16 * time.Millisecond)
+	if !tt.HasText("Projects tip") {
+		t.Errorf("the next tip waits 0.4 seconds after one went; texts %q", tt.Texts())
+	}
+	// The plain one keeps the default: above, after 0.6 seconds.
+	tt.MoveTo(Point{390, 290})
+	tt.Advance(10 * time.Second)
+	tt.Hover("Plain")
+	tt.Advance(500 * time.Millisecond)
+	if tt.HasText("Plain tip") {
+		t.Fatal("the plain tip shows before 0.6 seconds")
+	}
+	tt.Advance(150 * time.Millisecond)
+	p, pr := box(t, tt, "Plain"), box(t, tt, "Plain tip")
+	if pr.Y+pr.H > p.Y {
+		t.Errorf("the plain tip is at %v, not above %v", pr, p)
+	}
+}
