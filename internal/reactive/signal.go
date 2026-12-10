@@ -1,14 +1,33 @@
 package reactive
 
-import "fmt"
+import (
+	"fmt"
+	"reflect"
+)
 
 // Signal holds a value that memos and effects read and are run again for
 // when it changes.
+//
+// The zero Signal is ready to use, holding the zero value, as a field of
+// a struct the app keeps by pointer: a write of an equal value (== where
+// T compares) wakes nothing, as NewSignal's. Readers link to its address,
+// so it must not be copied once used (go vet reports a copy).
 type Signal[T any] struct {
+	_     noCopy
 	n     node
 	value T
+	// equal is nil only in a zero Signal not yet written, which takes
+	// zeroEqual as it first is.
 	equal func(a, b T) bool
 }
+
+// noCopy has go vet's copylocks check report a copy of what holds it: a
+// signal or a store is a node of the graph, whose readers link to its
+// address, and a copy would share its links.
+type noCopy struct{}
+
+func (*noCopy) Lock()   {}
+func (*noCopy) Unlock() {}
 
 // NewSignal returns a signal holding v. A write of an equal value (==)
 // wakes nothing.
@@ -20,7 +39,23 @@ func NewSignal[T comparable](v T) *Signal[T] {
 // equal says the values are equal. With a nil equal every write wakes what
 // reads it, as for slices and maps changed in place.
 func NewSignalFunc[T any](v T, equal func(a, b T) bool) *Signal[T] {
+	if equal == nil {
+		equal = differ[T]
+	}
 	return &Signal[T]{n: node{kind: kindSignal}, value: v, equal: equal}
+}
+
+// differ is the equal of a signal every write wakes the readers of.
+func differ[T any](a, b T) bool { return false }
+
+// zeroEqual is how a zero Signal compares its values: with == where T
+// compares, as NewSignal's, else not at all, as NewSignalFunc's with a nil
+// equal.
+func zeroEqual[T any]() func(a, b T) bool {
+	if reflect.TypeFor[T]().Comparable() {
+		return func(a, b T) bool { return any(a) == any(b) }
+	}
+	return differ[T]
 }
 
 // Get returns the value, and subscribes the memo or effect running to it.
@@ -37,7 +72,11 @@ func (s *Signal[T]) Set(v T) {
 	if inOwned() {
 		checkWrite(&s.n)
 	}
-	if s.equal != nil && s.equal(s.value, v) {
+	if s.equal == nil {
+		// A zero Signal, written for the first time.
+		s.equal = zeroEqual[T]()
+	}
+	if s.equal(s.value, v) {
 		return
 	}
 	s.value = v

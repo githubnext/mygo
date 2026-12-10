@@ -243,6 +243,35 @@ func todosView(st *ui.Store[Model]) {
   over `st.Get` shows the items as values, and makes a row anew when its
   item changes.)
 
+### Zero values
+
+A zero `ui.Store` and a zero `ui.Signal` are ready to use, holding the
+zero value, as a `sync.Mutex` is. A model the app keeps by pointer can
+hold them as fields, and a test's struct literal (`&App{}`) gives a
+working model with no constructor and no accessor that makes them on
+first use:
+
+```go
+type App struct {
+	todos ui.Store[[]Todo]
+	hover ui.Signal[bool]
+}
+
+a := &App{}
+ui.ForStore(&a.todos, todoID, todoRow)
+a.todos.Update(func(l *[]Todo) { *l = append(*l, t) })
+a.hover.Set(true)
+```
+
+A zero `Signal` compares its values with `==` where its type allows it,
+as `NewSignal`'s, so an equal `Set` wakes nothing; for a type `==` can't
+compare (a slice), every `Set` wakes its readers, as with
+`NewSignalFunc(v, nil)`. Reads of a zero value write nothing to it. Its
+first `Update`, `Set` or `Field`, on the UI's goroutine as every write
+is, finds how its type compares. Readers and parts link to its address,
+so a store or signal must not be copied once used, and `go vet` reports
+a copy, as it does for a mutex. Keep the struct holding them by pointer.
+
 How a part tells that it changed depends on its type. A type holding no
 pointer, slice, map, interface, channel or func, as `Todo` above, is
 compared with `==` (a pointer to one, by what it points to), so that
