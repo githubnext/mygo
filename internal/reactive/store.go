@@ -21,7 +21,8 @@ import (
 // changed depends on its type (see StoreKind): by == for values that hold
 // nothing shared (flat), by == of the value pointed to for a pointer to
 // one, and otherwise on every Update that reaches it, its Selects
-// cutting off.
+// cutting off. A type with an Equal method, func (T) Equal(T) bool, is
+// compared with it, against a shallow copy of the value last told.
 type Store[T any] struct {
 	n node
 	// value is a root's value, or the item of a row of ui.ForStore over a
@@ -111,7 +112,8 @@ func NewItem[T any](v T, kind *StoreKind, same func(a, b T) bool) *Store[T] {
 }
 
 // SetItem gives an item's store its new value, waking its readers if it
-// changed.
+// changed. The store takes v even when its Equal says it did not, waking
+// nothing: reads give the item as it is.
 func SetItem[T any](s *Store[T], v T) {
 	defer settle()
 	if s.kind.deep() {
@@ -212,7 +214,7 @@ func (s *Store[T]) Update(fn func(v *T)) {
 		}
 		if s.parent != nil {
 			lo, hi := s.span()
-			s.parent.touched(s, lo, hi, s.kind.deep())
+			s.parent.touched(s, lo, hi, s.kind.wide())
 		}
 	})
 }
@@ -283,6 +285,11 @@ func (s *Store[T]) remember() { s.rememberAt(s.ptr()) }
 
 // rememberAt records *p, the value now, as told.
 func (s *Store[T]) rememberAt(p *T) {
+	if s.kind.eq != nil {
+		s.snap = *p
+		s.flags |= storeTold
+		return
+	}
 	if s.kind.deep() {
 		return
 	}
@@ -301,6 +308,9 @@ func (s *Store[T]) differs() bool { return s.differsAt(s.ptr()) }
 func (s *Store[T]) differsAt(p *T) bool {
 	if s.kind.deep() || s.flags&storeTold == 0 {
 		return true
+	}
+	if s.kind.eq != nil {
+		return !s.kind.eq(unsafe.Pointer(p), unsafe.Pointer(&s.snap))
 	}
 	if s.kind.elem == nil {
 		return any(*p) != any(s.snap)
@@ -338,6 +348,11 @@ func (s *Store[T]) diffAt(p *T) bool {
 		return false
 	}
 	if !s.differsAt(p) {
+		if s.kind.eq != nil {
+			// Its Equal may not read what its parts are.
+			s.rememberAt(p)
+			s.diffKids()
+		}
 		return false
 	}
 	s.rememberAt(p)
@@ -358,7 +373,10 @@ func (s *Store[T]) stale() bool {
 	if s.flags&storeGone != 0 {
 		return false
 	}
-	if !s.kind.deep() {
+	if s.kind.eq != nil && s.differs() {
+		return true
+	}
+	if s.kind.flat || s.kind.elem != nil {
 		return s.differs()
 	}
 	for _, k := range s.kids {
@@ -482,15 +500,34 @@ type StoreKind struct {
 	// pointed to is compared, with elemEqual.
 	elem      reflect.Type
 	elemEqual func(a, b unsafe.Pointer) bool
+	// eq is the type's Equal method, func (T) Equal(T) bool, at two
+	// addresses: what the store compares with, against a shallow copy.
+	eq func(a, b unsafe.Pointer) bool
 }
 
-// deep says the value holds what may change without == seeing it: every
-// Update reaching it may have changed it.
-func (k *StoreKind) deep() bool { return !k.flat && k.elem == nil }
+// deep says the value holds what may change without == or its Equal
+// seeing it: every Update reaching it may have changed it.
+func (k *StoreKind) deep() bool { return k.wide() && k.eq == nil }
 
-// kindOf returns how stores tell values of T changed.
-func kindOf[T any]() *StoreKind {
-	return KindOf(reflect.TypeFor[T]())
+// wide says a write of the value may reach memory outside it, through
+// a pointer, slice or map in it, which other parts may hold.
+func (k *StoreKind) wide() bool { return !k.flat && k.elem == nil }
+
+// equaler is a type with an Equal method, as time.Time's.
+type equaler[T any] interface{ Equal(T) bool }
+
+// equalMethod returns T's Equal method at two addresses, or nil for a
+// type without one. It is called on a pointer when it can be, which
+// boxes nothing.
+func equalMethod[T any]() func(a, b unsafe.Pointer) bool {
+	if _, ok := any((*T)(nil)).(equaler[T]); ok {
+		return func(a, b unsafe.Pointer) bool { return any((*T)(a)).(equaler[T]).Equal(*(*T)(b)) }
+	}
+	var zero T
+	if _, ok := any(zero).(equaler[T]); ok {
+		return func(a, b unsafe.Pointer) bool { return any(*(*T)(a)).(equaler[T]).Equal(*(*T)(b)) }
+	}
+	return nil
 }
 
 // kinds are the kinds of the types stores were made for, by type: an
@@ -501,14 +538,18 @@ var (
 	kinds   map[reflect.Type]*StoreKind
 )
 
-// KindOf returns how stores tell values of t changed.
-func KindOf(t reflect.Type) *StoreKind {
+// kindOf is KindOf.
+func kindOf[T any]() *StoreKind { return KindOf[T]() }
+
+// KindOf returns how stores tell values of T changed.
+func KindOf[T any]() *StoreKind {
+	t := reflect.TypeFor[T]()
 	kindsMu.Lock()
 	defer kindsMu.Unlock()
 	if k := kinds[t]; k != nil {
 		return k
 	}
-	k := &StoreKind{size: t.Size(), flat: flatType(t)}
+	k := &StoreKind{size: t.Size(), flat: flatType(t), eq: equalMethod[T]()}
 	if !k.flat && t.Kind() == reflect.Pointer && flatType(t.Elem()) {
 		k.elem = t.Elem()
 		k.elemEqual = equalFunc(t.Elem())
