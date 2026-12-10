@@ -219,6 +219,7 @@ its own.
 | `6da80448`, `bb4e18d2` | Windows: #14's and #20's tests no longer lean on `time.Now()` advancing between frames or on `/tmp/a` being absolute |
 | `99728a2f` | **Moot in beta.8:** `TestMenuSeparatorStyle` samples the line at its middle. It is the hunk of upstream `029d0003` and `a110e00b` (#3016), which merged clean, so the file is beta.8's |
 | `ea4f3c40`, `a324ecf8` | e2e: a test that leaves a dialog running fails by name and the dialog goes (`watchLeftBehind`); a native flyout's size wait fails without reading a nil page — upstreamable |
+| `93f44a6c` | A window closing disposes its components with its context current, as a frame or handler does: a cleanup calling `ui.Current` (Hive's composer giving up the keyboard) panicked only on close, inside `prepareQuit`, so the process exited 2 before `finish` and an update's `Relaunch` never reopened the app (`TestClosingWindowCleanupsHaveItsContext`) — upstreamable |
 
 Tests added on the branch for fork patches whose authors couldn't check
 them on macOS: `TestTitleBarRoomIsTheTrafficLights` (#24's room is
