@@ -1244,7 +1244,7 @@ func (e *engine) leave(id nodeID) bool {
 func (e *engine) noteOwnerExiting(id nodeID) {
 	if reactive.DisposedDepended != nil || reactive.DisposedRead != nil {
 		if x := e.ext[id]; x != nil && x.owner != nil {
-			x.owner.SetExiting(true)
+			reactive.SetOwnerExiting(x.owner, true)
 		}
 	}
 }
