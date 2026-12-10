@@ -897,21 +897,33 @@ func (e *engine) close() {
 		// A drag the window started is given up with it.
 		d.escape()
 	}
+	e.disposeAll()
+	e.layers = nil
+	e.nodes, e.texts, e.tcache, e.ext = nil, nil, nil, nil
+	e.cur, e.prev = &scene.Scene{}, &scene.Scene{}
+	e.updatePopupShown()
+}
+
+// disposeAll disposes the window's components and what the layers opened
+// from handlers made, with the window's context current: their cleanups
+// run as they do when they go while the window runs (in a frame or a
+// handler), where ui.Current is the window's. Without it, a cleanup that
+// asked for the context (to give up the keyboard, say) panicked only as
+// the window closed, which is as the app quits: the panic ended the
+// process before App.Run returned, and a Relaunch never started the app
+// again.
+func (e *engine) disposeAll() {
+	defer e.ctx.enter()()
 	if e.owner != nil {
 		e.stopLanguage()
 		e.owner.Dispose()
 	}
-	// What the layers opened from handlers made.
 	for _, l := range e.layers {
 		l.open = false
 		if l.owner != nil {
 			l.owner.Dispose()
 		}
 	}
-	e.layers = nil
-	e.nodes, e.texts, e.tcache, e.ext = nil, nil, nil, nil
-	e.cur, e.prev = &scene.Scene{}, &scene.Scene{}
-	e.updatePopupShown()
 }
 
 // framePath tells how the window drew its last frame, for

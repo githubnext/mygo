@@ -117,6 +117,33 @@ func TestClosedWindowHoldsNoNode(t *testing.T) {
 	}
 }
 
+// A window closing runs its components' cleanups as they run when they go
+// while it runs: with its context current, so a cleanup may call Current
+// (to give up the keyboard, say), and with none left current after. One
+// that did panicked only as the window closed, as the app quit, and the
+// panic ended the process before a Relaunch could start it again.
+func TestClosingWindowCleanupsHaveItsContext(t *testing.T) {
+	var made, root, child *Context
+	tt := NewTester(func() {
+		made = Current()
+		OnCleanup(func() { root = Current() })
+		Show(func() bool { return true }, func() {
+			Box().Style(style.Height(1))
+			OnCleanup(func() { child = Current() })
+		})
+	}, 100, 50)
+	tt.Frame()
+	if got := panicText(tt.Close); got != "" {
+		t.Fatalf("closing the window panicked: %s", got)
+	}
+	if root != made || child == nil || child.e != made.e {
+		t.Errorf("cleanups ran with context %p (root) and %p (child), want the window's %p", root, child, made)
+	}
+	if got := panicText(func() { Current() }); !strings.Contains(got, "outside a window") {
+		t.Errorf("the closed window's context stays current: Current after close = %q", got)
+	}
+}
+
 // Two elements under one parent with the same key are two elements, each
 // with its own node, the tree whole around them, and the second key is
 // logged.
