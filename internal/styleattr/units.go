@@ -9,8 +9,8 @@ import "unsafe"
 const (
 	MaskWords         = 3
 	OffSet    uintptr = 824
-	Size      uintptr = 848
-	NUnits            = 145
+	Size      uintptr = 856
+	NUnits            = 146
 )
 
 // The units of a resolved style, by their names.
@@ -160,6 +160,7 @@ const (
 	UAutoColumns         = 142
 	UAutoFlow            = 143
 	UOrder               = 144
+	UNaturalRatio        = 145
 )
 
 // The offsets of the units.
@@ -309,6 +310,7 @@ const (
 	OffAutoColumns         uintptr = 808
 	OffAutoFlow            uintptr = 816
 	OffOrder               uintptr = 818
+	OffNaturalRatio        uintptr = 848
 )
 
 // Units are the units of a resolved style.
@@ -458,6 +460,7 @@ var Units = [NUnits]Unit{
 	{808, 8, UnitPointer},
 	{816, 1, UnitBytes},
 	{818, 2, UnitBytes},
+	{848, 1, UnitBytes},
 }
 
 // UnitNames are the names of the units, which the inspector reads.
@@ -607,6 +610,7 @@ var UnitNames = [NUnits]string{
 	"AutoColumns",
 	"AutoFlow",
 	"Order",
+	"naturalRatio",
 }
 
 // stateUnits are the bits of the units that are states.
@@ -651,5 +655,5 @@ type Mem struct {
 	_ unsafe.Pointer
 	_ unsafe.Pointer
 	_ unsafe.Pointer
-	_ [4]uint64
+	_ [5]uint64
 }
