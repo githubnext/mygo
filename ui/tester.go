@@ -31,8 +31,9 @@ type Tester struct {
 	now           time.Time
 	from          int
 	// writesFrom is the first of ownedWrites that are this Tester's,
-	// staticFrom of staticEffects, and storeFrom of storeWrites.
-	writesFrom, staticFrom, storeFrom int
+	// staticFrom of staticEffects, storeFrom of storeWrites, and
+	// disposedFrom of disposedMemos.
+	writesFrom, staticFrom, storeFrom, disposedFrom int
 	// held are the modifier keys held for the pointer's events
 	// (HoldModifiers).
 	held Modifiers
@@ -210,6 +211,8 @@ func watchGraph() {
 	reactive.UntrackedRead = reportUntracked
 	reactive.WriteInOwnedScope = reportOwnedWrite
 	reactive.StoreWrittenOutside = reportStoreWrite
+	reactive.DisposedRead = reportDisposedRead
+	reactive.DisposedDepended = reportDisposedDepended
 	reportStatic = reportStaticEffect
 }
 
@@ -240,7 +243,8 @@ func newTesterWith(setup func(h *testHost), view func(), width, height float32) 
 		e.enableTouch()
 	}
 	e.setSize(width, height, e.scale)
-	t := &Tester{e: e, h: h, now: time.Unix(1_000_000, 0), from: len(untrackedReads), writesFrom: len(ownedWrites), staticFrom: len(staticEffects), storeFrom: len(storeWrites)}
+	t := &Tester{e: e, h: h, now: time.Unix(1_000_000, 0), from: len(untrackedReads), writesFrom: len(ownedWrites), staticFrom: len(staticEffects), storeFrom: len(storeWrites), disposedFrom: len(disposedMemos)}
+	disposedFrom = t.disposedFrom
 	h.clock = t.now
 	t.desktopMotion = e.reduceMotion
 	t.followMotion()
