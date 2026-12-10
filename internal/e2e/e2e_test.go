@@ -1190,6 +1190,13 @@ func TestTrafficLightPosition(t *testing.T) {
 		})
 	}
 	placed("in a new window")
+	// TrafficLightOffset puts it on a half point.
+	half := newWindow(t, mygo.WindowOptions{Width: 400, Height: 240, TitleBarStyle: mygo.TitleBarHidden,
+		TrafficLightPosition: &mygo.Point{X: 17, Y: 17}, TrafficLightOffset: struct{ X, Y float64 }{0.5, 0.5}})
+	eventually(t, "the close button at (17.5, 17.5)", func() bool {
+		x, y, _ := trafficLights(half)
+		return x == 17.5 && y == 17.5
+	})
 	w.Page().LoadHTML("<title>Traffic lights</title>", "")
 	eventually(t, "the page's title", func() bool { return w.Title() == "Traffic lights" })
 	placed("once the window takes the page's title")

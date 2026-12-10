@@ -133,6 +133,12 @@ type WindowOptions struct {
 	// hidden title bar (macOS): the top-left corner of the close button
 	// goes this far from the top-left corner of the window.
 	TrafficLightPosition *Point
+	// TrafficLightOffset adds a fraction of a point to TrafficLightPosition
+	// (macOS), so the controls' middle can land on a half point, the middle
+	// of an odd-sized column or row of what the window draws: {0.5, 0.5}
+	// puts a 14-point close button's middle on whole points from an odd
+	// position. It does nothing without TrafficLightPosition.
+	TrafficLightOffset struct{ X, Y float64 }
 	// TitleBarHeight is the height of the title bar that the page of a
 	// window with a hidden title bar draws (Linux, Windows): the window
 	// controls fill it on Windows and are centered in it on Linux. Zero is
@@ -872,7 +878,8 @@ func (w *Window) platformOptions(o *WindowOptions) *platform.WindowOptions {
 		p.DevTools = IsDev()
 	}
 	if o.TrafficLightPosition != nil {
-		p.TrafficLightPosition = &platform.Point{X: o.TrafficLightPosition.X, Y: o.TrafficLightPosition.Y}
+		p.TrafficLightPosition = &platform.PointF{X: float64(o.TrafficLightPosition.X) + o.TrafficLightOffset.X,
+			Y: float64(o.TrafficLightPosition.Y) + o.TrafficLightOffset.Y}
 	}
 	if o.Parent != nil && o.Parent.native != nil {
 		p.Parent = o.Parent.native

@@ -150,7 +150,7 @@ type window struct {
 	programmatic  bool
 	closed        bool
 	sheet         bool
-	trafficLights *platform.Point
+	trafficLights *platform.PointF
 	// hiddenButtons is the minimize and zoom buttons ShowWindowButtons hid, shown again in full screen.
 	hiddenButtons [2]bool
 	// surface shows the content MyGo draws, in place of the web view.
@@ -1907,11 +1907,11 @@ func (w *window) TitleBar() platform.TitleBar {
 	c, z := msgRect(closeBtn, sel("frame")), msgRect(zoom, sel("frame"))
 	if p := w.trafficLights; p != nil {
 		// Where layoutTrafficLights puts them, which may not have run yet.
-		right := float64(p.X) + z.Origin.X - c.Origin.X + z.Size.Width
+		right := p.X + z.Origin.X - c.Origin.X + z.Size.Width
 		return platform.TitleBar{
-			Height: int(math.Round(c.Size.Height + 2*float64(p.Y))),
+			Height: int(math.Round(c.Size.Height + 2*p.Y)),
 			Left:   int(math.Ceil(right)),
-			Bottom: int(math.Ceil(float64(p.Y) + c.Size.Height)),
+			Bottom: int(math.Ceil(p.Y + c.Size.Height)),
 		}
 	}
 	frame := msgRect(w.win, sel("frame"))
@@ -2007,7 +2007,7 @@ func (w *window) layoutTrafficLights() {
 		return
 	}
 	btnFrame := msgRect(closeBtn, sel("frame"))
-	height := btnFrame.Size.Height + 2*float64(p.Y)
+	height := btnFrame.Size.Height + 2*p.Y
 	winFrame := msgRect(w.win, sel("frame"))
 	cf := msgRect(container, sel("frame"))
 	cf.Size.Height = height
@@ -2018,7 +2018,7 @@ func (w *window) layoutTrafficLights() {
 	gap := msgRect(mini, sel("frame")).Origin.X - btnFrame.Origin.X
 	for i := uintptr(0); i < 3; i++ {
 		btn := send(w.win, "standardWindowButton:", i)
-		msgSetPoint(btn, sel("setFrameOrigin:"), NSPoint{float64(p.X) + float64(i)*gap, float64(p.Y)})
+		msgSetPoint(btn, sel("setFrameOrigin:"), NSPoint{p.X + float64(i)*gap, p.Y})
 	}
 }
 

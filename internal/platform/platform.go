@@ -63,6 +63,9 @@ var ErrNotificationsDenied = errors.New("mygo: the user does not allow notificat
 // primary display).
 type Point struct{ X, Y int }
 
+// PointF is a point with fractions of a point.
+type PointF struct{ X, Y float64 }
+
 // Size is a width and height in DIPs.
 type Size struct{ Width, Height int }
 
@@ -506,7 +509,9 @@ type WindowOptions struct {
 	// which the page draws itself: TitleBar is then zero.
 	HideWindowButtons    bool
 	HideTabsWhenPushed   bool
-	TrafficLightPosition *Point
+	// TrafficLightPosition is the close button's top-left corner, in points
+	// (TrafficLightPosition and TrafficLightOffset in mygo.WindowOptions).
+	TrafficLightPosition *PointF
 	Vibrancy             string
 	// VibrancyTint tints the material, where the platform's material takes
 	// one (macOS 26's Liquid Glass): nil for none.
