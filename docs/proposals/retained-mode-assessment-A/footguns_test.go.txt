@@ -1,0 +1,260 @@
+package ui_test
+
+// Footguns of MyGo 1.0's retained model, each shown with ui.Tester and
+// counted (never timed), with the idiomatic form beside it. Scratch for
+// docs/proposals/retained-mode-assessment-A.md; not meant to land.
+
+import (
+	"fmt"
+	"testing"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+// shared is an object that outlives the views that show it, as Hive's
+// convSig: kept in a map by thread, shown by every pane of the thread.
+type shared struct {
+	rows  *ui.Signal[int]
+	items *ui.Memo[int] // made lazily, by whichever view mounts first
+}
+
+// 1. A memo kept on a shared object dies with the view that made it, and
+// whatever binds it afterwards reads a stale value, silently.
+func TestAssessSharedMemoDiesWithItsView(t *testing.T) {
+	ui.TakeTurn(t)
+	sh := &shared{rows: ui.NewSignal(1)}
+	focus := ui.NewSignal(false)
+	tt := ui.NewTester(func() {
+		ui.DynamicOn(focus.Get, func(bool) {
+			if sh.items == nil {
+				sh.items = ui.NewMemo(func() int { return sh.rows.Get() * 10 })
+			}
+			ui.Text(func() string { return fmt.Sprint("items ", sh.items.Get()) })
+		})
+	}, 300, 100)
+	defer tt.Close()
+	if _, ok := tt.Find("items 10"); !ok {
+		t.Fatal("first view: no items 10")
+	}
+	focus.Set(true) // the focus flips: the view is made anew, the old one disposed
+	tt.Frame()
+	sh.rows.Set(2)
+	tt.Frame()
+	_, fresh := tt.Find("items 20")
+	_, stale := tt.Find("items 10")
+	t.Logf("after the flip and a write: shows items 20: %v, still shows items 10: %v", fresh, stale)
+	t.Logf("diagnostics: untracked %v, owned writes %v, static effects %v", tt.Untracked(), tt.OwnedWrites(), tt.StaticEffects())
+	if fresh || !stale {
+		t.Errorf("expected the footgun: the rebuilt view bound a dead memo")
+	}
+}
+
+// 1b. The idiom: signals on the shared object, the memo made in the view.
+func TestAssessMemoPerViewSurvives(t *testing.T) {
+	ui.TakeTurn(t)
+	sh := &shared{rows: ui.NewSignal(1)}
+	focus := ui.NewSignal(false)
+	tt := ui.NewTester(func() {
+		ui.DynamicOn(focus.Get, func(bool) {
+			items := ui.NewMemo(func() int { return sh.rows.Get() * 10 })
+			ui.Text(func() string { return fmt.Sprint("items ", items.Get()) })
+		})
+	}, 300, 100)
+	defer tt.Close()
+	focus.Set(true)
+	tt.Frame()
+	sh.rows.Set(2)
+	tt.Frame()
+	if _, ok := tt.Find("items 20"); !ok {
+		t.Error("memo per view: no items 20")
+	}
+}
+
+// layout stands for Hive's tab layout: a model mutated in place, read
+// through one coarse version signal.
+type layout struct{ panes int }
+
+// 2. A memo that returns a fresh pointer (a Clone) on every version bump
+// fails pointer equality, and the DynamicOn keyed by it tears down and
+// remakes everything it shows on every bump, though nothing changed.
+func TestAssessCloneInMemoRemakesOnEveryBump(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		clone bool
+	}{{"clone", true}, {"same node", false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			ui.TakeTurn(t)
+			ver := ui.NewSignal[uint64](0)
+			model := &layout{panes: 3}
+			tt := ui.NewTester(func() {
+				lay := ui.NewMemoFunc(func() *layout {
+					ver.Get()
+					if tc.clone {
+						c := *model
+						return &c
+					}
+					return model
+				}, func(a, b *layout) bool { return a == b })
+				ui.DynamicOn(lay.Get, func(l *layout) {
+					ui.Column().Children(func() {
+						for i := range 40 {
+							ui.Row().Style(s.Padding(2)).Children(func() { ui.Text(fmt.Sprint("pane ", i)) })
+						}
+					})
+				})
+			}, 400, 900)
+			defer tt.Close()
+			before := tt.Stats()
+			const bumps = 10
+			for range bumps {
+				ver.Set(ver.Peek() + 1) // a settle that changed nothing this view shows
+				tt.Frame()
+			}
+			after := tt.Stats()
+			t.Logf("%s: %d bumps, nothing changed: %d nodes made, %d measured, %d frames",
+				tc.name, bumps, after.Made-before.Made, after.Measured-before.Measured, after.Frames-before.Frames)
+		})
+	}
+}
+
+// 3. pickFunc(..., return false): a memo that never says "the same" wakes
+// every reader on every bump. Readers that cut off by value (a string
+// key) do no more work; those that key a remake on a value with a clock
+// in it (a "2m ago") remake whenever it ticks; and an Enter transition
+// on what is remade plays again: the flicker.
+func TestAssessNeverEqualMemoAndSignatureKeys(t *testing.T) {
+	ui.TakeTurn(t)
+	ver := ui.NewSignal[uint64](0)
+	minute := 0 // a clock read in the signature, as since(th.LastActive())
+	status := "working"
+	tt := ui.NewTester(func() {
+		d := ui.NewMemoFunc(func() []string { ver.Get(); return []string{"a", "b", "c"} }, func(a, b []string) bool { return false })
+		ui.DynamicOn(func() string {
+			return fmt.Sprintf("%v|%s|%dm", d.Get(), status, minute)
+		}, func(string) {
+			for _, k := range ui.Untrack(d.Get) {
+				ui.Row().Style(s.Padding(4), ui.Animate(&ui.Transition{Opacity: true, Pose: true}), s.Enter(s.Opacity(0), s.Y(-8))).
+					Children(func() { ui.Text("row " + k) })
+			}
+		})
+	}, 300, 300)
+	defer tt.Close()
+	tt.Advance(1_000_000_000) // let the first Enter finish
+	pos := func() float32 { r, _ := tt.Find("row a"); return r.Y }
+	settled := pos()
+	st := tt.Stats()
+	for range 5 {
+		ver.Set(ver.Peek() + 1)
+		tt.Frame()
+	}
+	quiet := tt.Stats()
+	t.Logf("5 bumps, signature unchanged: %d bindings, %d made", quiet.Bindings-st.Bindings, quiet.Made-st.Made)
+	minute = 1 // the clock ticks; the next unrelated bump sees it
+	ver.Set(ver.Peek() + 1)
+	tt.Frame()
+	ticked := tt.Stats()
+	t.Logf("1 bump after the clock ticked: %d made; row a at y=%.1f, settled y=%.1f (its Enter replays)",
+		ticked.Made-quiet.Made, pos(), settled)
+}
+
+// 4. A list made anew has no size until a frame laid it out: whatever
+// reads its Size() paints one frame with zero, then snaps. Rows inset by
+// the list's width (Hive's centred replies) jump.
+func TestAssessRemountedListPaintsUnmeasured(t *testing.T) {
+	ui.TakeTurn(t)
+	focus := ui.NewSignal(false)
+	items := []string{"reply"}
+	const readable = 200
+	tt := ui.NewTester(func() {
+		ui.DynamicOn(focus.Get, func(bool) {
+			var l *ui.ListElement[string, string]
+			l = ui.List(items, func(k string) string { return k }, func(k string, _ ui.ListRow) {
+				ui.Column().Style(s.Padding(func() s.Edges {
+					w := l.Size().Get().Width
+					return s.Edges{Left: max((w-readable)/2, 0)}
+				})).Children(func() { ui.Text(k) })
+			}).Style(s.Grow(1), s.Width(s.Fill))
+		})
+	}, 600, 200)
+	defer tt.Close()
+	tt.Frame()
+	r0, _ := tt.Find("reply")
+	focus.Set(true)
+	tt.Frame()
+	r1, _ := tt.Find("reply")
+	tt.Frame()
+	r2, _ := tt.Find("reply")
+	t.Logf("reply x: settled %.0f, first frame after remount %.0f, next frame %.0f", r0.X, r1.X, r2.X)
+}
+
+// 4b. The idiom: centre by layout (a max width, centred), no feedback
+// from a measured size, so the first frame is right.
+func TestAssessLayoutCentringIsRightOnFirstFrame(t *testing.T) {
+	ui.TakeTurn(t)
+	focus := ui.NewSignal(false)
+	items := []string{"reply"}
+	tt := ui.NewTester(func() {
+		ui.DynamicOn(focus.Get, func(bool) {
+			ui.List(items, func(k string) string { return k }, func(k string, _ ui.ListRow) {
+				ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.MaxWidth(200)).Children(func() { ui.Text(k) })
+				})
+			}).Style(s.Grow(1), s.Width(s.Fill))
+		})
+	}, 600, 200)
+	defer tt.Close()
+	r0, _ := tt.Find("reply")
+	focus.Set(true)
+	tt.Frame()
+	r1, _ := tt.Find("reply")
+	t.Logf("reply x: settled %.0f, first frame after remount %.0f", r0.X, r1.X)
+	if r0.X != r1.X {
+		t.Errorf("layout centring moved on remount: %v -> %v", r0.X, r1.X)
+	}
+}
+
+// 5. The idiom for a focus flip: keep the subtree, follow the focus with
+// a Watch that moves the keyboard. Nothing is made again.
+func TestAssessFocusFlipWithoutRemount(t *testing.T) {
+	ui.TakeTurn(t)
+	for _, remount := range []bool{true, false} {
+		t.Run(fmt.Sprint("remount=", remount), func(t *testing.T) {
+			ui.TakeTurn(t)
+			focus := ui.NewSignal(false)
+			body := func(f bool) {
+				ui.Column().Children(func() {
+					for i := range 60 {
+						ui.Text(fmt.Sprint("message ", i))
+					}
+					in := ui.TextInput(ui.NewSignal(""))
+					if remount && f {
+						in.AutoFocus()
+					}
+					if !remount {
+						ui.Watch(focus.Get, func(on, _ bool) {
+							if on {
+								in.Focus()
+							}
+						})
+					}
+				})
+			}
+			tt := ui.NewTester(func() {
+				if remount {
+					ui.DynamicOn(focus.Get, body)
+				} else {
+					body(false)
+				}
+			}, 400, 1200)
+			defer tt.Close()
+			st := tt.Stats()
+			focus.Set(true)
+			tt.Frame()
+			focus.Set(false)
+			tt.Frame()
+			end := tt.Stats()
+			t.Logf("two focus flips: %d nodes made, %d measured", end.Made-st.Made, end.Measured-st.Measured)
+		})
+	}
+}

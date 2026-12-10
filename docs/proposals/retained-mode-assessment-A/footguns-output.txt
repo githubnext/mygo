@@ -1,0 +1,23 @@
+    zz_assessment_test.go:46: after the flip and a write: shows items 20: false, still shows items 10: true
+    zz_assessment_test.go:47: diagnostics: untracked [], owned writes [], static effects []
+--- PASS: TestAssessSharedMemoDiesWithItsView (0.01s)
+--- PASS: TestAssessMemoPerViewSurvives (0.00s)
+    zz_assessment_test.go:115: clone: 10 bumps, nothing changed: 810 nodes made, 1610 measured, 10 frames
+    zz_assessment_test.go:115: same node: 10 bumps, nothing changed: 0 nodes made, 0 measured, 0 frames
+--- PASS: TestAssessCloneInMemoRemakesOnEveryBump (0.00s)
+    --- PASS: TestAssessCloneInMemoRemakesOnEveryBump/clone (0.00s)
+    --- PASS: TestAssessCloneInMemoRemakesOnEveryBump/same_node (0.00s)
+    zz_assessment_test.go:152: 5 bumps, signature unchanged: 0 bindings, 0 made
+    zz_assessment_test.go:157: 1 bump after the clock ticked: 6 made; row a at y=-3.9, settled y=4.0 (its Enter replays)
+--- PASS: TestAssessNeverEqualMemoAndSignatureKeys (0.00s)
+    zz_assessment_test.go:188: reply x: settled 200, first frame after remount 0, next frame 200
+--- PASS: TestAssessRemountedListPaintsUnmeasured (0.00s)
+    zz_assessment_test.go:211: reply x: settled 200, first frame after remount 200
+--- PASS: TestAssessLayoutCentringIsRightOnFirstFrame (0.00s)
+    zz_assessment_test.go:257: two focus flips: 124 nodes made, 124 measured
+    zz_assessment_test.go:257: two focus flips: 0 nodes made, 0 measured
+--- PASS: TestAssessFocusFlipWithoutRemount (0.00s)
+    --- PASS: TestAssessFocusFlipWithoutRemount/remount=true (0.00s)
+    --- PASS: TestAssessFocusFlipWithoutRemount/remount=false (0.00s)
+PASS
+ok  	github.com/egoist/mygo/ui	0.292s
