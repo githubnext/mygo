@@ -5287,7 +5287,21 @@ closed window is retained.
     draws nothing and takes no drawable. Apple does not document that
     drawables keep what was drawn: a drawable not seen yet, the drawables
     of a new size or format, and those after the timer shrank them draw
-    whole, and `MYGO_PARTIAL=0` draws every frame whole. The pixels are
+    whole, and `MYGO_PARTIAL=0` draws every frame whole. Nor do they
+    always keep it: Core Animation marks the drawables waiting in its
+    pool volatile, and under memory pressure the kernel discards them,
+    which then come back empty; a part drawn over one showed words cut
+    where the part ended, rows of an earlier scroll position under the
+    new ones, and what is behind the window through the gaps (when a
+    full disk left the system no room to swap). So a drawable whose
+    IOSurface was discarded draws whole (`IOSurfaceSetPurgeable`, making
+    it nonvolatile as it is drawn into, says it was empty), and a
+    dispatch source of the system's memory pressure, made once for the
+    process with one callback, has the frames forget every drawable as
+    the pressure changes and draw whole while it is above normal, as
+    Core Animation may have made a discarded drawable nonvolatile before
+    handing it out (`trust.go`; `TestPartialFramesOfADiscardedDrawable`,
+    `TestPartialFramesUnderMemoryPressure`). The pixels are
     those of the frame drawn whole, byte for byte: an op that the builder
     puts under another pipeline than in the last frame (a batch
     specialized for other classes, a pipeline made meanwhile) draws a

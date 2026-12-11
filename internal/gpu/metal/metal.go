@@ -514,10 +514,13 @@ type Renderer struct {
 	// changed since each drawable was (see gpu.Ages); redrew is how much
 	// of the last frame was drawn, for FrameInfo: none of it when its
 	// scene was the last one's, part (part) or all of it.
-	diff   scene.Differ
-	ages   gpu.Ages
-	redrew redrawn
-	part   gpu.Part
+	diff scene.Differ
+	ages gpu.Ages
+	// pressureSeen is how many changes of the system's memory pressure
+	// the frames saw (trustFrames).
+	pressureSeen uint64
+	redrew       redrawn
+	part         gpu.Part
 	// pipelines has a hash of the pipelines each op draws with (see
 	// pipelineDamage).
 	pipelines gpu.Pipelines
@@ -535,6 +538,9 @@ func New(layer uintptr) (r *Renderer, err error) {
 	if r, err = newRenderer(); err != nil {
 		return nil, err
 	}
+	// Drawables the system discarded under memory pressure draw whole
+	// (trust.go).
+	watchPressure()
 	pool(func() {
 		if class("CAMetalLayer") == 0 {
 			err = errors.New("metal: no CAMetalLayer")
@@ -1982,6 +1988,10 @@ func (r *Renderer) partOf(s *scene.Scene, tex id) *gpu.Part {
 // partIn is partOf for a frame of w×h pixels, the backdrops of whose
 // effects backdrops adds; nil draws it whole.
 func (r *Renderer) partIn(w, h int, tex id, backdrops func([]image.Rectangle) []image.Rectangle) *gpu.Part {
+	// What the drawables held may be gone: memory came under pressure, or
+	// this one's surface was discarded (trust.go).
+	trusted := r.trustFrames()
+	kept := surfaceKept(tex)
 	if !r.ages.Has(tex) {
 		// Held until forgotten, so that no other texture takes its
 		// place: Core Animation makes drawables anew as it likes.
@@ -1989,7 +1999,7 @@ func (r *Renderer) partIn(w, h int, tex id, backdrops func([]image.Rectangle) []
 	}
 	since, ok := r.ages.Take(tex)
 	r.redrew = redrewWhole
-	if !ok || noPartial || backdrops == nil {
+	if !ok || !trusted || !kept || noPartial || backdrops == nil {
 		return nil
 	}
 	if !r.part.Set(since, w, h, backdrops) {

@@ -66,6 +66,22 @@ var partialReplayed int
 // drawn in part.
 func partialFrames(t *testing.T, r *Renderer, s *scene.Scene, wide bool, frames int, change func(step int) string) (partial int) {
 	t.Helper()
+	return partialFramesWith(t, r, s, wide, frames, change, partialOpts{})
+}
+
+// partialOpts are what partialFramesWith does besides partialFrames: the
+// targets newTarget makes, as a CAMetalLayer's drawables are, and before,
+// which runs before each frame takes its target tex.
+type partialOpts struct {
+	newTarget func(w, h int, format uint) id
+	before    func(step int, tex id)
+	// redrew tells how much of each frame was drawn (Renderer.redrew).
+	redrew func(step int, how redrawn)
+}
+
+// partialFramesWith is partialFrames with opts.
+func partialFramesWith(t *testing.T, r *Renderer, s *scene.Scene, wide bool, frames int, change func(step int) string, opts partialOpts) (partial int) {
+	t.Helper()
 	format, bpp := uint(pixelFormatBGRA8Unorm), 4
 	r.cur, r.wide = &r.formats[0], wide
 	if wide {
@@ -90,7 +106,11 @@ func partialFrames(t *testing.T, r *Renderer, s *scene.Scene, wide bool, frames 
 	var targets [3]id
 	pool(func() {
 		for i := range targets {
-			targets[i] = r.newTexture(s.Width, s.Height, format, usageRenderTarget|usageShaderRead, nil, 0)
+			if opts.newTarget != nil {
+				targets[i] = opts.newTarget(s.Width, s.Height, format)
+			} else {
+				targets[i] = r.newTexture(s.Width, s.Height, format, usageRenderTarget|usageShaderRead, nil, 0)
+			}
 		}
 	})
 	defer pool(func() {
@@ -122,6 +142,9 @@ func partialFrames(t *testing.T, r *Renderer, s *scene.Scene, wide bool, frames 
 			r.waitLast()
 			r.cur = cur
 			tex := targets[step%len(targets)]
+			if opts.before != nil {
+				opts.before(step, tex)
+			}
 			r.diff.Wide = wide
 			damage, known := r.diff.Diff(s)
 			cb, e := r.drawFrame(s, damage, known, func() id { return tex })
@@ -134,6 +157,9 @@ func partialFrames(t *testing.T, r *Renderer, s *scene.Scene, wide bool, frames 
 			if r.redrew == redrewPart {
 				partial++
 				part = r.part.String()
+			}
+			if opts.redrew != nil {
+				opts.redrew(step, r.redrew)
 			}
 			send(cb, "commit")
 			send(cb, "waitUntilCompleted")
