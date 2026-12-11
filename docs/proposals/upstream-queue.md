@@ -160,3 +160,368 @@ This is a misuse rather than a bug. A scroll view learns how far it scrolls by l
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ````
+
+## Store and API
+
+Open: egoist/mygo#3399 (`upstream-dynamic-remakes`, "ui: count Dynamic remakes in Tester and the inspector"). Our main carries all nine as fork patches (see PATCHES.md); the upstream versions of #3399, the zero value and Equal differ from ours, as PATCHES.md says.
+
+Each branch below is one commit on upstream/main `e9fbd1090`. Each passed, on its own at `ed4c39b81`, the full checks (build and vet on darwin, linux and windows, `mygo_noinspector`, wasm and iOS vet, `go test ./...`, the noinspector tests of `ui` and `internal/reactive`, race tests of both) and, at `e9fbd1090`, builds for every desktop OS, vet, the tests of `ui/...`, `internal/reactive`, `plugins/...` and `examples/...`, race tests, and release sizes equal to main's (counter-native 9,642,994 B, hello 9,970,594 B). The benchmarks in the bodies were measured at `ed4c39b81`. Before opening one, rebase it, run the full checks again, and update the body's base, sizes and numbers. No GUI tests were run; there was no NDK for Android vet.
+
+### 1. `upstream-store-equal`
+
+- Branch: `iamnbutler/mygo:upstream-store-equal` at `2d778b66b`
+- Title: ui: compare store values with their Equal method
+- Open: First. Stands alone. If the zero-value PR merged first, rebase: both edit `Store`'s doc comment in `internal/reactive/store.go` (keep the Equal sentence, then the zero-Store paragraph).
+
+Body:
+
+````markdown
+## Summary
+
+A part of a store, or a row of `ForStore`, whose type holds a func, slice or map counts as changed on every `Update` that reaches it, so every row's `Select`s run. A list of toasts with an action func in each reruns all rows when one changes.
+
+**API:** a type with `func (T) Equal(T) bool` (or on `*T`), as `time.Time` has, is now compared with that method, against a shallow copy of the value last told. An `Update` that changes one toast runs only that row's bindings. One that changes only a func runs none, while the row's store still gives the item with its new funcs. The method is found with a type assertion, never `Type.Method`.
+
+Note: a type whose `Equal` ignores some fields now wakes nothing on a change to only those. For example, `time.Time.Equal` ignores the location, so a store of `time.Time` no longer wakes on a location-only change.
+
+**Cost:** release sizes are unchanged. Each `StoreKind` now finds how its values compare once (`cmp`), so a row's diff tests one mode. After that, `Rows3000UpdateOnly/store` is +2.5% in a focused 8-run A/B (p=0.02; +10.7% before precomputing the mode), and the frame and reactive benchmarks show no significant change (geomean +0.25% and +0.36%).
+
+**Tests:** `TestStoreEqualMethodCutsOffRows`, `TestForStoreOfListEqualMethod` and `TestStoreRootEqualMethod`. `internal/reactive`'s `KindOf` now takes the type as a type parameter.
+
+## Testing
+
+On a branch of `main` at `e9fbd1090`:
+
+- `go build ./...` and `go vet ./...` for darwin, linux and windows, `go vet -tags mygo_noinspector ./...`, the wasm vet and the iOS vet from AGENTS.md: pass.
+- `go test ./...`, `go test -tags mygo_noinspector ./internal/reactive ./ui` and `go test -race ./ui ./internal/reactive`: pass. GUI tests (`internal/e2e`) not run.
+- Release size (`-trimpath -tags mygo_noinspector -ldflags "-s -w -X …production=1"`, `-buildvcs=false`): counter-native 9,642,994 B and hello 9,970,594 B, the same as main.
+- Benchmarks (`ui`'s `Rows*`, `List*` and `StressFrame`, and `internal/reactive`'s; `benchstat` over 6 runs interleaved with main, measured at `ed4c39b81`, the previous base): see Cost.
+
+Tested on:
+- [x] macOS (arm64; Linux, Windows, wasm and iOS cross-built and vetted only)
+- [ ] Windows
+- [ ] Linux
+- [ ] Web
+- [ ] Other: (specify here)
+
+## AI disclosure
+
+- Tool and model: Claude Code with Claude Opus 5.5 (claude-opus-5-5)
+- Used for: the code, the tests, the measurements and this description.
+- [ ] A human read every line of this change and can explain it.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+````
+
+### 2. `upstream-tester-texts-inputs`
+
+- Branch: `iamnbutler/mygo:upstream-tester-texts-inputs` at `a7ca39a17`
+- Title: ui: list text input contents in Tester.Texts
+- Open: Stands alone.
+
+Body:
+
+````markdown
+## Summary
+
+`Tester.Texts` says it returns the texts the window shows, but it walked text nodes only. What a text input or text area held, typed or set by the app, was missing, so `HasText` of typed text was false and tests checked fields through their accessible value instead.
+
+**API:** each input's text is now one of `Texts()`, at its place in the tree, with a password shown as its bullets. A placeholder still isn't one. `TestComboboxBaseChoiceContinues` read an option with `HasText`; now that the input holds the chosen value too, it counts the texts equal to it.
+
+**Cost:** none to apps (`textEdit.shown` is called only by the Tester).
+
+**Tests:** `TestTextsIncludeInputs` (text set by the app, typed text, a password, and placeholders).
+
+## Testing
+
+On a branch of `main` at `e9fbd1090`:
+
+- `go build ./...` and `go vet ./...` for darwin, linux and windows, `go vet -tags mygo_noinspector ./...`, the wasm vet and the iOS vet from AGENTS.md: pass.
+- `go test ./...`, `go test -tags mygo_noinspector ./internal/reactive ./ui` and `go test -race ./ui ./internal/reactive`: pass. GUI tests (`internal/e2e`) not run.
+- Release size (`-trimpath -tags mygo_noinspector -ldflags "-s -w -X …production=1"`, `-buildvcs=false`): counter-native 9,642,994 B and hello 9,970,594 B, the same as main.
+- Benchmarks not run: the change adds no code that apps run.
+
+Tested on:
+- [x] macOS (arm64; Linux, Windows, wasm and iOS cross-built and vetted only)
+- [ ] Windows
+- [ ] Linux
+- [ ] Web
+- [ ] Other: (specify here)
+
+## AI disclosure
+
+- Tool and model: Claude Code with Claude Opus 5.5 (claude-opus-5-5)
+- Used for: the code, the tests, the measurements and this description.
+- [ ] A human read every line of this change and can explain it.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+````
+
+### 3. `upstream-store-zero-value`
+
+- Branch: `iamnbutler/mygo:upstream-store-zero-value` at `b1e33faca`
+- Title: ui: make the zero Store ready to use
+- Open: After the Equal PR (see above for the `store.go` doc comment). Stands alone otherwise.
+
+Body:
+
+````markdown
+## Summary
+
+A model kept by pointer often holds its stores and signals as fields. A test that builds it as a struct literal (`&App{}`) then needs a constructor, or an accessor that makes them on first use, because a zero `Store` panics on its first `Update`: it has no kind yet.
+
+- A zero `Store` is now ready to use, as a `sync.Mutex` is. Its first `Update`, `Field` or `ForStore` readies it on the UI's goroutine; reads write nothing to it, so reading before the first write races with nothing.
+- `Store` gets a zero-size `_ [0]sync.Mutex`, so `go vet` reports a copy of one (readers link to its address).
+- A zero `Signal` already worked, waking its readers on every `Set` as `NewSignalFunc(v, nil)` does; the docs now say so. I left `==` and the copy check off `Signal` because they cost every app: comparing in `Set` added 368 B to counter-native, and the field added 128 B of type data. `NewSignal` remains the way to get `==`.
+
+**Cost:** release sizes are unchanged. Apps that use stores pay one nil check per `Update` and `Field`. The frame and reactive benchmarks show no change (geomean +0.3% and +0.5%, nothing significant).
+
+**Tests:** `TestZeroValuesReadWriteNothing` and `TestSignalFuncNilEqualWakes` (reactive); `TestZeroStoreAndSignal` and `TestZeroStoreFirstUpdateUnchanged` (ui).
+
+## Testing
+
+On a branch of `main` at `e9fbd1090`:
+
+- `go build ./...` and `go vet ./...` for darwin, linux and windows, `go vet -tags mygo_noinspector ./...`, the wasm vet and the iOS vet from AGENTS.md: pass.
+- `go test ./...`, `go test -tags mygo_noinspector ./internal/reactive ./ui` and `go test -race ./ui ./internal/reactive`: pass. GUI tests (`internal/e2e`) not run.
+- Release size (`-trimpath -tags mygo_noinspector -ldflags "-s -w -X …production=1"`, `-buildvcs=false`): counter-native 9,642,994 B and hello 9,970,594 B, the same as main.
+- Benchmarks (`ui`'s `Rows*`, `List*` and `StressFrame`, and `internal/reactive`'s; `benchstat` over 6 runs interleaved with main, measured at `ed4c39b81`, the previous base): see Cost.
+
+Tested on:
+- [x] macOS (arm64; Linux, Windows, wasm and iOS cross-built and vetted only)
+- [ ] Windows
+- [ ] Linux
+- [ ] Web
+- [ ] Other: (specify here)
+
+## AI disclosure
+
+- Tool and model: Claude Code with Claude Opus 5.5 (claude-opus-5-5)
+- Used for: the code, the tests, the measurements and this description.
+- [ ] A human read every line of this change and can explain it.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+````
+
+### 4. `upstream-store-pick`
+
+- Branch: `iamnbutler/mygo:upstream-store-pick` at `a1b39109f`
+- Title: ui: add Pick for writable rows of a filtered store
+- Open: After the zero-value PR: both add a section to `docs/ui/data.md` at the same place (keep both, zero values first). It also edits `internal/uimigrate/uiapi.go`, as #3399 does: regenerate it with `go test ./internal/uimigrate -update` rather than merging by hand.
+
+Body:
+
+````markdown
+## Summary
+
+`ForStore` over a function of a store's slice (a filter, the newest few, a sort) gives each row a read-only copy of its item. A row's handler then has to find its item by key and write it back through the store.
+
+- New: `ui.Pick(src *Store[[]T], pick func(items []T) []int) *Picked[T]`. `pick` returns the indices of the items to show, in order.
+- `ForStore` over a `Picked` keeps a row per picked item, and each row's store is the item's own in `src`, so a row's `Update` writes the store directly.
+- `pick` follows the signals it reads, as a `Watch`'s compute does. When an `Update` leaves the picked keys in their order, each row diffs its item; otherwise the rows are placed again. A row's `Update` that takes its item out of the picked ones removes the row.
+- Out-of-range indices are skipped; of duplicate keys, the first picked wins.
+
+**Cost:** release sizes are unchanged. `ForStore` over a store or a list pays one nil check per update. A row's `Update` over a `Pick` runs `pick` over the whole slice, so it is O(items) rather than O(1); the docs say so. The frame and reactive benchmarks show no change (geomean +1.0% and 0.0%; `Rows3000Hover` +2.9%, p=0.015, which this doesn't touch).
+
+**Tests:** `TestForStorePickWritesTheStore` and `TestForStorePickOrders`.
+
+## Testing
+
+On a branch of `main` at `e9fbd1090`:
+
+- `go build ./...` and `go vet ./...` for darwin, linux and windows, `go vet -tags mygo_noinspector ./...`, the wasm vet and the iOS vet from AGENTS.md: pass.
+- `go test ./...`, `go test -tags mygo_noinspector ./internal/reactive ./ui` and `go test -race ./ui ./internal/reactive`: pass. GUI tests (`internal/e2e`) not run.
+- Release size (`-trimpath -tags mygo_noinspector -ldflags "-s -w -X …production=1"`, `-buildvcs=false`): counter-native 9,642,994 B and hello 9,970,594 B, the same as main.
+- Benchmarks (`ui`'s `Rows*`, `List*` and `StressFrame`, and `internal/reactive`'s; `benchstat` over 6 runs interleaved with main, measured at `ed4c39b81`, the previous base): see Cost.
+
+Tested on:
+- [x] macOS (arm64; Linux, Windows, wasm and iOS cross-built and vetted only)
+- [ ] Windows
+- [ ] Linux
+- [ ] Web
+- [ ] Other: (specify here)
+
+## AI disclosure
+
+- Tool and model: Claude Code with Claude Opus 5.5 (claude-opus-5-5)
+- Used for: the code, the tests, the measurements and this description.
+- [ ] A human read every line of this change and can explain it.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+````
+
+### 5. `upstream-tester-now`
+
+- Branch: `iamnbutler/mygo:upstream-tester-now` at `c431b52a8`
+- Title: ui: add Tester.Now
+- Open: Stands alone. #3399 edits `ui/tester.go` and `docs/ui/testing.md` nearby; a rebase may be needed.
+
+Body:
+
+````markdown
+## Summary
+
+A test that hands an app's logic `time.Now()` while the view hands it `c.Now()` mixes two clocks decades apart: a Tester's clock starts at `time.Unix(1_000_000, 0)`, so a duration kept between the two goes about 56 years negative. Nothing exposed the Tester's clock to the test.
+
+**API:** `Tester.Now() time.Time` returns the clock that `Context.Now`, handlers and `After`'s timers read, and that only the Tester's steps move. `docs/ui/testing.md` explains why the default start makes such a mix loud, and how code that reads the time outside a view can take a clock the test sets to `tt.Now`.
+
+**Cost:** none to apps (a test-only method).
+
+**Tests:** `TestTesterNowIsTheViewsClock`.
+
+## Testing
+
+On a branch of `main` at `e9fbd1090`:
+
+- `go build ./...` and `go vet ./...` for darwin, linux and windows, `go vet -tags mygo_noinspector ./...`, the wasm vet and the iOS vet from AGENTS.md: pass.
+- `go test ./...`, `go test -tags mygo_noinspector ./internal/reactive ./ui` and `go test -race ./ui ./internal/reactive`: pass. GUI tests (`internal/e2e`) not run.
+- Release size (`-trimpath -tags mygo_noinspector -ldflags "-s -w -X …production=1"`, `-buildvcs=false`): counter-native 9,642,994 B and hello 9,970,594 B, the same as main.
+- Benchmarks not run: the change adds no code that apps run.
+
+Tested on:
+- [x] macOS (arm64; Linux, Windows, wasm and iOS cross-built and vetted only)
+- [ ] Windows
+- [ ] Linux
+- [ ] Web
+- [ ] Other: (specify here)
+
+## AI disclosure
+
+- Tool and model: Claude Code with Claude Opus 5.5 (claude-opus-5-5)
+- Used for: the code, the tests, the measurements and this description.
+- [ ] A human read every line of this change and can explain it.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+````
+
+### 6. `upstream-docs-get-tracking`
+
+- Branch: `iamnbutler/mygo:upstream-docs-get-tracking` at `d5db8b200`
+- Title: docs: say where Get tracks and where it only reads
+- Open: Stands alone (docs and a test).
+
+Body:
+
+````markdown
+## Summary
+
+An app writes a store accessor twice, one that peeks for handlers and logic and one that follows for memos, as though `Get` tracked everywhere. In fact `Get` subscribes only a running binding, memo, effect or `Watch` compute. In a handler, a `Watch`'s apply or a test it just reads the current value, and nothing reports it. Only a component's body is reported, because it reads once. `docs/ui/views.md` now says so, and why whether a read tracks isn't exported: an accessor that peeked when called from a body would hide exactly the mistake the report exists for.
+
+**API:** none; docs and a test.
+
+**Cost:** none (no code outside the test).
+
+**Tests:** `TestOneGetAccessorServesEveryCaller` checks a memo, a binding, a handler, an apply, a test and a body calling one accessor.
+
+## Testing
+
+On a branch of `main` at `e9fbd1090`:
+
+- `go build ./...` and `go vet ./...` for darwin, linux and windows, `go vet -tags mygo_noinspector ./...`, the wasm vet and the iOS vet from AGENTS.md: pass.
+- `go test ./...`, `go test -tags mygo_noinspector ./internal/reactive ./ui` and `go test -race ./ui ./internal/reactive`: pass. GUI tests (`internal/e2e`) not run.
+- Release size (`-trimpath -tags mygo_noinspector -ldflags "-s -w -X …production=1"`, `-buildvcs=false`): counter-native 9,642,994 B and hello 9,970,594 B, the same as main.
+- Benchmarks not run: the change adds no code that apps run.
+
+Tested on:
+- [x] macOS (arm64; Linux, Windows, wasm and iOS cross-built and vetted only)
+- [ ] Windows
+- [ ] Linux
+- [ ] Web
+- [ ] Other: (specify here)
+
+## AI disclosure
+
+- Tool and model: Claude Code with Claude Opus 5.5 (claude-opus-5-5)
+- Used for: the code, the tests, the measurements and this description.
+- [ ] A human read every line of this change and can explain it.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+````
+
+### 7. `upstream-docs-watch-several`
+
+- Branch: `iamnbutler/mygo:upstream-docs-watch-several` at `6dc7b6fd9`
+- Title: docs: follow several values with one WatchFunc
+- Open: Stands alone (docs and a test); edits `docs/ui/data.md`, so rebase after the Pick and zero-value PRs.
+
+Body:
+
+````markdown
+## Summary
+
+Following several values at once (a signal, a memo and a store's `Select`) looks like it needs a comparable struct of their values, named for nothing else. A `WatchFunc` whose compute reads them all and returns `struct{}`, with a nil equal, applies exactly as often: compute runs again only when something it read changed, and signals and memos cut off equal values. `docs/ui/data.md` now shows this.
+
+**API:** none; docs and a test.
+
+**Cost:** none (no code outside the test).
+
+**Tests:** `TestWatchSeveralReaders` counts applies across equal `Set`s, cut-off memos, `Select`s and a batch.
+
+## Testing
+
+On a branch of `main` at `e9fbd1090`:
+
+- `go build ./...` and `go vet ./...` for darwin, linux and windows, `go vet -tags mygo_noinspector ./...`, the wasm vet and the iOS vet from AGENTS.md: pass.
+- `go test ./...`, `go test -tags mygo_noinspector ./internal/reactive ./ui` and `go test -race ./ui ./internal/reactive`: pass. GUI tests (`internal/e2e`) not run.
+- Release size (`-trimpath -tags mygo_noinspector -ldflags "-s -w -X …production=1"`, `-buildvcs=false`): counter-native 9,642,994 B and hello 9,970,594 B, the same as main.
+- Benchmarks not run: the change adds no code that apps run.
+
+Tested on:
+- [x] macOS (arm64; Linux, Windows, wasm and iOS cross-built and vetted only)
+- [ ] Windows
+- [ ] Linux
+- [ ] Web
+- [ ] Other: (specify here)
+
+## AI disclosure
+
+- Tool and model: Claude Code with Claude Opus 5.5 (claude-opus-5-5)
+- Used for: the code, the tests, the measurements and this description.
+- [ ] A human read every line of this change and can explain it.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+````
+
+### 8. `upstream-docs-image-source-identity`
+
+- Branch: `iamnbutler/mygo:upstream-docs-image-source-identity` at `f99dc1ef1`
+- Title: docs: say that ImageSource compares by identity
+- Open: Last. Stands alone (docs and a test).
+
+Body:
+
+````markdown
+## Summary
+
+Apps keep a `*Bitmap` in a store to compare it, with a helper that turns a nil one into a nil `ImageSource`, as though the interface couldn't be compared. An `ImageSource` is comparable: `==` tells pictures apart by identity. That's the right comparison, because `Bitmap.Update` repaints a picture's pixels in place without any value changing. `docs/ui/image.md` now shows a store's `ImageSource` field followed by a `Select` that `Image` takes as it is.
+
+**API:** none; docs and a test.
+
+**Cost:** none (no code outside the test).
+
+**Tests:** `TestImageSourceComparesByIdentity` counts what a change elsewhere in the store, the same picture set again, and no picture (nil) wake.
+
+## Testing
+
+On a branch of `main` at `e9fbd1090`:
+
+- `go build ./...` and `go vet ./...` for darwin, linux and windows, `go vet -tags mygo_noinspector ./...`, the wasm vet and the iOS vet from AGENTS.md: pass.
+- `go test ./...`, `go test -tags mygo_noinspector ./internal/reactive ./ui` and `go test -race ./ui ./internal/reactive`: pass. GUI tests (`internal/e2e`) not run.
+- Release size (`-trimpath -tags mygo_noinspector -ldflags "-s -w -X …production=1"`, `-buildvcs=false`): counter-native 9,642,994 B and hello 9,970,594 B, the same as main.
+- Benchmarks not run: the change adds no code that apps run.
+
+Tested on:
+- [x] macOS (arm64; Linux, Windows, wasm and iOS cross-built and vetted only)
+- [ ] Windows
+- [ ] Linux
+- [ ] Web
+- [ ] Other: (specify here)
+
+## AI disclosure
+
+- Tool and model: Claude Code with Claude Opus 5.5 (claude-opus-5-5)
+- Used for: the code, the tests, the measurements and this description.
+- [ ] A human read every line of this change and can explain it.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+````
