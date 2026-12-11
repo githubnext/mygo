@@ -29,7 +29,9 @@ type sizeWatch struct {
 // Asked again, as a binding asks each time it runs, it returns the same
 // reader, which tells what the last frame laid out.
 //
-// LayoutBounds reads the box once, in a handler.
+// LayoutBounds reads the box once, in a handler. To make what an element
+// holds for its size in the same frame, as a masonry its columns, use
+// OnWidth or OnSize.
 func (el Element) Size() Reader[Size] {
 	id := el.node()
 	if id == 0 {

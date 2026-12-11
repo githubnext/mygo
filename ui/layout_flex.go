@@ -622,6 +622,12 @@ func (e *engine) contentHeight(id nodeID, s *cstyle, cw float32) float32 {
 		_, h := m.measureContent(cw, inf)
 		return h
 	}
+	return e.kidsHeight(id, s, cw)
+}
+
+// kidsHeight returns the height id's children take laid out in a content
+// box cw wide, as its grid, stack or flex lays them out.
+func (e *engine) kidsHeight(id nodeID, s *cstyle, cw float32) float32 {
 	if s.isGrid() && gridlayout.Layout != nil {
 		_, h := e.layoutGrid(id, cw, inf, false)
 		return h

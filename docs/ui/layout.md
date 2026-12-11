@@ -302,6 +302,95 @@ with tracks of DIPs, shares of the room and content: see [Grid](grid.md).
 var cards = s.Of(s.Columns(s.Repeat(3, s.Fr(1))), s.Gap(12))
 ```
 
+## Laying out by the room given
+
+Most layouts that look as if they need an element's size don't: say
+what you want and the layout works it out in the same frame. Read a size
+only for what layout can't say, and then read it as the layout gives it,
+never from the frame before (`Element.Size`, which changes after the
+frame that resized the element, a frame late).
+
+| What you want | How |
+|---|---|
+| As many columns as fit, each at least so wide | `s.Columns(s.RepeatAutoFill(s.Fr(1).Min(260)))`, with `MaxWidth` on the grid to cap how many |
+| One pane wide and another taking the rest, each with a least width | a row: `s.Width(s.Percent(46)), s.MinWidth(320)` beside `s.Grow(1), s.MinWidth(340)` (the first shrinks before the second goes under its least) |
+| Text cut to the room | `s.MaxLines(n), s.Ellipsis("…")`, with `s.MinWidth(0)` on what shrinks |
+| A picture fitted to a card, or a frame of a ratio | `s.MaxWidth(s.Percent(100)), s.MaxHeight(640)` on the `Image`; `s.AspectRatio` with `MaxHeight` in a column |
+| Centred while smaller, scrolling once larger | the scroll view's child `s.MinWidth(s.Percent(100)), s.MinHeight(s.Percent(100))`, centring (see [Scroll view](scroll.md)) |
+| Content made for the width: a masonry's columns, one pane or two, which tabs fit, a grid's track count past what `RepeatAutoFill` says | `Element.OnWidth` |
+| Things placed by the whole size: panes at the rectangles a split tree works out, a page's zoom fitted to its area | `Element.OnSize` |
+| Children measured and placed one by one, made as they scroll into view, or a picture fitted and centred in a scroll view | a [`Placer`](custom-widgets.md) |
+
+`OnWidth(fn)` tells `fn` the width of the element's content box as it
+first lays out and whenever that changes, before what is inside it is
+laid out. A signal `fn` sets lays out what reads it in that same frame:
+on the first frame and in the frame of a resize, the content is made for
+the width, and the element is as high as that content.
+
+```go
+// A masonry: posts in as many columns as fit, each post in the shortest.
+w := ui.NewSignal[float32](0)
+ui.Box().Style(s.Width(s.Fill), s.Padding(5)).OnWidth(w.Set).Children(func() {
+	cols := ui.NewMemo(func() int { return min(3, max(1, int((w.Get()+gap)/(cardMin+gap)))) })
+	ui.DynamicOn(cols.Get, func(n int) {
+		ui.Row().Style(s.Gap(gap), s.Align(s.Start)).Children(func() {
+			for _, col := range shortestFirst(posts, n) {
+				ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(gap)).Children(func() {
+					for _, p := range col {
+						plate(p)
+					}
+				})
+			}
+		})
+	})
+})
+
+// One pane or two: the conversation shows its documents beside it only
+// when there's room for both.
+narrow := ui.NewMemo(func() bool { return w.Get() < 760 })
+ui.Box().Style(s.Grow(1), s.MinWidth(0)).OnWidth(w.Set).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		chat.Hidden(func() bool { return narrow.Get() && showDocs.Get() })
+		docs.Hidden(func() bool { return narrow.Get() && !showDocs.Get() })
+	})
+})
+```
+
+What only a style needs, as a grid's column count, is cheaper as a style
+binding than a `Dynamic`: `s.Columns(func() s.TrackList { ... w.Get() ... })`
+makes nothing anew as the width changes. Make nothing that depends on the
+width before it is known (`w.Get() == 0`), or the first frame makes it twice.
+
+`OnSize(fn)` does the same with the content box's width and height:
+
+```go
+// Panes at the rectangles their split tree works out for the space.
+size := ui.NewSignal(ui.Size{})
+lay := ui.NewMemo(func() Layout { return layoutTree(tree, size.Get()) })
+ui.Box().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0)).OnSize(size.Set).Children(func() {
+	ui.For(panes, paneKey, func(p Pane) {
+		paneView(p).Style(s.Position(s.Absolute), s.Dynamic(func() s.Attr {
+			r := lay.Get().Rect(p.ID)
+			return s.Of(s.Left(r.X), s.Top(r.Y), s.Width(r.W), s.Height(r.H))
+		}))
+	})
+})
+```
+
+They never make a layout cycle because, as CSS's container queries, what
+the element holds gives it no width (`OnWidth`, CSS's `container-type:
+inline-size`) or no size at all (`OnSize`, `size`): the size `fn` hears
+comes from around the element, and nothing `fn` changes inside it can
+change it. So give the element its size from its parent: `s.Grow(1)` in
+a row, a column's stretch, `s.Width(s.Fill)` or a percentage, and for
+`OnSize` its height too. An element with neither is as small as its
+padding, as in CSS. `fn` must not change what the layout around the
+element gives it either. They are for plain boxes (`Box`, `Row`, `Column`,
+a grid); `List` has an `OnWidth` of its own, and a widget's element
+(a text input, a toolbar) panics. Where you need the element's place in
+the window as well, as for hit-testing a drag, read `LayoutBounds` in
+the handler that needs it.
+
 ## Right to left
 
 `Padding`, `Margin` and `Borders` made with `.Logical()`, as

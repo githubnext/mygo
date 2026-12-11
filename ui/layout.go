@@ -353,6 +353,17 @@ func (e *engine) arrange(id nodeID, w, h float32) {
 	}
 	n.dirty &^= dirtyLayout | dirtyLayout<<16
 	n.dirtyKid = 0
+	if x := e.ext[id]; x != nil && x.widget != nil {
+		if t, ok := x.widget.(sizeTeller); ok {
+			// It hears its size before its children lay out in it
+			// (OnWidth, OnSize): what that changes inside it is made now,
+			// and lays out again in another round, marked as it changes.
+			t.tellSize(w, h)
+			if n = &e.nodes[id]; n.flags&flagRemoved != 0 {
+				return
+			}
+		}
+	}
 	if n.kind == kindText {
 		if n.dirty&dirtyText != 0 {
 			e.tcache[id].ok = false
