@@ -836,7 +836,7 @@ func (l *ListElement[T, K]) Style(attrs ...style.Attr) *ListElement[T, K] {
 // rows (RoleRow), which the app gives cells (RoleCell), in place of list
 // items.
 func (l *ListElement[T, K]) Role(r AccessRole) *ListElement[T, K] {
-	l.Element.Role(r)
+	l.Element.setRole(r)
 	if l.v.role != RoleListItem && l.v.role != RoleRow {
 		return l // a tree's items
 	}

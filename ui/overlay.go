@@ -93,7 +93,7 @@ func popoverBase(c *Context, anchor Element, open *Signal[bool], fn func(panel E
 	}
 	expands(anchor, open.Get)
 	c.showLayer(func() bool { return open.Get() || held() }, l, func(panel Element) {
-		panel.Role(RolePopup)
+		panel.setRole(RolePopup)
 		fn(panel)
 	})
 }
@@ -185,7 +185,7 @@ func dialogStyle() style.Attr {
 func Dialog(open *Signal[bool], fn func(panel Element)) {
 	c := cur()
 	dialog(c, open, layerModal|layerFill|layerOutside|layerEscape, true, func(back, panel Element) {
-		panel.Role(RoleDialog)
+		panel.setRole(RoleDialog)
 		fn(panel)
 	})
 }
@@ -211,7 +211,7 @@ func Dialog(open *Signal[bool], fn func(panel Element)) {
 func DialogBase(open *Signal[bool], fn func(backdrop, panel Element)) {
 	c := cur()
 	dialog(c, open, layerModal|layerFill|layerOutside|layerEscape, false, func(back, panel Element) {
-		panel.Role(RoleDialog)
+		panel.setRole(RoleDialog)
 		fn(back, panel)
 	})
 }
@@ -250,7 +250,7 @@ func DialogFor[T comparable](item *Signal[T], fn func(v T, panel Element)) {
 			return
 		}
 		c.pushLayer(l, dialogPanel(c, l, true, func(back, panel Element) {
-			panel.Role(RoleDialog)
+			panel.setRole(RoleDialog)
 			fn(v, panel)
 		}))
 		reactive.OnCleanup(func() { c.e.popLayer(l) })
@@ -337,7 +337,7 @@ func AlertDialog[T, M StringValue](open *Signal[bool], title T, message M, butto
 	}
 	dialog(c, open, layerModal|layerFill|layerEscape|layerSwallow, true, func(back, panel Element) {
 		size := c.Size()
-		panel.Role(RoleAlertDialog).Label(title).Style(style.Dynamic(func() style.Attr {
+		panel.setRole(RoleAlertDialog).Label(title).Style(style.Dynamic(func() style.Attr {
 			// Within the room the window leaves inside the backdrop's
 			// padding, its least width too.
 			room := max(size.Get().Width-48, 0)

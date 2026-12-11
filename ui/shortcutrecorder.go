@@ -202,7 +202,7 @@ func ShortcutRecorder(value *Signal[KeyShortcut]) *ShortcutRecorderElement {
 				}
 				return style.Palette.Surface
 			}),
-		).Focusable().Role(RoleButton)
+		).Focusable().setRole(RoleButton)
 		r.field = field
 		field.Value(func() string {
 			if r.recording.Get() {
@@ -234,7 +234,7 @@ func ShortcutRecorder(value *Signal[KeyShortcut]) *ShortcutRecorderElement {
 		Show(func() bool { return r.recording.Get() || !value.Get().IsZero() }, func() {
 			mark := style.Of(style.Position(style.Absolute), style.Top(0), style.Bottom(0), style.InsetEnd(6), style.Justify(style.Center))
 			c.add(kindBox).baseStyle(mark).Children(func() {
-				x := c.add(kindBox).baseStyle(lk.clear).Role(RoleButton).
+				x := c.add(kindBox).baseStyle(lk.clear).setRole(RoleButton).
 					Label(func() string {
 						if r.recording.Get() {
 							return l10n.Cancel()

@@ -26,7 +26,7 @@ var linkStyle = &lazyStyle{make: func() style.Attr {
 //	})
 func Link[V StringValue](label V, url string) Element {
 	c := cur()
-	el := Text(label).baseStyle(linkStyle.get()).Focusable().Role(RoleLink)
+	el := Text(label).baseStyle(linkStyle.get()).Focusable().setRole(RoleLink)
 	if url != "" {
 		e, id := c.e, el.id
 		if e.n(id).kind == kindRun {

@@ -91,7 +91,7 @@ func newCombobox(c *Context, text *Signal[string], in *TextInputElement) *Combob
 	}
 	cb.sel = NewSelector[nodeID](cb.hi)
 	cb.l = layer{flags: layerOutside | layerEscape | layerKeepFocus | layerPopup, place: Placement{Offset: 4}, dismiss: cb.Close}
-	in.Role(RoleComboBox)
+	in.setRole(RoleComboBox)
 	expands(in.Element, func() bool { return cb.shows() && !cb.blank() })
 	id := in.id
 	// What is typed shows the options.
@@ -188,7 +188,7 @@ func (cb *ComboboxParts) Popup(fn func(panel Element), place ...Placement) {
 	e := cb.e
 	cb.c.showLayer(cb.shows, &cb.l, func(panel Element) {
 		cb.panel = panel.id
-		panel.Role(RoleListBox).control().baseStyle(style.MinWidth(e.n(cb.l.anchor).w)).Hidden(cb.blank)
+		panel.setRole(RoleListBox).control().baseStyle(style.MinWidth(e.n(cb.l.anchor).w)).Hidden(cb.blank)
 		// The input controls the options, for assistive technology.
 		in := e.x(cb.Input.id)
 		in.controls = []Element{panel}
@@ -209,7 +209,7 @@ func (cb *ComboboxParts) Popup(fn func(panel Element), place ...Placement) {
 func (cb *ComboboxParts) Item(value string) Element {
 	c := here()
 	e := cb.e
-	el := c.add(kindBox).baseStyle(rowBase.get()).Role(RoleOption)
+	el := c.add(kindBox).baseStyle(rowBase.get()).setRole(RoleOption)
 	id := el.id
 	e.x(id).keepFocus = true
 	cb.items[id] = value

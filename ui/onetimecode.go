@@ -92,7 +92,7 @@ type codeInput struct {
 func OneTimeCodeInput(value *Signal[string]) *OneTimeCodeElement {
 	c := cur()
 	e := c.e
-	el := c.add(kindBox).Role(RoleTextField)
+	el := c.add(kindBox).setRole(RoleTextField)
 	el.baseStyle(codeStyle.get())
 	el.Direction(LeftToRight)
 	el.FocusRing(false)

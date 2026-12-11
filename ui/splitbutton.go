@@ -111,7 +111,7 @@ func splitButton(c *Context, label string, primary bool) SplitButtonParts {
 	if primary {
 		ink = l.primaryInk
 	}
-	g := c.add(kindBox).baseStyle(group).Role(RoleGroup)
+	g := c.add(kindBox).baseStyle(group).setRole(RoleGroup)
 	id := g.id
 	// The segments are square where they meet, rounded inside the
 	// group's border elsewhere.
@@ -122,10 +122,10 @@ func splitButton(c *Context, label string, primary bool) SplitButtonParts {
 	p := SplitButtonParts{Group: g}
 	var mid, icon Element
 	g.Children(func() {
-		p.Button = c.add(kindBox).baseStyle(segment, lead).Focusable().Role(RoleButton).Label(label)
+		p.Button = c.add(kindBox).baseStyle(segment, lead).Focusable().setRole(RoleButton).Label(label)
 		p.Button.Children(func() { Text(label) })
 		mid = c.add(kindBox).baseStyle(line)
-		p.Arrow = c.add(kindBox).baseStyle(segment, l.arrow, trail).Focusable().Role(RoleButton).
+		p.Arrow = c.add(kindBox).baseStyle(segment, l.arrow, trail).Focusable().setRole(RoleButton).
 			Label(l10n.MoreOptions)
 		p.Arrow.Children(func() { icon = splitArrow(c).baseStyle(splitArrowStyle.get(), ink) })
 	})

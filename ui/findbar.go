@@ -49,7 +49,7 @@ func FindBar(open *Signal[bool], query *Signal[string], matches func() int, curr
 	e := c.e
 	f := c.formatsOf()
 	Show(open, func() {
-		bar := c.add(kindBox).baseStyle(findLooks().findBarStyle).Role(RoleToolbar).Label(func() string { return f.texts().Find() })
+		bar := c.add(kindBox).baseStyle(findLooks().findBarStyle).setRole(RoleToolbar).Label(func() string { return f.texts().Find() })
 		count := NewMemo(matches)
 		// current stays a match.
 		Watch(func() [2]int { return [2]int{count.Get(), current.Get()} }, func(ni, _ [2]int) {
@@ -97,9 +97,9 @@ func FindBar(open *Signal[bool], query *Signal[string], matches func() int, curr
 					return f.texts().NoMatches()
 				}
 				return f.texts().Matches(current.Get()+1, n)
-			}).Style(findLooks().findStatusStyle).Role(RoleStatus)
+			}).Style(findLooks().findStatusStyle).setRole(RoleStatus)
 			for _, up := range []bool{true, false} {
-				b := c.add(kindBox).baseStyle(findLooks().findStepStyle).Focusable().Role(RoleButton)
+				b := c.add(kindBox).baseStyle(findLooks().findStepStyle).Focusable().setRole(RoleButton)
 				b.Label(func() string {
 					if up {
 						return f.texts().Previous()

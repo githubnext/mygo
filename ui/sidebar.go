@@ -130,7 +130,7 @@ func (s *sidebarSection) describe(n *platform.AccessNode) {
 func Sidebar(selected *Signal[string], fn func()) Element {
 	c := cur()
 	e := c.e
-	el := c.add(kindBox).baseStyle(sidebarLooksOf().sidebarStyle).Focusable().Role(RoleTree)
+	el := c.add(kindBox).baseStyle(sidebarLooksOf().sidebarStyle).Focusable().setRole(RoleTree)
 	st := &sidebarState{e: e, id: el.id, selected: selected, sel: NewSelector[string](selected), focused: NewSignal(false)}
 	e.x(el.id).widget = st
 	el.OnFocus(func(on bool) { st.focused.Set(on) })
@@ -244,7 +244,7 @@ func SidebarSection(title string, open *Signal[bool], fn func()) Element {
 	}
 	sec := c.add(kindBox).baseStyle(st)
 	sec.Children(func() {
-		head := c.add(kindBox).baseStyle(sidebarLooksOf().sectionHead).Role(RoleTreeItem).Label(title)
+		head := c.add(kindBox).baseStyle(sidebarLooksOf().sectionHead).setRole(RoleTreeItem).Label(title)
 		e.x(head.id).widget = &sidebarSection{open: open}
 		head.Children(func() {
 			Text(title).Style(style.FontSize(max(c.Theme().FontSize-1, 1)), style.FontWeight(style.Semibold),
@@ -281,7 +281,7 @@ func SidebarItem(id string, icon *SVG, label string) Element {
 	c := cur()
 	e := c.e
 	// Named by what it shows, as a Badge after its label.
-	el := c.add(kindBox).baseStyle(sidebarLooksOf().itemStyle).Role(RoleTreeItem)
+	el := c.add(kindBox).baseStyle(sidebarLooksOf().itemStyle).setRole(RoleTreeItem)
 	it := &sidebarItem{id: id, label: label, level: 1}
 	bindString(label, func(s string) { it.label = s })
 	e.x(el.id).widget = it

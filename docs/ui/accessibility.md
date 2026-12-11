@@ -188,6 +188,32 @@ widget tells of itself:
 - `Role(ui.RoleNone)` leaves the element out of the tree while the
   elements inside it stay, as a box that only lays them out; one that
   takes the focus is read as a group.
+- `Role` takes a function, signal or memo giving a role too, which it
+  follows: a row that comes to open something becomes a button, read as
+  one and taking Space as one, with nothing made anew. Its handlers can
+  stay on it and check the state they act on:
+
+  ```go
+  canOpen := func() bool { return len(note.Get().Text) > 0 }
+  ui.Row().Label(title).Focusable().Expanded(open).
+  	Role(func() ui.AccessRole {
+  		if canOpen() {
+  			return ui.RoleButton
+  		}
+  		return ui.RoleNone
+  	}).
+  	Style(s.Dynamic(func() s.Attr {
+  		if canOpen() {
+  			return s.Cursor(s.CursorPointer)
+  		}
+  		return s.Of()
+  	})).
+  	OnClick(func() {
+  		if canOpen() {
+  			open.Set(!open.Peek())
+  		}
+  	})
+  ```
 
 `Expanded`, `Busy`, `Value`, `Range`, `Multiselectable`, `ReadOnly` and
 `Error` take a value, or a signal, memo or function giving one, which

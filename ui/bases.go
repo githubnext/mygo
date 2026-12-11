@@ -26,7 +26,7 @@ import (
 func ButtonBase() Element { return buttonBase(here()) }
 
 func buttonBase(c *Context) Element {
-	return c.add(kindBox).baseStyle(centeredRow.get()).Focusable().Role(RoleButton)
+	return c.add(kindBox).baseStyle(centeredRow.get()).Focusable().setRole(RoleButton)
 }
 
 // The bases of what holds a label beside an icon, a check mark or a
@@ -56,7 +56,7 @@ var (
 //	})
 func CheckboxBase(checked *Signal[bool]) Element {
 	c := here()
-	el := c.add(kindBox).baseStyle(keptRow.get()).Focusable().Role(RoleCheckBox).control().Checked(checked)
+	el := c.add(kindBox).baseStyle(keptRow.get()).Focusable().setRole(RoleCheckBox).control().Checked(checked)
 	e, id := c.e, el.id
 	el.OnClick(func() { setByUser(e, id, checked, !checked.Peek()) })
 	return el
@@ -83,7 +83,7 @@ const (
 func CheckboxStateBase(state *Signal[CheckState]) Element {
 	c := here()
 	e := c.e
-	el := c.add(kindBox).baseStyle(keptRow.get()).Focusable().Role(RoleCheckBox).control().Checked(func() bool { return state.Get() == CheckOn })
+	el := c.add(kindBox).baseStyle(keptRow.get()).Focusable().setRole(RoleCheckBox).control().Checked(func() bool { return state.Get() == CheckOn })
 	id := el.id
 	el.OnClick(func() {
 		if state.Peek() == CheckOn {
@@ -99,7 +99,7 @@ func CheckboxStateBase(state *Signal[CheckState]) Element {
 // assistive technology sees as a switch, on while on is true. Draw its
 // track and knob from on.
 func SwitchBase(on *Signal[bool]) Element {
-	return CheckboxBase(on).Role(RoleSwitch)
+	return CheckboxBase(on).setRole(RoleSwitch)
 }
 
 // SliderBase returns a slider without a look, setting value between lo
@@ -135,7 +135,7 @@ func SliderBase[L, H FloatValue](value *Signal[float64], lo L, hi H, options ...
 		panic("ui: SliderBase's Step and LargeStep must not be negative")
 	}
 	c := here()
-	el := c.add(kindBox).Focusable().Role(RoleSlider).control()
+	el := c.add(kindBox).Focusable().setRole(RoleSlider).control()
 	e := c.e
 	id := el.id
 	vertical := o.Orientation == Vertical
@@ -252,7 +252,7 @@ type SliderOptions struct {
 // styles.
 func TextInputBase(value *Signal[string]) *TextInputElement {
 	c := here()
-	el := c.add(kindBox).baseStyle(style.Cursor(style.CursorText)).Role(RoleTextField)
+	el := c.add(kindBox).baseStyle(style.Cursor(style.CursorText)).setRole(RoleTextField)
 	ed := newTextEdit(c.e, el.id, value, nil, false)
 	editMenu(el, ed)
 	return &TextInputElement{Element: el, ed: ed}
@@ -262,7 +262,7 @@ func TextInputBase(value *Signal[string]) *TextInputElement {
 // many lines as TextArea does.
 func TextAreaBase(value *Signal[string]) *TextAreaElement {
 	c := here()
-	el := c.add(kindBox).baseStyle(style.Cursor(style.CursorText)).Role(RoleTextField)
+	el := c.add(kindBox).baseStyle(style.Cursor(style.CursorText)).setRole(RoleTextField)
 	ed := newTextEdit(c.e, el.id, value, nil, true)
 	editMenu(el, ed)
 	return &TextAreaElement{Element: el, ed: ed}

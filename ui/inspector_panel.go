@@ -483,7 +483,7 @@ func (in *inspector) stylesView() {
 				Text("Made at").Style(inspMuted.get())
 				src := Text(shortSource(d.source)).Style(inspMuted.get()).Tooltip(d.source)
 				if in.canOpenSource(d.source) {
-					src.Style(inspLink.get()).Role(RoleLink).OnClick(func() { in.openSource(d.source) })
+					src.Style(inspLink.get()).setRole(RoleLink).OnClick(func() { in.openSource(d.source) })
 				}
 			})
 		}

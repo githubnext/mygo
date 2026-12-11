@@ -92,7 +92,7 @@ func GridView[T any, K comparable, V ListValue[T]](items V, key func(T) K, cell 
 	v, el := newVirtual(c, func(ch gridChunk) int { return ch.start }, gridStyle.get())
 	g := &GridElement[T, K]{Element: el, v: v, key: key, focus: NewSignal(false), cols: 1, minW: 120, cellH: 120, cells: map[K]*gridCellRow[T]{}}
 	same := sameItem[T]()
-	el.Role(RoleList)
+	el.setRole(RoleList)
 	v.fixed = g.cellH
 	v.role = 0
 	v.same = func(a, b gridChunk) bool { return a == b }
@@ -267,7 +267,7 @@ func (g *GridElement[T, K]) mountCell(c *Context, cr *gridCellRow[T], cell func(
 	e := c.e
 	item := cr.item
 	k := g.key(item)
-	el := c.add(kindBox).baseStyle(gridCellStyle.get()).Role(RoleListItem)
+	el := c.add(kindBox).baseStyle(gridCellStyle.get()).setRole(RoleListItem)
 	id := el.id
 	cr.node, cr.gen = id, e.n(id).gen
 	x := e.x(id)

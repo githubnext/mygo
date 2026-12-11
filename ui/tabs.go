@@ -84,7 +84,7 @@ func Tabs(selected *Signal[int], labels ...string) *ChoiceElement {
 // content of Tabs: when the choice changes, the elements of the panel
 // shown go and those of the one chosen are made.
 func TabPanels(selected Reader[int], panels ...func()) Element {
-	el := Column().baseStyle(style.Grow(1), style.MinWidth(0), style.MinHeight(0)).Role(RoleTabPanel)
+	el := Column().baseStyle(style.Grow(1), style.MinWidth(0), style.MinHeight(0)).setRole(RoleTabPanel)
 	el.Children(func() {
 		Dynamic(func() {
 			i := selected.Get()
@@ -152,7 +152,7 @@ func newChoiceBase(c *Context, selected *Signal[int], role, itemRole AccessRole)
 	cb := &choiceBase{c: c, selected: selected, sel: NewSelector[int](selected), itemRole: itemRole}
 	// One stop of Tab, on the choice, as WAI-ARIA's tabs and radio
 	// groups are: the arrows move among them.
-	cb.row = c.add(kindBox).baseStyle(style.Direction(style.Horizontal), style.NoShrink(true)).Role(role).FocusGroup(Horizontal | Vertical)
+	cb.row = c.add(kindBox).baseStyle(style.Direction(style.Horizontal), style.NoShrink(true)).setRole(role).FocusGroup(Horizontal | Vertical)
 	e := c.e
 	cb.row.OnKey(func(k KeyEvent) bool {
 		if k.Mods != 0 {
@@ -187,7 +187,7 @@ func newChoiceBase(c *Context, selected *Signal[int], role, itemRole AccessRole)
 // item makes the next choice, in the current parent.
 func (cb *choiceBase) item() Element {
 	i := len(cb.items)
-	item := here().add(kindBox).baseStyle(keptRow.get()).Focusable().Role(cb.itemRole).Checked(func() bool { return cb.sel.Is(i) })
+	item := here().add(kindBox).baseStyle(keptRow.get()).Focusable().setRole(cb.itemRole).Checked(func() bool { return cb.sel.Is(i) })
 	item.OnClick(func() { cb.choose(i, 1, false) })
 	if cb.itemRole == RoleRadio {
 		// A segmented control's: segments, to assistive technology too,

@@ -544,7 +544,7 @@ func (t *tipState) show(id nodeID, link int, byFocus bool) {
 	c := t.c
 	c.pushLayer(&t.l, func(tip Element) {
 		if look != nil {
-			tip.Role(RoleTooltip)
+			tip.setRole(RoleTooltip)
 			look(tip)
 			if e.n(tip.id).first != 0 {
 				return
@@ -560,7 +560,7 @@ func (t *tipState) show(id nodeID, link int, byFocus bool) {
 			style.Background(style.Palette.Inverse), style.TextColor(style.Palette.InverseText),
 			style.FontSize(e.themeOf(id).FontSize-1),
 			style.Shadow(style.BoxShadow{Y: 2, Blur: 8, Color: style.RGBA(0, 0, 0, 0.2)}), t.style,
-		).Role(RoleTooltip)
+		).setRole(RoleTooltip)
 		Text(t.text)
 	})
 }

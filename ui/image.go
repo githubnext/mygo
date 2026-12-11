@@ -390,7 +390,7 @@ func boundImage(src any) *ImageElement {
 // copy of them.
 func newImage() *imageState {
 	c := here()
-	el := c.add(kindBox).Role(RoleImage)
+	el := c.add(kindBox).setRole(RoleImage)
 	st := &imageState{e: c.e, el: el, id: el.id}
 	c.e.x(el.id).widget = st
 	return st
@@ -591,7 +591,7 @@ func newIcon() *iconState {
 	e.x(id).widget = st
 	// Assistive technology reads one with a Label as an image, and skips
 	// one without, which only decorates.
-	el.Role(RoleImage)
+	el.setRole(RoleImage)
 	el.baseStyle(style.AlignSelf(style.Center))
 	el.Draw(func(p *Painter, r Rect) {
 		c := e.textStyleOf(id).color

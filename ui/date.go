@@ -132,7 +132,7 @@ func calendarView(c *Context, date *Signal[time.Time], cal *calendar) Element {
 		}
 	}
 	title := v.title(0)
-	grid := c.add(kindBox).baseStyle(dateLooks().calendarStyle).Focusable().Role(RoleTable)
+	grid := c.add(kindBox).baseStyle(dateLooks().calendarStyle).Focusable().setRole(RoleTable)
 	defaultLabel(grid, title)
 	cal.grid = grid
 	v.keys(grid, move, choose, nil)
@@ -143,7 +143,7 @@ func calendarView(c *Context, date *Signal[time.Time], cal *calendar) Element {
 			monthButton(c, v.f, false).OnClick(func() { move(v.monthsAway(1)) })
 		})
 		v.weeks(0, func(i int64, day func() int64) Element {
-			cell := c.add(kindBox).baseStyle(dateLooks().calendarDayStyle).Role(RoleButton)
+			cell := c.add(kindBox).baseStyle(dateLooks().calendarDayStyle).setRole(RoleButton)
 			cell.Label(v.dayLabel(day))
 			cell.Checked(func() bool { return chosen.Is(day()) })
 			cell.Style(style.Dynamic(func() style.Attr {
@@ -345,11 +345,11 @@ func (v *calView) weeks(m int, cell func(i int64, day func() int64) Element) {
 			Text(func() string {
 				region, locale := f.get()
 				return i18n.Weekdays(locale, i18n.Short, true)[(int(region.FirstWeekday)+i)%7]
-			}).Style(dateLooks().calendarWeekday).Role(RoleColumnHeader)
+			}).Style(dateLooks().calendarWeekday).setRole(RoleColumnHeader)
 		}
 	})
 	for w := range 6 {
-		Row().Style(dateLooks().calendarWeek).Role(RoleRow).Children(func() {
+		Row().Style(dateLooks().calendarWeek).setRole(RoleRow).Children(func() {
 			for d := range 7 {
 				i := int64(w*7 + d)
 				v.cells[m][i] = cell(i, func() int64 { return start.Get() + i })
@@ -398,7 +398,7 @@ func (v *calView) follow(grid Element) {
 // monthButton makes a calendar's button going to the month before, back,
 // or after, its arrow drawn.
 func monthButton(c *Context, f *formats, back bool) Element {
-	b := c.add(kindBox).baseStyle(dateLooks().calendarArrow).Focusable().Role(RoleButton)
+	b := c.add(kindBox).baseStyle(dateLooks().calendarArrow).Focusable().setRole(RoleButton)
 	b.Label(func() string {
 		if back {
 			return f.texts().PreviousMonth()
@@ -439,7 +439,7 @@ func DateInput(date *Signal[time.Time]) Element {
 			return i18n.FormatDate(locale, d, i18n.DateOptions{Skeleton: "yMd"})
 		})
 	})
-	el := c.add(kindBox).baseStyle(dateLooks().dateInputStyle).Focusable().Role(RolePopUpButton)
+	el := c.add(kindBox).baseStyle(dateLooks().dateInputStyle).Focusable().setRole(RolePopUpButton)
 	id := el.id
 	Effect(func() {
 		v := text.Get()

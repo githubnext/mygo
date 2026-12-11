@@ -42,7 +42,7 @@ func SearchField(query *Signal[string]) *TextInputElement {
 				x := c.add(kindBox).baseStyle(
 					style.Width(16), style.Height(16), style.Radius(8), style.Background(style.Palette.TextMuted.Alpha(0.5)), style.Cursor(style.CursorDefault),
 					style.Hover(style.Background(style.Palette.TextMuted.Alpha(0.7))),
-				).Role(RoleButton).Label(l10n.Clear).OnClick(clear)
+				).setRole(RoleButton).Label(l10n.Clear).OnClick(clear)
 				x.Draw(func(p *Painter, r Rect) { paintCross(p, r, 1.5, style.Palette.Background) })
 			})
 		})
@@ -204,7 +204,7 @@ func (t *TokenFieldElement) Query(q *Signal[string]) *TokenFieldElement {
 			text.Set(v)
 		}
 	})
-	t.input.Role(RoleComboBox)
+	t.input.setRole(RoleComboBox)
 	t.input.AutoComplete(AutoCompleteList)
 	t.given.Set(true)
 	return t
@@ -276,7 +276,7 @@ func TokenField[V ListValue[string]](tokens *Signal[[]string], suggestions V) *T
 		For(tokens, func(s string) string { return s }, func(tok string) {
 			c.add(kindBox).baseStyle(l.chip).Children(func() {
 				Text(tok)
-				x := c.add(kindBox).baseStyle(l.remove).Role(RoleButton).Label(func() string { return l10n.RemoveToken(tok) }).OnClick(func() { remove(tok) })
+				x := c.add(kindBox).baseStyle(l.remove).setRole(RoleButton).Label(func() string { return l10n.RemoveToken(tok) }).OnClick(func() { remove(tok) })
 				e.x(x.id).keepFocus = true
 				id := x.id
 				x.Draw(func(p *Painter, r Rect) { paintCross(p, r, 1.25, e.textStyleOf(id).color) })
@@ -288,14 +288,14 @@ func TokenField[V ListValue[string]](tokens *Signal[[]string], suggestions V) *T
 	t.input = input
 	ed := input.ed
 	if list, ok := any(suggestions).([]string); !ok || len(list) > 0 {
-		input.Role(RoleComboBox)
+		input.setRole(RoleComboBox)
 		input.AutoComplete(AutoCompleteList)
 	}
 	clearText := func() { ed.replaceAll("") }
 	cb := newCombobox(c, text, input)
 	cb.anchorTo(field)
 	if list, ok := any(suggestions).([]string); ok && len(list) == 0 {
-		input.Role(RoleTextField)
+		input.setRole(RoleTextField)
 	}
 	cb.chose = func(v string) {
 		add(v)

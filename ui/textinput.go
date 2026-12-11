@@ -127,7 +127,7 @@ func TextInputBufferBase(buf *TextBuffer) *TextInputElement {
 		panic("ui: TextInputBufferBase of a nil TextBuffer")
 	}
 	c := here()
-	el := c.add(kindBox).baseStyle(style.Cursor(style.CursorText)).Role(RoleTextField)
+	el := c.add(kindBox).baseStyle(style.Cursor(style.CursorText)).setRole(RoleTextField)
 	ed := newTextEdit(c.e, el.id, nil, buf, false)
 	editMenu(el, ed)
 	return &TextInputElement{Element: el, ed: ed}

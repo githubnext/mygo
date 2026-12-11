@@ -345,5 +345,5 @@ func Divider() Element {
 // high as they are, where its parent has the room, and scrolling them
 // where it has less. Grow it to fill the room its parent leaves.
 func ScrollView() Element {
-	return here().add(kindBox).baseStyle(style.Overflow(style.Scroll)).Role(RoleScroll)
+	return here().add(kindBox).baseStyle(style.Overflow(style.Scroll)).setRole(RoleScroll)
 }

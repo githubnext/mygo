@@ -149,7 +149,7 @@ func ColorPicker(color *Signal[style.Color]) Element {
 			hsv.Set(toHSVA(v))
 		}
 	})
-	panel := c.add(kindBox).baseStyle(colorLooks().colorPickerStyle).Role(RoleGroup)
+	panel := c.add(kindBox).baseStyle(colorLooks().colorPickerStyle).setRole(RoleGroup)
 	choose := func(x hsva) {
 		x = x.clamp()
 		hsv.Set(x)
@@ -164,7 +164,7 @@ func ColorPicker(color *Signal[style.Color]) Element {
 		// The square of saturation and brightness, left to right in any
 		// direction, as its colors are: Right and assistive technology's
 		// increment raise the saturation it reads out.
-		sq := c.add(kindBox).baseStyle(colorLooks().colorSquareStyle).Focusable().Role(RoleSlider).Direction(LeftToRight).control()
+		sq := c.add(kindBox).baseStyle(colorLooks().colorSquareStyle).Focusable().setRole(RoleSlider).Direction(LeftToRight).control()
 		// Its keys move the saturation it reads out, 0 to 100, by 1.
 		sq.Step(1)
 		sq.Label(func() string { return f.texts().Saturation() })
@@ -290,7 +290,7 @@ func ColorPicker(color *Signal[style.Color]) Element {
 						return f.formatted(fmtKey{locale, fmtColorName, int64(i)}, func() string { return f.texts().ColorName(sw.name) })
 					}
 					c.add(kindBox).baseStyle(colorLooks().colorSwatchStyle).Style(style.Background(v)).
-						Focusable().Role(RoleButton).Label(name).Tooltip(name).
+						Focusable().setRole(RoleButton).Label(name).Tooltip(name).
 						Checked(func() bool { return chosen.Is(v) }).
 						OnClick(func() { choose(toHSVA(v)) })
 				}
@@ -305,7 +305,7 @@ func ColorPicker(color *Signal[style.Color]) Element {
 // track draws.
 func channelSlider(c *Context, name string, top float64, get func() float64, set func(float64), track func(p *Painter, r Rect)) Element {
 	e := c.e
-	el := c.add(kindBox).baseStyle(colorLooks().colorSliderStyle).Focusable().Role(RoleSlider).control().Label(name).Step(top / 100)
+	el := c.add(kindBox).baseStyle(colorLooks().colorSliderStyle).Focusable().setRole(RoleSlider).control().Label(name).Step(top / 100)
 	id := el.id
 	const knob = 12
 	el.OnPointer(func(ev PointerEvent) {
@@ -375,7 +375,7 @@ func ColorWell(color *Signal[style.Color]) Element {
 	c := cur()
 	e := c.e
 	open := NewSignal(false)
-	b := c.add(kindBox).baseStyle(colorLooks().colorWellStyle).Focusable().Role(RoleColorWell)
+	b := c.add(kindBox).baseStyle(colorLooks().colorWellStyle).Focusable().setRole(RoleColorWell)
 	id := b.id
 	Effect(func() {
 		hex := hexOf(color.Get())

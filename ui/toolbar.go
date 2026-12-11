@@ -66,7 +66,7 @@ func Toolbar(fn func()) Element {
 	l := toolbarLooksOf()
 	// One stop of Tab, entered where it was left, or at its first
 	// control: the groups inside it are part of it.
-	el := c.add(kindBox).baseStyle(l.toolbarStyle).Role(RoleToolbar).FocusGroup(Horizontal)
+	el := c.add(kindBox).baseStyle(l.toolbarStyle).setRole(RoleToolbar).FocusGroup(Horizontal)
 	id := el.id
 	tb := &toolbar{c: c, e: e, id: id}
 	el.Children(func() {

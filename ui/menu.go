@@ -963,7 +963,7 @@ func (dm *drawnMenu) build() {
 		width = style.MaxWidth(w)
 	}
 	panel.baseStyle(menuStyle(), width, dm.m.style).OnKey(dm.key).OnPointerMove(func(float32, float32) { dm.moved() })
-	panel.Role(RoleMenu).Focusable()
+	panel.setRole(RoleMenu).Focusable()
 	if name := dm.name; name != "" {
 		// A submenu is named by its item.
 		panel.Access(func(n *platform.AccessNode) {
@@ -1154,13 +1154,13 @@ func (dm *drawnMenu) rowIn(i int, it *MenuItem) nodeID {
 		if dm.m.sepStyled {
 			sepStyle = style.Of(sepStyle, dm.m.sepStyle)
 		}
-		return c.add(kindBox).baseStyle(sepStyle).Role(RoleSeparator).id
+		return c.add(kindBox).baseStyle(sepStyle).setRole(RoleSeparator).id
 	}
 	rowStyle := menuRowStyle()
 	if dm.m.itemStyled {
 		rowStyle = style.Of(rowStyle, dm.m.itemStyle)
 	}
-	row := c.add(kindBox).baseStyle(rowStyle).Role(dm.role(it)).Label(it.label)
+	row := c.add(kindBox).baseStyle(rowStyle).setRole(dm.role(it)).Label(it.label)
 	if it.id != "" {
 		row.Key(it.id)
 	}

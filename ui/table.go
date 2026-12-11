@@ -177,12 +177,12 @@ func Table[T any, K comparable, V ListValue[T]](items V, key func(T) K, columns 
 	}
 	t := newTableCore(c, slices.Clone(columns))
 	tb.t = t
-	tb.Element = Column().baseStyle(tableStyle.get()).Role(RoleTable)
+	tb.Element = Column().baseStyle(tableStyle.get()).setRole(RoleTable)
 	t.owner = tb.id
 	n := len(columns)
 	e.x(tb.id).access = func(a *platform.AccessNode) { a.ColCount = n }
 	tb.Children(func() {
-		head := c.add(kindBox).baseStyle(tableHeadStyle.get()).Role(RoleRow)
+		head := c.add(kindBox).baseStyle(tableHeadStyle.get()).setRole(RoleRow)
 		t.head = t.newStrip(head.id, true)
 		for k := range n {
 			j := t.order()[k]
@@ -237,9 +237,9 @@ func Table[T any, K comparable, V ListValue[T]](items V, key func(T) K, columns 
 					parent := s.parentOf(j)
 					c.in(parent, 0, func() {
 						rowCell := t.rowCellStyle(j)
-						el := c.add(kindBox).baseStyle(rowCell[:]...).Role(RoleCell)
+						el := c.add(kindBox).baseStyle(rowCell[:]...).setRole(RoleCell)
 						if t.cols[j].RowHeader {
-							el.Role(RoleRowHeader) // naming its row
+							el.setRole(RoleRowHeader) // naming its row
 						}
 						id = el.id
 						if tb.cellMenu != nil {
@@ -281,7 +281,7 @@ func (tb *TableElement[T, K]) header(c *Context, j int) {
 	id := col.id()
 	var h Element
 	cell := t.cellStyle(j)
-	c.in(t.head.parentOf(j), 0, func() { h = c.add(kindBox).baseStyle(cell[:]...).Role(RoleColumnHeader).Label(col.Title) })
+	c.in(t.head.parentOf(j), 0, func() { h = c.add(kindBox).baseStyle(cell[:]...).setRole(RoleColumnHeader).Label(col.Title) })
 	t.cellMade(t.head, j, h.id)
 	if tb.heads == nil {
 		tb.heads = make([]Element, len(t.cols))

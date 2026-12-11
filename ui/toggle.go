@@ -44,7 +44,7 @@ func ToggleBase(on *Signal[bool]) Element {
 }
 
 func toggleBase(c *Context, on *Signal[bool]) Element {
-	el := c.add(kindBox).baseStyle(toggleLooksOf().toggleBase).Focusable().Role(RoleToggleButton).Checked(on)
+	el := c.add(kindBox).baseStyle(toggleLooksOf().toggleBase).Focusable().setRole(RoleToggleButton).Checked(on)
 	e, id := c.e, el.id
 	el.OnClick(func() { setByUser(e, id, on, !on.Peek()) })
 	return el
@@ -84,7 +84,7 @@ func ToggleGroup(fn func()) *ChoiceElement {
 	c := cur()
 	e := c.e
 	cl := choiceLooksOf()
-	el := c.add(kindBox).baseStyle(cl.segmented).Role(RoleGroup)
+	el := c.add(kindBox).baseStyle(cl.segmented).setRole(RoleGroup)
 	id := el.id
 	el.Children(fn)
 	// The toggles and buttons fn made take the look of segments, but
@@ -208,7 +208,7 @@ func RadioBase[T comparable](selected *Signal[T], value T) Element {
 
 func radioBase[T comparable](c *Context, selected *Signal[T], value T) (Element, *Memo[bool]) {
 	on := NewMemo(func() bool { return selected.Get() == value })
-	el := c.add(kindBox).baseStyle(toggleLooksOf().radioBase).Focusable().Role(RoleRadio).Checked(on)
+	el := c.add(kindBox).baseStyle(toggleLooksOf().radioBase).Focusable().setRole(RoleRadio).Checked(on)
 	e, id := c.e, el.id
 	el.OnClick(func() { setByUser(e, id, selected, value) })
 	c.e.x(el.id).widget = radioOn{on}
@@ -269,7 +269,7 @@ func Radio[T comparable](selected *Signal[T], value T, label string) Element {
 func RadioGroup(fn func()) Element {
 	c := cur()
 	e := c.e
-	el := c.add(kindBox).baseStyle(toggleLooksOf().group).Role(RoleRadioGroup).control()
+	el := c.add(kindBox).baseStyle(toggleLooksOf().group).setRole(RoleRadioGroup).control()
 	id := el.id
 	el.Children(fn)
 	members := e.roveIn(id)
@@ -313,13 +313,13 @@ func CheckboxGroup(label string, fn func()) Element {
 	g := c.add(kindBox).baseStyle(l.group)
 	g.Children(func() {
 		head := c.add(kindBox).baseStyle(style.Direction(style.Horizontal), style.Align(style.Center), style.Gap(8), style.Cursor(style.CursorDefault)).
-			Focusable().Role(RoleCheckBox).control().Label(label).Group().FocusRing(false)
+			Focusable().setRole(RoleCheckBox).control().Label(label).Group().FocusRing(false)
 		var box Element
 		head.Children(func() {
 			box = c.add(kindBox).baseStyle(checkBoxStyle.get())
 			Text(label)
 		})
-		list := c.add(kindBox).baseStyle(l.checks).Role(RoleGroup).Label(label)
+		list := c.add(kindBox).baseStyle(l.checks).setRole(RoleGroup).Label(label)
 		list.Children(fn)
 		var boxes []*Signal[bool]
 		e.eachShown(list.id, func(n nodeID) {

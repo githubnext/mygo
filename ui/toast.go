@@ -226,7 +226,7 @@ func (t ToastParts) button() Element {
 
 // custom makes a toast of ToastViewportBase.
 func (ts *toaster) custom(t *toastEntry) {
-	root := Column().Role(RoleStatus).Label(t.Title)
+	root := Column().setRole(RoleStatus).Label(t.Title)
 	root.OnKey(func(k KeyEvent) bool {
 		if k.Key == KeyEscape && k.Mods == 0 {
 			ts.close(t)
@@ -245,7 +245,7 @@ func (ts *toaster) row(t *toastEntry) {
 	}
 	Row().Style(style.Direction(style.Horizontal), style.Align(style.Center), style.Gap(12), style.Padding(8, 14), style.Radius(8), style.MaxWidth(480),
 		style.Background(style.Palette.Inverse), style.TextColor(style.Palette.InverseText),
-		style.Shadow(style.BoxShadow{Y: 4, Blur: 16, Color: style.RGBA(0, 0, 0, 0.2)}), errorLook).Role(RoleStatus).Label(t.Title).Children(func() {
+		style.Shadow(style.BoxShadow{Y: 4, Blur: 16, Color: style.RGBA(0, 0, 0, 0.2)}), errorLook).setRole(RoleStatus).Label(t.Title).Children(func() {
 		Column().Style(style.Grow(1), style.Gap(2)).Children(func() {
 			Text(t.Title).Style(style.FontWeight(style.Medium))
 			if t.Description != "" {

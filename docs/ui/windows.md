@@ -74,6 +74,21 @@ ui.ScrollView().DragWindow().OnWindowDoubleClick(func() {
 On Windows, a finger on a touchscreen drags from a `DragWindow` handle
 unless it sits inside a scrollable container that can scroll.
 
+`DragWindow` is what an element is, as `Focusable`, and takes no value.
+A handle that moves the window only at times, as a sidebar's header
+while the title bar folds away, is a box of its own that a `Show` puts
+under what is there: its empty room moves the window, and nothing else
+is made anew as it comes and goes:
+
+```go
+ui.Row().Style(header).Children(func() {
+	ui.Show(barFolded, func() {
+		ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Right(0), s.Bottom(0), s.Left(0), s.ZIndex(-1)).DragWindow()
+	})
+	projectPicker()
+})
+```
+
 To draw custom window controls too, set `HideWindowButtons: true` with a
 hidden title bar: `c.TitleBar()` is zero, the window keeps resizable
 edges, and your buttons call `win.Minimize()`, `win.Maximize()`,

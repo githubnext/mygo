@@ -102,7 +102,7 @@ func disclosurePath(r Rect, deg float32, rtl bool) *Path {
 // disclosureBase makes the trigger of a collapsible without a look.
 func disclosureBase(c *Context, open *Signal[bool], acc nodeID) Element {
 	e := c.e
-	tr := c.add(kindBox).baseStyle(keptRow.get()).Focusable().Role(RoleDisclosure)
+	tr := c.add(kindBox).baseStyle(keptRow.get()).Focusable().setRole(RoleDisclosure)
 	id := tr.id
 	e.x(id).widget = &disclosure{open: open, acc: acc}
 	tr.OnClick(func() {

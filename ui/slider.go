@@ -39,7 +39,7 @@ func slider(c *Context, value *Signal[float64], lo, hi, step float64) Element {
 	if ticks > 0 {
 		height = style.Height(28)
 	}
-	el := c.add(kindBox).baseStyle(height, style.MinWidth(80), style.Justify(style.Center)).Focusable().Role(RoleSlider).control()
+	el := c.add(kindBox).baseStyle(height, style.MinWidth(80), style.Justify(style.Center)).Focusable().setRole(RoleSlider).control()
 	id := el.id
 	// Held, the knob grows into a lens of glass that the track shows
 	// through, as AppKit's does.
@@ -269,7 +269,7 @@ func RangeSlider(low, high *Signal[float64], lo, hi, step float64) Element {
 	if ticks > 0 {
 		h = 28
 	}
-	el := c.add(kindBox).baseStyle(style.Height(h), style.MinWidth(100), style.NoShrink(true)).Role(RoleGroup)
+	el := c.add(kindBox).baseStyle(style.Height(h), style.MinWidth(100), style.NoShrink(true)).setRole(RoleGroup)
 	id := el.id
 	keyStep := step
 	if keyStep <= 0 {
@@ -365,7 +365,7 @@ func RangeSlider(low, high *Signal[float64], lo, hi, step float64) Element {
 			for k, name := range [2]string{"minimum", "maximum"} {
 				v := vals[k]
 				knob := c.add(kindBox).baseStyle(style.Position(style.Absolute), style.Top(0), style.Width(knobW), style.Height(20)).
-					Focusable().Role(RoleSlider).control().Label(name)
+					Focusable().setRole(RoleSlider).control().Label(name)
 				knob.Style(style.Dynamic(func() style.Attr {
 					return style.InsetStart(style.Percent(fraction(v.Get(), lo, hi) * 100))
 				}))

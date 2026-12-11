@@ -33,7 +33,11 @@ and take:
   (the theme's 80 DIPs) still holds it: `s.MinHeight(0)` lets it be one
   line high.
 - `Placeholder(s)` shows muted text while the field is empty, and names
-  the field for assistive technology if no `Label` is set.
+  the field for assistive technology if no `Label` is set. It takes a
+  function, signal or memo too, which it follows, as a composer's hint
+  naming the thread it writes to: `Placeholder(func() string { return
+  "Reply to " + thread.Get().Title })`. A kit of the app's that passes a
+  placeholder on should take the same, not a `string`.
 - `OnSubmit(fn)` runs `fn` on Enter in a `TextInput`, and on Cmd+Enter
   (Ctrl+Enter on Windows and Linux) in a `TextArea`.
 - `ReadOnly(v)` keeps the text from being edited while true, hiding the

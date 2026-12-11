@@ -130,7 +130,7 @@ func (p *popupBase) popup(role AccessRole, fn func(panel Element), place []Place
 	p.c.showLayer(p.open.Get, &p.l, func(panel Element) {
 		p.items, p.unsorted = p.items[:0], false
 		p.typed, p.rest, p.last = "", e.pointer, e.pointer
-		panel.Role(role).Focusable().OnKey(p.key)
+		panel.setRole(role).Focusable().OnKey(p.key)
 		if trig := p.trigger; trig != 0 && p.parent != nil {
 			// A submenu is named to assistive technology by its item,
 			// unless the app names it.
@@ -285,7 +285,7 @@ func (p *popupBase) stopAim() {
 // makes it, and leaves the popup's items as it goes.
 func (p *popupBase) item(role AccessRole, choose func()) Element {
 	c := here()
-	el := c.add(kindBox).baseStyle(rowBase.get()).Focusable().Role(role).OnClick(func() {})
+	el := c.add(kindBox).baseStyle(rowBase.get()).Focusable().setRole(role).OnClick(func() {})
 	id := el.id
 	e := p.e
 	if p.panel != 0 {
@@ -649,7 +649,7 @@ func MenuBase(open *Signal[bool]) *MenuParts {
 	c := cur()
 	p := newPopup(c, open)
 	p.round = true
-	trigger := buttonBase(c).Role(RoleMenuButton)
+	trigger := buttonBase(c).setRole(RoleMenuButton)
 	p.triggeredBy(trigger)
 	p.l.place = Placement{Offset: 4}
 	return &MenuParts{Trigger: trigger, p: p}
@@ -711,7 +711,7 @@ func (m *MenuParts) CheckItem(checked *Signal[bool]) Element {
 // Separator returns a line between groups of items, which the app
 // styles.
 func (m *MenuParts) Separator() Element {
-	return Box().Role(RoleSeparator)
+	return Box().setRole(RoleSeparator)
 }
 
 // Close closes the menu.
@@ -737,7 +737,7 @@ func (m *MenuParts) Close() { m.p.open.Set(false) }
 // it, which it counts on their own. It returns the group.
 func (m *MenuParts) Group(fn func(row Element)) Element {
 	p := m.p
-	g := Row().Role(RoleGroup)
+	g := Row().setRole(RoleGroup)
 	id := g.id
 	p.groups = append(p.groups, id)
 	OnCleanup(func() { p.groups = slices.DeleteFunc(p.groups, func(x nodeID) bool { return x == id }) })
@@ -897,7 +897,7 @@ func selectBase[T comparable](c *Context, selected *Signal[T], open *Signal[bool
 	// as its backdrop did.
 	p.l.flags |= layerSwallow
 	p.tabMoves = true
-	trigger := buttonBase(c).Role(RolePopUpButton)
+	trigger := buttonBase(c).setRole(RolePopUpButton)
 	p.triggeredBy(trigger)
 	p.l.place = Placement{Offset: 4}
 	s := &SelectParts[T]{Trigger: trigger, p: p, selected: selected, items: map[nodeID]T{}, hi: NewSignal[nodeID](0).OwnedWrite()}

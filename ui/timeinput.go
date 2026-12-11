@@ -79,7 +79,7 @@ func TimeInput(tm *Signal[time.Time]) Element {
 	c := cur()
 	e := c.e
 	f := c.formatsOf()
-	group := c.add(kindBox).baseStyle(timeLooks().timeInputStyle).Role(RoleGroup)
+	group := c.add(kindBox).baseStyle(timeLooks().timeInputStyle).setRole(RoleGroup)
 	e.x(group.id).widget = timeGroup{}
 	layout := NewMemo(func() timeFormat {
 		region, locale := f.get()
@@ -357,7 +357,7 @@ func (d *digitsEditor) inputState() platform.TextInputState {
 // or its half of the day.
 func timeSegmentView(c *Context, f *formats, tm *Signal[time.Time], group Element, k int, tf timeFormat) Element {
 	e := c.e
-	seg := c.add(kindBox).baseStyle(timeLooks().timeSegmentStyle).Focusable().Role(RoleStepper).control()
+	seg := c.add(kindBox).baseStyle(timeLooks().timeSegmentStyle).Focusable().setRole(RoleStepper).control()
 	id := seg.id
 	if k < 2 {
 		// Up and Down move the hours and the minutes by one.

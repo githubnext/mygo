@@ -181,7 +181,7 @@ func split(c *Context, size *Signal[float32], first, second func(), vertical, pe
 	})
 	el.Children(func() {
 		s.a = c.add(kindBox).baseStyle(style.Overflow(style.Clip)).Children(first).id
-		div := c.add(kindBox).Focusable().Role(RoleSplitter).Label("Divider")
+		div := c.add(kindBox).Focusable().setRole(RoleSplitter).Label("Divider")
 		s.div = div.id
 		// The handle the pointer drags is the divider's own, a few DIPs
 		// over either pane, so that it is where the divider is from the

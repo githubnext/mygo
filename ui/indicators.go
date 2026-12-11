@@ -48,7 +48,7 @@ func (crumbs) describe(n *platform.AccessNode) { n.Current = platform.CurrentPag
 //	ui.Breadcrumbs(app.path, func(i int) { app.open(app.path.Peek()[:i+1]) }).Label("Path")
 func Breadcrumbs[V ListValue[string]](items V, choose func(i int)) Element {
 	c := here()
-	el := c.add(kindBox).baseStyle(indicatorLooksOf().crumbsStyle).Role(RoleNavigation)
+	el := c.add(kindBox).baseStyle(indicatorLooksOf().crumbsStyle).setRole(RoleNavigation)
 	var read func() []string
 	switch x := any(items).(type) {
 	case []string:
@@ -72,12 +72,12 @@ func Breadcrumbs[V ListValue[string]](items V, choose func(i int)) Element {
 						chevron(c, chevronRight).Style(style.TextColor(style.Palette.TextMuted))
 					}
 					if i == len(list)-1 {
-						last := c.add(kindBox).baseStyle(indicatorLooksOf().crumbLastStyle).Role(RoleText).Label(item)
+						last := c.add(kindBox).baseStyle(indicatorLooksOf().crumbLastStyle).setRole(RoleText).Label(item)
 						e.x(last.id).widget = crumbs{}
 						last.Children(func() { Text(item) })
 						continue
 					}
-					b := c.add(kindBox).baseStyle(indicatorLooksOf().crumbStyle).Focusable().Role(RoleLink).Label(item)
+					b := c.add(kindBox).baseStyle(indicatorLooksOf().crumbStyle).Focusable().setRole(RoleLink).Label(item)
 					b.OnClick(func() {
 						if choose != nil {
 							choose(i)
@@ -100,7 +100,7 @@ func Breadcrumbs[V ListValue[string]](items V, choose func(i int)) Element {
 func Stepper(value *Signal[float64], lo, hi, step float64) Element {
 	c := cur()
 	e := c.e
-	el := c.add(kindBox).baseStyle(indicatorLooksOf().stepperStyle).Focusable().Role(RoleStepper).control().Step(step)
+	el := c.add(kindBox).baseStyle(indicatorLooksOf().stepperStyle).Focusable().setRole(RoleStepper).control().Step(step)
 	id := el.id
 	set := func(v float64) {
 		v = math.Max(lo, math.Min(hi, v))
@@ -262,7 +262,7 @@ func (l *MeterLevels) color(value float64) style.Color {
 //	ui.Meter(app.used, 0, size, &ui.MeterLevels{Warning: 0.8 * size, Critical: 0.95 * size}).Label("Disk")
 func Meter[V FloatValue](value V, lo, hi float64, levels *MeterLevels) Element {
 	c := here()
-	el := c.add(kindBox).baseStyle(indicatorLooksOf().meterStyle).Role(RoleMeter)
+	el := c.add(kindBox).baseStyle(indicatorLooksOf().meterStyle).setRole(RoleMeter)
 	e, id := c.e, el.id
 	var v float64
 	el.Draw(func(p *Painter, r Rect) {
@@ -301,7 +301,7 @@ func Meter[V FloatValue](value V, lo, hi float64, levels *MeterLevels) Element {
 func Rating(value *Signal[int], max int) Element {
 	c := cur()
 	e := c.e
-	el := c.add(kindBox).baseStyle(indicatorLooksOf().ratingStyle).Focusable().Role(RoleSlider).control().Step(1)
+	el := c.add(kindBox).baseStyle(indicatorLooksOf().ratingStyle).Focusable().setRole(RoleSlider).control().Step(1)
 	id := el.id
 	hover := NewSignal(-1)
 	set := func(v int) {
@@ -390,7 +390,7 @@ func Avatar(name string, image *Bitmap) Element {
 	c := cur()
 	size := c.Theme().FontSize * 2.25
 	el := c.add(kindBox).baseStyle(style.Width(style.Length(size)), style.Height(style.Length(size)), style.Radius(size/2), style.Overflow(style.Clip),
-		style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Role(RoleImage).Label(name)
+		style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).setRole(RoleImage).Label(name)
 	if image != nil {
 		el.Children(func() { Image(image).Fit(Cover).Style(style.Width(style.Fill), style.Height(style.Fill)) })
 		return el

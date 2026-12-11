@@ -1866,12 +1866,55 @@ func (el Element) Focusable() Element {
 	return el
 }
 
-// Role tells assistive technology what the element is.
-func (el Element) Role(r AccessRole) Element {
+// RoleValue is what Role takes: a role, or a function, signal, memo or
+// Async giving one, which it follows.
+type RoleValue interface {
+	AccessRole | func() AccessRole | *Signal[AccessRole] | *Memo[AccessRole] | *Async[AccessRole]
+}
+
+// Role tells assistive technology what the element is, and has it act as
+// one: a link follows Space, a radio group's arrows choose. Given a
+// function, signal or memo, it follows it, as a row that comes to open
+// something becomes a button, with nothing made anew:
+//
+//	row.Role(func() ui.AccessRole {
+//		if hasText.Get() {
+//			return ui.RoleButton
+//		}
+//		return ui.RoleNone
+//	})
+func (el Element) Role[V RoleValue](r V) Element {
+	if x, ok := any(r).(AccessRole); ok {
+		return el.setRole(x)
+	}
 	if id := el.node(); id != 0 {
-		el.c.e.x(id).role = platform.AccessRole(r)
+		el.followRole(id, r)
 	}
 	return el
+}
+
+// setRole is Role of a role, which ui's own widgets call: apart, so that
+// apps whose roles are their widgets' link none of following one.
+func (el Element) setRole(r AccessRole) Element {
+	if id := el.node(); id != 0 {
+		el.c.e.x(id).role = r
+	}
+	return el
+}
+
+// followRole is Role of a function, signal, memo or Async, which it
+// follows.
+func (el Element) followRole(id nodeID, v any) {
+	e := el.c.e
+	bindValue(v, func(r AccessRole) {
+		if el.node() == 0 {
+			return
+		}
+		if x := e.x(id); x.role != r {
+			x.role = r
+			e.mark(id, dirtyAccess)
+		}
+	})
 }
 
 // DrawOver paints the element with fn after its children, in the

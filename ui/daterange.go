@@ -224,18 +224,18 @@ func rangeCalendarView(c *Context, r *Signal[DateRange], rc *rangeCal) Element {
 		return f.texts().RangeEndPrompt()
 	}
 
-	grid := c.add(kindBox).baseStyle(dateLooks().calendarStyle).Focusable().Role(RoleGroup)
+	grid := c.add(kindBox).baseStyle(dateLooks().calendarStyle).Focusable().setRole(RoleGroup)
 	defaultLabel(grid, label)
 	v.keys(grid, v.cursor.Set, func(d time.Time) { pick(dayNumber(d)) }, escape)
 	month := func(m int) {
-		Column().Style(rangeLooks().month).Role(RoleTable).Label(v.title(m)).Children(func() {
+		Column().Style(rangeLooks().month).setRole(RoleTable).Label(v.title(m)).Children(func() {
 			Row().Style(rangeLooks().head).Children(func() {
 				Text(v.title(m)).Style(dateLooks().calendarTitle)
 			})
 			v.weeks(m, func(i int64, day func() int64) Element {
 				var cell Element
 				Box().Style(rangeLooks().slot).Children(func() {
-					cell = c.add(kindBox).baseStyle(rangeLooks().cell).Role(RoleButton)
+					cell = c.add(kindBox).baseStyle(rangeLooks().cell).setRole(RoleButton)
 					id := cell.id
 					// The days of the months around take no part: each shows
 					// once, in its own month.
@@ -357,7 +357,7 @@ func DateRangeInput(r *Signal[DateRange]) Element {
 		}
 		return i18n.FormatDateRange(locale, dayOf(lo), dayOf(hi), i18n.DateOptions{Skeleton: "yMd"})
 	})
-	el := c.add(kindBox).baseStyle(dateLooks().dateInputStyle).Focusable().Role(RolePopUpButton)
+	el := c.add(kindBox).baseStyle(dateLooks().dateInputStyle).Focusable().setRole(RolePopUpButton)
 	id := el.id
 	Effect(func() {
 		v := text.Get()
