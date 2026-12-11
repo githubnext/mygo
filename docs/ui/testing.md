@@ -48,7 +48,29 @@ that nothing taking clicks covers. A button labeled "Save" is clicked
 rather than a toast saying "Save" above the view. When every match is
 covered (by a dialog's backdrop, a popup), `Click` returns an error and
 sends nothing; `ClickAt`, `RightClickAt`, `MoveTo`, `Press` and `Release`
-send input at explicit `ui.Point` coordinates, whatever is there.
+send input at explicit `ui.Point` coordinates, whatever is there. Where a
+row or a text with the same words comes first, `tt.ClickByRole(role, name)`
+clicks only an element of that role and accessible name, as
+`AccessByRole` finds it:
+
+```go
+// A row reading "Remove" is before the button: Click("Remove") clicks the row.
+if err := tt.ClickByRole(ui.RoleButton, "Remove"); err != nil {
+	t.Fatal(err)
+}
+```
+
+`tt.Do(fn)` runs `fn` as the window runs a handler, then a frame: the
+window's `Context` is current (`ui.Current()`), and a write there is a
+handler's, which `tt.OwnedWrites()` doesn't report. It changes the app's
+state as the app would, with no `Context` kept from the view to `Post` to:
+
+```go
+tt.Do(func() { app.todos.Update(func(l *[]Todo) { *l = append(*l, Todo{Title: "Milk"}) }) })
+if !tt.HasText("Milk") {
+	t.Errorf("the list shows %q", tt.Texts())
+}
+```
 
 ## What a tester does
 
@@ -105,7 +127,12 @@ send input at explicit `ui.Point` coordinates, whatever is there.
   password's as its bullets, but not placeholders), `tt.HasText(s)` (a text or a label with `s`
   in it: "3 items" of "Deleted 3 items"), `tt.HasExactText(s)` (one that
   is `s`, whole, which a test that "page /a" went while "page /a/b"
-  shows needs), `tt.Find(s)`,
+  shows needs), `tt.TextsIn(label)` and `tt.HasTextIn(label, s)` (the
+  same, of the element labeled or showing `label` and what is inside it:
+  `tt.HasTextIn("Sidebar", "Inbox")` where the main view shows "Inbox"
+  too), `tt.TextsInRect(r)` (those of the elements whose middle is in
+  `r`, for a region no label names: `bar, _ := tt.AccessByRole(ui.RoleToolbar, "")`,
+  then `tt.TextsInRect(bar.Bounds)`), `tt.Find(s)`,
   `tt.Checked(s)`, `tt.Cursor()`, `tt.OpenedURLs()`, `tt.WebViewAt(p)`
   (the [web view](web-view.md) taking the pointer at `p`, nil for none),
   `tt.Access()` (the accessibility tree), `tt.Image()` (renders the last frame to an

@@ -1,6 +1,10 @@
 package ui
 
-import "github.com/egoist/mygo/internal/platform"
+import (
+	"fmt"
+
+	"github.com/egoist/mygo/internal/platform"
+)
 
 // AccessInfo is what assistive technology reads of an element of the
 // window (Tester.AccessNamed, AccessByRole, AccessAll): its role, name,
@@ -101,11 +105,50 @@ func (t *Tester) AccessNamed(name string) (AccessInfo, bool) {
 // element with role r and the accessible name name, as Testing Library's
 // getByRole(role, {name}) finds it; "" for name finds the first element
 // of the role whatever its name. r is the role the platforms read (a list
-// box is a RoleList).
+// box is a RoleList). Only an element of that role matches: a text or a
+// row showing the same words is not one (ClickByRole clicks the element
+// it finds).
 func (t *Tester) AccessByRole(r AccessRole, name string) (AccessInfo, bool) {
 	return t.accessFind(func(n *platform.AccessNode) bool {
 		return n.Role == r && (name == "" || n.Label == name)
 	})
+}
+
+// ClickByRole clicks the element with role r and the accessible name
+// name, as AccessByRole finds it ("" for any name), in the order screen
+// readers read them: the first of them a click reaches, as Click has it.
+// Where Click("Remove") clicks the first element labeled or showing
+// "Remove" that takes clicks, which may be a row or a link with those
+// words before the button, ClickByRole(ui.RoleButton, "Remove") clicks
+// only a button. It returns an error, sending nothing, when no element
+// has the role and name, or a click reaches none of them.
+func (t *Tester) ClickByRole(r AccessRole, name string) error {
+	tree, _ := t.accessShown()
+	var ids []nodeID
+	for i := range tree.Nodes {
+		n := &tree.Nodes[i]
+		if n.Role != r || name != "" && n.Label != name || n.ID&(linkNodeID|pageNodeID) != 0 {
+			continue
+		}
+		if id := nodeID(n.ID); int(id) < len(t.e.nodes) && id != 0 {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		var named []string
+		for i := range tree.Nodes {
+			if n := &tree.Nodes[i]; n.Role == r && n.Label != "" {
+				named = append(named, n.Label)
+			}
+		}
+		return fmt.Errorf("ui: no element of role %v named %q; those of the role are named %q", r, name, named)
+	}
+	_, at, ok := t.clickOf(ids)
+	if !ok {
+		return fmt.Errorf("ui: no element of role %v named %q takes a click at its middle: another or a scroll bar covers it, it has no size, or it is outside the window", r, name)
+	}
+	t.ClickAt(t.e.windowPoint(at))
+	return nil
 }
 
 // AccessAll returns what assistive technology reads of every element of

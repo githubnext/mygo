@@ -255,8 +255,10 @@ above.
 A `ui.Tester` reads what assistive technology reads.
 `Tester.AccessByRole(role, name)` finds the first element of a role and
 an accessible name, as Testing Library's `getByRole`, "" for any name;
-`Tester.AccessNamed(name)` the first of that name, whatever its role; and
-`Tester.AccessAll()` every element in the order screen readers read them.
+`Tester.AccessNamed(name)` the first of that name, whatever its role;
+`Tester.AccessAll()` every element in the order screen readers read them;
+and `Tester.ClickByRole(role, name)` clicks the element `AccessByRole` finds,
+never a text or a row that only shows the same words.
 Each is a `ui.AccessInfo`: its role, name, value, description, bounds,
 states (`Checked`, `Expanded`, `Selected`, `Busy`, `Disabled`,
 `Invalid`, `Focused` and the others) and properties (`Level`,
