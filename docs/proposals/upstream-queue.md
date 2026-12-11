@@ -18,6 +18,18 @@ When a PR is opened, move its entry to "Opened" with its number. Remove it once 
 
   Stands alone: it touches `arrange` (`ui/layout.go`) and `contentHeight` (`ui/layout_flex.go`), not the Placer code of #3390 and #3407.
 
+- `upstream-element-onresize` (on upstream/main `a9f09ede4`, 2026-12-11): **ui: add Element.OnResize.**
+
+  > What depends on the size an element's content gives it (a Show more under text taller than its fold, a fold cut between blocks measured one by one, room kept around a stack for cards drawn turned past it) can learn it only from `Element.Size`, which changes after the frame that resized the element: the first frame, and the frame of each change, draws the layout made without it, and the next one jumps.
+  >
+  > `Element.OnResize(fn)` tells `fn` the size of the element's box as a round of the frame's layout leaves it, on its first layout and whenever it changes, before the frame draws, as CSS's `ResizeObserver`. A signal `fn` sets lays out what reads it in the frame's next round. The element lays out as it would without it, so there is no cycle while `fn` changes only what is around it (its margins, its siblings, the style of a box it is in); a change that resizes it again is heard in the round after, and a size that never settles is told on in later frames, a few times a frame at most. `arrange` queues the elements with a hook and the layout loop tells those resized after each round, through two functions of the engine the first `OnResize` sets, so apps without it don't link it.
+  >
+  > `docs/ui/layout.md` (and `docs-zh`) gets a section on sizing by what a box holds.
+  >
+  > Tests check geometry on the first frame and in the frame of each change (a fold with Show more, margins from a stack's size, blocks cut at a fold, nested hooks), one frame and one call each, nothing told when only what's around the element changes, a hook resizing itself ending the frame, and nothing told hidden or removed. With `Size` and `Watch` in its place, the fold's first frame lays the box out 100 high instead of 60. Release sizes: counter-native +112 B, hello unchanged.
+
+  Stands alone: it touches `arrange` and the rounds of `layout` (`ui/layout.go`). Once `upstream-element-onwidth` merges, its docs section belongs under "Laying out by the room given" (as on our main), with the table's two rows for `OnResize` and for tabs beside `NoShrink` chips.
+
 - `upstream-draw-follows` (on upstream/main `117fa57b7`, 2026-12-11): **ui: repaint a Draw when the signals it reads change.**
 
   > A `Draw` that read a signal had to be repainted by hand: `Peek` in the drawing, and an `Effect` reading the same signals to call `Repaint`, two lists of reads to keep in step, which the guides taught. A `Get` in `Draw` subscribed nothing and reported nothing.
