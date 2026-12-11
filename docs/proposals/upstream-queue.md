@@ -48,6 +48,24 @@ When a PR is opened, move its entry to "Opened" with its number. Remove it once 
 
   Checked on upstream: `TestForStoreOverAMemoKeepsRows`. Our main's version also documents counting what a `Pick` picks (a memo of indices the pick returns), which waits on #3413: add that section and `TestPickCountFromAMemoOfIndices` to #3413, or open it after.
 
+- `upstream-tester-report-scope` (on upstream/main `86d415b8e`, 2026-12-11): **ui: keep each Tester's diagnostics its own.**
+
+  > What the graph reports while Testers run (`Untracked`, `OwnedWrites`, `StaticEffects`, `StoreWrites`, `DisposedMemos`) went to package-level lists, of which each Tester read those after its own start. A Tester an earlier test left open, whose view follows a signal the app keeps, runs again as a later parallel test (in turn, `TakeTurn`) writes it, and its reports landed in the later test's Tester: tests that pass alone fail in a full run.
+  >
+  > Each report now goes to the Tester whose window owns what ran (the reactive owners walked up to a Tester's root, held weakly), else the Tester whose handler or frame runs, else the last one made, as for a write in the test's own code. `internal/reactive` gains `Scope`, `Owner.Up` and `Node.Owner`; the inspector of a Tester's window reads that Tester's reports.
+  >
+  > `TestTesterReportsAreItsOwn` runs two parallel tests in turn and fails without the change: the second Tester listed the first's read in a body, writes, static Watch and stray store write. Release sizes unchanged.
+
+  Touches the disposed-memo reports of #3380 (merged) and stands alone. Checked on upstream: build, `go vet` and `go test` of `ui` and `internal/reactive`, `mygo_noinspector` vet of `ui`.
+
+- `upstream-tester-helpers` (on upstream/main `86d415b8e`, 2026-12-11): **ui: add Tester.Do, TextsIn and ClickByRole.**
+
+  > Tests can now run a change as a window's handler (`Do`, in place of capturing `ui.Current()` in the view and posting to it), read the texts of one element or region (`TextsIn`, `HasTextIn`, `TextsInRect`), and click by accessible role and name (`ClickByRole`) rather than the first element showing the same words, as a clickable row before a button. `Click`'s choice of element is shared with `ClickByRole`, and `Texts` is unchanged.
+  >
+  > Tests count clicks and writes: `TestTesterDo`, `TestTesterTextsIn`, `TestTesterClickByRole`. Release sizes unchanged.
+
+  Upstream lacks the fork's LabelledBy click logic, so the branch clicks at an element's middle there; its `Texts` leaves inputs out until #3411. Checked on upstream: build, `go vet ./ui`, `go test ./ui`.
+
 ## Opened
 
 All on upstream/main `391364077` (Release 1.0.0-beta.11) when opened, on 2026-12-11. Their checks: build and vet on darwin, linux and windows, `mygo_noinspector`, wasm and iOS vet, `go test ./...`, the noinspector and race tests of `ui` and `internal/reactive`, and release sizes against upstream main (counter-native 9,643,682 B, hello 9,970,610 B). No GUI tests were run, and there was no NDK for Android vet. `cmd/mygo`'s `TestListBuildInputs` fails on upstream main too in a checkout under `/tmp` (a symlink), so it fails on every branch there. The benchmarks in the bodies were measured at `ed4c39b81`.
@@ -65,7 +83,7 @@ The branches were rebased under new names, without the `upstream-` prefix (`iamn
 ### Store and API
 
 - egoist/mygo#3380: ui: report memos used after their owner is disposed. Approved, queued to squash-merge; egoist will follow up with a `root bool` field on `Owner` for `NewRoot` owners in place of `parent == self`.
-- egoist/mygo#3399 `upstream-dynamic-remakes`: ui: count Dynamic remakes in Tester and the inspector. No review yet; conflicts with upstream main since beta.11 and needs a rebase (`internal/uimigrate/uiapi.go`: regenerate it with `go test ./internal/uimigrate -update`).
+- egoist/mygo#3399 `upstream-dynamic-remakes`: ui: count Dynamic remakes in Tester and the inspector. A second commit (`b5928a1f0`, 2026-12-11) stops a bare pointer key to one of two lookalikes reading as `RemakeSameKey`, with a comment saying so. No review yet; conflicts with upstream main since beta.11 and needs a rebase (`internal/uimigrate/uiapi.go`: regenerate it with `go test ./internal/uimigrate -update`).
 - egoist/mygo#3410 `store-equal`: ui: compare store values with their Equal method.
 - egoist/mygo#3411 `tester-texts-inputs`: ui: list text input contents in Tester.Texts. Carries the adjustment of upstream's `TestComboboxBaseChoiceContinues`.
 - egoist/mygo#3412 `store-zero-value`: ui: make the zero Store ready to use. Overlaps #3410 in `Store`'s doc comment (`internal/reactive/store.go`): the second to merge keeps the Equal sentence, then the zero-Store paragraph.
