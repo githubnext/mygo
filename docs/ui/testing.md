@@ -252,7 +252,10 @@ that signal, never to the later test's tester.
 in order: a `ui.Remake` for each that ran, each frame, with where it was
 called (`At`), why (`Cause`: `RemakeMount` for its first run,
 `RemakeRead`, `RemakeKey`, or `RemakeSameKey` for a key that changed but
-prints the same, equal by identity alone), and the nodes it made
+prints the same, equal by identity alone; for a pointer key, a new
+pointer printing as the last three changes in a row, the copy a memo
+makes, as things that look alike may be told apart on purpose), and the
+nodes it made
 (with the rows a list under it mounts as the frame lays it out),
 retired, and left playing their `Exit`. A boundary made by another's run
 of the same frame says so (`Inside`), whose `Made` counts its nodes. A
