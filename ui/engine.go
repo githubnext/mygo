@@ -184,8 +184,15 @@ type engine struct {
 	// what shows of it changed from what it last placed for. No field of
 	// the engine names the placer's type, so that apps without Placers do
 	// not link them.
-	follow  func(id nodeID, v virtualLayout, stale func(shown Rect) bool)
-	painter Painter
+	follow func(id nodeID, v virtualLayout, stale func(shown Rect) bool)
+	// arranged queues an element arrange laid out, for its OnResize to
+	// hear its size after the round, and tellSizes tells those queued
+	// whose size changed, reporting whether it told any (onresize.go):
+	// both set by the first OnResize, so that apps without it do not
+	// link it.
+	arranged  func(id nodeID)
+	tellSizes func() bool
+	painter   Painter
 	// pictures are the SVGs drawn in their own colors, by size.
 	pictures map[pictureKey]*picture
 	// paths is what painting paths reuses, once one is (path.go).

@@ -194,6 +194,8 @@ type nodeExt struct {
 	menuPress func(target nodeID)
 	draw      func(p *Painter, r Rect)
 	drawOver  func(p *Painter, r Rect)
+	// resize hears the size its box lays out at (Element.OnResize).
+	resize *resizeHook
 	// follows says which of draw and drawOver are the app's (Draw,
 	// DrawOver), whose reads tracks follows, made as each first paints:
 	// a change paints the node again (paint.go, followed).

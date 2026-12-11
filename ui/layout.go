@@ -60,6 +60,11 @@ rounds:
 		default:
 			break rounds
 		}
+		if e.tellSizes != nil {
+			// The elements with OnResize that the round resized hear it:
+			// what that changes lays out in the next round.
+			e.tellSizes()
+		}
 		e.pass++
 	}
 	// The layers after the view, which they may be placed by, settled as
@@ -78,6 +83,9 @@ rounds:
 		}
 		e.layoutLayer(l)
 		for range 4 {
+			if e.tellSizes != nil {
+				e.tellSizes()
+			}
 			if !l.open {
 				break
 			}
@@ -136,7 +144,7 @@ func (e *engine) nextKid(c, p nodeID) nodeID { return e.flowFrom(e.after(c, p), 
 // firstKidCommit and nextKidCommit walk id's children in the flow while
 // committing a layout, clearing layout dirty bits on any groups traversed
 // so single-dirty-child tracking starts clean on subsequent frames.
-func (e *engine) firstKidCommit(p nodeID) nodeID { return e.flowFrom(e.n(p).first, p, true) }
+func (e *engine) firstKidCommit(p nodeID) nodeID   { return e.flowFrom(e.n(p).first, p, true) }
 func (e *engine) nextKidCommit(c, p nodeID) nodeID { return e.flowFrom(e.after(c, p), p, true) }
 
 func (e *engine) flowFrom(c, p nodeID, commit bool) nodeID {
@@ -353,6 +361,11 @@ func (e *engine) arrange(id nodeID, w, h float32) {
 	}
 	n.dirty &^= dirtyLayout | dirtyLayout<<16
 	n.dirtyKid = 0
+	if e.arranged != nil {
+		// Its OnResize hears the size after the round (onresize.go).
+		e.arranged(id)
+		n = &e.nodes[id]
+	}
 	if x := e.ext[id]; x != nil && x.widget != nil {
 		if t, ok := x.widget.(sizeTeller); ok {
 			// It hears its size before its children lay out in it

@@ -120,7 +120,8 @@ its size changes.
 To learn the room an element is given and make its content for it,
 while the layout still places that content, you need no Placer:
 `Element.OnWidth` and `Element.OnSize` tell the size before the children
-lay out (see [Layout](layout.md#laying-out-by-the-room-given)).
+lay out, and `Element.OnResize` the size the children made the element,
+for what is around it (see [Layout](layout.md#laying-out-by-the-room-given)).
 
 For a container that creates, positions and removes its own children as
 the user scrolls — such as `ui/editor` managing visible lines of a large

@@ -31,7 +31,9 @@ type sizeWatch struct {
 //
 // LayoutBounds reads the box once, in a handler. To make what an element
 // holds for its size in the same frame, as a masonry its columns, use
-// OnWidth or OnSize.
+// OnWidth or OnSize; to change what is around an element by the size its
+// content gives it in the same frame, as a Show more under text taller
+// than its fold, OnResize.
 func (el Element) Size() Reader[Size] {
 	id := el.node()
 	if id == 0 {
