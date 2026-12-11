@@ -63,38 +63,19 @@ func appFunc(name, file string) bool {
 	return !strings.Contains(name, "internal/reactive.") && (!strings.Contains(name, "mygo/ui.") || strings.HasSuffix(file, "_test.go"))
 }
 
-// disposedMemos are the reports of disposed memos while Testers ran,
-// each once since the last Tester was made (disposedSeen, by its index).
-var (
-	disposedMemos []string
-	disposedSeen  map[string]int
-	disposedFrom  int
-)
-
-// noteDisposed notes s for the Testers, once since the last was made.
-func noteDisposed(s string) {
-	if i, ok := disposedSeen[s]; ok && i >= disposedFrom {
-		return
-	}
-	if disposedSeen == nil {
-		disposedSeen = map[string]int{}
-	}
-	disposedSeen[s] = len(disposedMemos)
-	disposedMemos = append(disposedMemos, s)
-}
-
 // reportDisposedRead notes a read of a disposed memo, where the app read
 // it.
 func reportDisposedRead(memo reactive.Node, peek bool) {
 	if at := untrackedAt(); at != "" {
-		noteDisposed(disposedReadText(memo, peek, at))
+		// The reader's Tester's: where it was read.
+		noteDisposed(reactive.Scope(), disposedReadText(memo, peek, at))
 	}
 }
 
 // reportDisposedDepended notes a memo disposed with its owner that dep
 // still depends on.
 func reportDisposedDepended(memo, dep reactive.Node) {
-	noteDisposed(disposedDependedText(memo, dep))
+	noteDisposed(dep.Owner(), disposedDependedText(memo, dep))
 }
 
 // DisposedMemos returns the memos used after the component that made
@@ -111,5 +92,5 @@ func (t *Tester) DisposedMemos() []string {
 	if !reactive.DisposedMemoDiagnostics {
 		return nil
 	}
-	return disposedMemos[t.disposedFrom:]
+	return t.reported(func(r *testerReports) []string { return r.disposed })
 }

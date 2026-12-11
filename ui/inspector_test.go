@@ -18,7 +18,6 @@ import (
 func inspected(view func()) (*Tester, *inspector) {
 	tt := NewTester(view, 1000, 600)
 	in := newInspector(tt.e)
-	in.untrackedFrom, in.disposedFrom = tt.from, tt.disposedFrom
 	return tt, in
 }
 

@@ -427,7 +427,8 @@ func testerOn(sys *text.System, view func(), width, height float32) *Tester {
 	e := newEngine(h)
 	e.text = sys
 	e.setSize(width, height, e.scale)
-	t := &Tester{e: e, h: h, now: time.Unix(1_000_000, 0), from: len(untrackedReads), writesFrom: len(ownedWrites), staticFrom: len(staticEffects)}
+	h.reports = newTesterReports()
+	t := &Tester{e: e, h: h, now: time.Unix(1_000_000, 0)}
 	h.clock = t.now
 	e.mount(view)
 	t.Frame()

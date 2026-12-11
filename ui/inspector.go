@@ -188,12 +188,9 @@ type inspector struct {
 	perfVer    *Signal[int]
 
 	// issues are what the Issues tab lists; dupes the keys given twice
-	// that the last walk of the tree found; untrackedFrom the first of
-	// untrackedReads (a Tester's) that are this window's, and
-	// disposedFrom of disposedMemos.
-	issues                      *Signal[[]string]
-	dupes                       []string
-	untrackedFrom, disposedFrom int
+	// that the last walk of the tree found.
+	issues *Signal[[]string]
+	dupes  []string
 
 	// lit fingerprints what the overlay painted, which it paints again
 	// when it changed.
@@ -1185,14 +1182,16 @@ func (in *inspector) listIssues() []string {
 			out = append(out, s)
 		}
 	}
-	if in.untrackedFrom <= len(untrackedReads) {
-		for _, at := range untrackedReads[in.untrackedFrom:] {
+	disposed := inspDisposed.order
+	if h, ok := in.e.host.(*testHost); ok && h.reports != nil {
+		// A Tester's window: the graph reports to the Tester.
+		testerLogs.mu.Lock()
+		untracked, gone := slices.Clone(h.reports.untracked), slices.Clone(h.reports.disposed)
+		testerLogs.mu.Unlock()
+		for _, at := range untracked {
 			add(at)
 		}
-	}
-	disposed := inspDisposed.order
-	if in.disposedFrom <= len(disposedMemos) {
-		disposed = append(disposed[:len(disposed):len(disposed)], disposedMemos[in.disposedFrom:]...)
+		disposed = append(disposed[:len(disposed):len(disposed)], gone...)
 	}
 	for _, d := range disposed {
 		if s := "A memo was used after the component that made it went: " + d + ". It keeps its last value, and its changes never reach what reads it."; !slices.Contains(out, s) {

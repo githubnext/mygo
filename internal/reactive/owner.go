@@ -571,3 +571,28 @@ func OnCleanup(fn func()) {
 
 // CurrentOwner returns the current owner, or nil.
 func CurrentOwner() *Owner { return currentOwner() }
+
+// Scope returns the owner of what runs now: the current owner, or that
+// of the memo or effect running, without making one; nil for none. A
+// report of the graph tells by it whose views made it.
+func Scope() *Owner {
+	if o := ownerNow(); o != nil {
+		return o
+	}
+	if n := rt.observer; n != nil {
+		return n.owner
+	}
+	return nil
+}
+
+// Up returns the owner o was made under, which its errors go up to: nil
+// for one made under none.
+func (o *Owner) Up() *Owner { return o.up }
+
+// Owner returns the owner n belongs to, nil for none.
+func (n Node) Owner() *Owner {
+	if n.n == nil {
+		return nil
+	}
+	return n.n.owner
+}

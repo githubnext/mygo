@@ -241,6 +241,13 @@ depending on one once the teardown that disposed it ended. Such a memo
 keeps its last value for good ([views](views.md#state)). The reports are
 disabled in builds with `mygo_noinspector`.
 
+Each report belongs to the tester whose view made it: the one whose
+window the binding, memo, effect or body that ran belongs to, else the one
+whose handler or frame runs, else the last tester made (a write in the
+test's own code). A tester left open by an earlier test, whose view still
+follows a signal of the app's, reports to itself when a later test writes
+that signal, never to the later test's tester.
+
 `tt.Remakes()` returns what the view's `Dynamic`s and `DynamicOn`s made,
 in order: a `ui.Remake` for each that ran, each frame, with where it was
 called (`At`), why (`Cause`: `RemakeMount` for its first run,
@@ -345,6 +352,10 @@ subtests run in parallel takes no turn itself, as they could not start
 until it ended. Tests that do not call `t.Parallel` run one at a time and
 need no turn. Testers of two tests making frames at once panic, saying to
 take turns, rather than corrupt the graph they share.
+What each tester reports (`Untracked`, `OwnedWrites`, `StaticEffects`,
+`StoreWrites`, `DisposedMemos`, `Remakes`) stays its own: the view of a
+tester an earlier test left open runs again as this test writes the
+app's signals, and reports to that tester, not to this test's.
 
 ## The window and the system
 

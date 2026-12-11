@@ -27,7 +27,8 @@ func drawing(w, h float32, draw func(p *Painter, r Rect)) (*Tester, Element) {
 	e := newEngine(th)
 	e.text = text.New()
 	e.setSize(w, h, e.scale)
-	tt := &Tester{e: e, h: th, now: time.Unix(1_000_000, 0), from: len(untrackedReads), writesFrom: len(ownedWrites), staticFrom: len(staticEffects)}
+	th.reports = newTesterReports()
+	tt := &Tester{e: e, h: th, now: time.Unix(1_000_000, 0)}
 	th.clock = tt.now
 	e.mount(func() {
 		el = Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGB(255, 255, 255))).Draw(draw)
