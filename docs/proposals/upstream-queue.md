@@ -6,7 +6,17 @@ When a PR is opened, move its entry to "Opened" with its number. Remove it once 
 
 ## Queued
 
-None.
+- `upstream-element-onwidth` (on upstream/main `86d415b8e`, 2026-12-11): **ui: add Element.OnWidth and OnSize.**
+
+  > An app whose content depends on the room it's given (how many columns a masonry has, one pane or two, which tabs fit, panes at the rectangles a split tree works out) can learn that room from `Element.Size`, a frame late, or from a hand-built `Placer` that places one child and takes no height from it unless it measures it itself. Only `List` has `OnWidth`.
+  >
+  > `Element.OnWidth(fn)` and `Element.OnSize(fn)` tell `fn` the element's content box as the layout gives it, on its first layout and whenever it changes, before its children are laid out. A signal `fn` sets lays out what reads it in the same frame. As with CSS container queries, what the element holds gives it no width (`OnWidth`, `container-type: inline-size`; its height is still its content's) or no size (`OnSize`), so nothing `fn` changes can change what it hears, and there is no layout cycle. The hook is the element's widget: `measureContent` gives the containment, and `arrange` tells the size through an interface, so apps that don't use it don't link it. A `Selectable` box keeps its selection; another widget's element panics.
+  >
+  > `docs/ui/layout.md` (and `docs-zh`) gets a section on laying out by the room given: what needs no size (`RepeatAutoFill`, a row's shares, `Ellipsis`, bounded pictures), what `OnWidth` and `OnSize` are for, and what stays a `Placer`.
+  >
+  > Tests check geometry on the first frame and after resizes, one frame and one call each, and nothing made for a height-only resize. A version told a frame late fails four of them. Release sizes: counter-native +48 B, hello unchanged.
+
+  Stands alone: it touches `arrange` (`ui/layout.go`) and `contentHeight` (`ui/layout_flex.go`), not the Placer code of #3390 and #3407.
 
 ## Opened
 
