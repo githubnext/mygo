@@ -18,6 +18,18 @@ When a PR is opened, move its entry to "Opened" with its number. Remove it once 
 
   Stands alone: it touches `arrange` (`ui/layout.go`) and `contentHeight` (`ui/layout_flex.go`), not the Placer code of #3390 and #3407.
 
+- `upstream-draw-follows` (on upstream/main `117fa57b7`, 2026-12-11): **ui: repaint a Draw when the signals it reads change.**
+
+  > A `Draw` that read a signal had to be repainted by hand: `Peek` in the drawing, and an `Effect` reading the same signals to call `Repaint`, two lists of reads to keep in step, which the guides taught. A `Get` in `Draw` subscribed nothing and reported nothing.
+  >
+  > The app's drawings (`Element.Draw`, `DrawOver`) now run in a `reactive.Tracker` of their own, made as each first paints: a change to what the last painting read marks the element `dirtyRedraw`, which paints it again alone, with no binding run and nothing measured or laid out, as a drawing reading `p.Hovered()` does. `Peek` still reads without following. A read of a value not ready gives it as it stands rather than stopping the drawing, and the element paints again as it lands. A write there is reported, as in a memo. The tracker lives in the node's ext record and goes as the node retires, so registering a drawing still allocates nothing (`TestPlainCallbackRegistrationAllocs`). Widgets' own drawings (a text edit's, a web view's hole) are not followed. As Compose does with state read in its draw phase.
+  >
+  > The guides (drawing, custom widgets, chart, slider, motion, text input, migration) no longer teach `Peek` plus an `Effect` calling `Repaint`; `Repaint` stays for data no signal holds.
+  >
+  > Tests count draws, bindings, nodes measured, arranged and painted: a change paints the element and its two ancestors, 0 bindings, 0 measured; an equal `Set` and a `Peek`'d value paint nothing (`TestDrawFollowsWhatItReads`, `TestDrawOverAndSelectsFollow`, `TestDrawGoesWithItsElement`, `TestTracker`). Without the change the draw count stays at 1. Release sizes: counter-native +192 B (the paint path's check and the tracker), hello unchanged.
+
+  Two commits, to squash as it opens: the second disposes a window's trackers as it closes (`TestDrawAfterTheWindowClosed`). Checked on upstream: `go test` of the root package, `ui` and `internal/reactive`. Stands alone.
+
 ## Opened
 
 All on upstream/main `391364077` (Release 1.0.0-beta.11) when opened, on 2026-12-11. Their checks: build and vet on darwin, linux and windows, `mygo_noinspector`, wasm and iOS vet, `go test ./...`, the noinspector and race tests of `ui` and `internal/reactive`, and release sizes against upstream main (counter-native 9,643,682 B, hello 9,970,610 B). No GUI tests were run, and there was no NDK for Android vet. `cmd/mygo`'s `TestListBuildInputs` fails on upstream main too in a checkout under `/tmp` (a symlink), so it fails on every branch there. The benchmarks in the bodies were measured at `ed4c39b81`.
