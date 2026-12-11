@@ -42,6 +42,12 @@ When a PR is opened, move its entry to "Opened" with its number. Remove it once 
 
   Checked on upstream: `go test` of the root package, `ui` and `internal/uimigrate`. Regenerate `internal/uimigrate/uiapi.go` with `go test ./internal/uimigrate -update` if it conflicts.
 
+- `upstream-derived-rows` (on upstream/main `117fa57b7`, 2026-12-11): **docs: keyed rows of derived lists.**
+
+  > `ForStore` takes what `For` takes, a memo or a function of a slice too, and keeps its rows over one, giving them read-only stores of their items: an item that changes under its key wakes its row's `Select`s, where `For` makes the row anew. Only `ForStore`'s doc comment said so, so apps with rows of a memo's list kept them in `For`. `docs/ui/data.md` says so, with an example, and `views.md` points there. No API changes; `TestForStoreOverAMemoKeepsRows` counts rows made and `Select`s run against `For` over the same memo.
+
+  Checked on upstream: `TestForStoreOverAMemoKeepsRows`. Our main's version also documents counting what a `Pick` picks (a memo of indices the pick returns), which waits on #3413: add that section and `TestPickCountFromAMemoOfIndices` to #3413, or open it after.
+
 ## Opened
 
 All on upstream/main `391364077` (Release 1.0.0-beta.11) when opened, on 2026-12-11. Their checks: build and vet on darwin, linux and windows, `mygo_noinspector`, wasm and iOS vet, `go test ./...`, the noinspector and race tests of `ui` and `internal/reactive`, and release sizes against upstream main (counter-native 9,643,682 B, hello 9,970,610 B). No GUI tests were run, and there was no NDK for Android vet. `cmd/mygo`'s `TestListBuildInputs` fails on upstream main too in a checkout under `/tmp` (a symlink), so it fails on every branch there. The benchmarks in the bodies were measured at `ed4c39b81`.
