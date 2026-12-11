@@ -51,7 +51,7 @@ Down):
 ```go
 ui.SliderBase(app.gain, -12, 12, ui.SliderOptions{Orientation: ui.Vertical, Step: 0.5}).
 	Label("Gain").Style(s.Width(24), s.Height(160)).
-	Draw(func(p *ui.Painter, r ui.Rect) { app.drawFader(p, r, app.gain.Peek()) })
+	Draw(func(p *ui.Painter, r ui.Rect) { app.drawFader(p, r, app.gain.Get()) })
 ```
 
 Only the primary button moves a slider. An `OnPointer` or `OnKey` given

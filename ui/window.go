@@ -903,6 +903,12 @@ func (e *engine) close() {
 		d.escape()
 	}
 	e.disposeAll()
+	// The drawings' trackers, which no node retiring disposes now.
+	for _, x := range e.ext {
+		if x != nil && x.tracks != nil {
+			x.tracks.dispose()
+		}
+	}
 	e.layers = nil
 	e.nodes, e.texts, e.tcache, e.ext = nil, nil, nil, nil
 	e.cur, e.prev = &scene.Scene{}, &scene.Scene{}

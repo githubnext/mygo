@@ -327,8 +327,7 @@ angle, where a slice's label goes:
 slices := chart.Pie(shares, 0.03)
 hovered := ui.NewSignal(-1)
 
-var ring ui.Element
-ring = ui.Box().Style(s.Width(160), s.Height(160)).Label("Users by platform").
+ui.Box().Style(s.Width(160), s.Height(160)).Label("Users by platform").
 	OnPointerMove(func(x, y float32) {
 		if i, ok := chart.SliceAt(slices, x-80, y-80, 50, 80); ok {
 			hovered.Set(i)
@@ -344,16 +343,12 @@ ring = ui.Box().Style(s.Width(160), s.Height(160)).Label("Users by platform").
 	Draw(func(p *ui.Painter, r ui.Rect) {
 		for i, sl := range slices {
 			outer := float32(76)
-			if i == hovered.Peek() {
+			if i == hovered.Get() { // paints the ring again as it changes
 				outer = 80
 			}
 			p.FillPath(chart.Sector(r.X+80, r.Y+80, 50, outer, sl), colors[i])
 		}
 	})
-ui.Effect(func() {
-	hovered.Get()
-	ring.Repaint()
-})
 ```
 
 ## Selection

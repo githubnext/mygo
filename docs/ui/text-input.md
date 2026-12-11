@@ -127,8 +127,10 @@ gutter.Draw(func(p *ui.Painter, r ui.Rect) {
 		p.Text(p.ShapeText(strconv.Itoa(i+1), s.FontSize(11), 0), r.X+4, y, s.Palette.TextMuted)
 	}
 })
-ui.Effect(func() { lines.Get(); gutter.Repaint() })
 ```
+
+The gutter paints again as the lines change, as its `Draw` reads them with
+`Get`.
 
 The area lays out the lines in view and those around them; the heights
 of the others are estimated until they show, as the scroll bar's are.

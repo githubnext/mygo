@@ -457,8 +457,7 @@ animation)` follows a function of signals:
 
 ```go
 ink := ui.NewAnimatedColor(s.Palette.Text, ui.Animation{Duration: 200 * time.Millisecond})
-chart := ui.Box().Draw(func(p *ui.Painter, r ui.Rect) { p.Fill(r, ink.Peek(), 4) })
-ui.Watch(ink.Get, func(_, _ s.Color) { chart.Repaint() })
+ui.Box().Draw(func(p *ui.Painter, r ui.Rect) { p.Fill(r, ink.Get(), 4) }) // follows ink
 ui.Button("Alert").OnClick(func() { ink.Set(s.Palette.Danger) })
 ```
 

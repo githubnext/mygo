@@ -4,6 +4,7 @@ import (
 	"math"
 	"runtime"
 
+	"github.com/egoist/mygo/internal/reactive"
 	"github.com/egoist/mygo/internal/scene"
 	"github.com/egoist/mygo/internal/text"
 	"github.com/egoist/mygo/style"
@@ -735,7 +736,7 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 	if xe != nil && xe.draw != nil {
 		p.at = id
 		from, spilled := len(p.s.Ops), e.spilled()
-		xe.draw(p, box)
+		p.drawApp(id, xe, followDraw, xe.draw, box)
 		p.drawnInk(id, box, from, spilled, true)
 	}
 	if n.kind == kindText {
@@ -746,7 +747,7 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 		if xe != nil && xe.drawOver != nil {
 			p.at = id
 			from, spilled := len(p.s.Ops), e.spilled()
-			xe.drawOver(p, box)
+			p.drawApp(id, xe, followOver, xe.drawOver, box)
 			p.drawnInk(id, box, from, spilled, xe.draw == nil)
 		}
 		if xe != nil && xe.rules != nil && xe.rules.debug {
@@ -842,7 +843,7 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 	if xe != nil && xe.drawOver != nil {
 		p.at = id
 		from, spilled := len(p.s.Ops), e.spilled()
-		xe.drawOver(p, box)
+		p.drawApp(id, xe, followOver, xe.drawOver, box)
 		p.drawnInk(id, box, from, spilled, xe.draw == nil)
 	}
 	if xe != nil && xe.rules != nil && xe.rules.debug {
@@ -1448,4 +1449,59 @@ func (c *Context) ShapeRichText(spans []Span, attrs style.Attr, width float32) *
 		size = e.theme.FontSize
 	}
 	return shapeRich(e.text, spans, shapeStyle(st, fam, size), TextShape{Width: width})
+}
+
+// drawFollows says which drawings of a node are the app's, whose reads
+// are followed.
+type drawFollows uint8
+
+const (
+	followDraw drawFollows = 1 << iota
+	followOver
+)
+
+// drawTracks follow what a node's drawings of the app's read.
+type drawTracks struct{ draw, over *reactive.Tracker }
+
+func (d *drawTracks) dispose() {
+	if d.draw != nil {
+		d.draw.Dispose()
+	}
+	if d.over != nil {
+		d.over.Dispose()
+	}
+}
+
+// drawApp runs fn, a drawing of node id: one of the app's (which) with
+// what it reads followed, so that a change paints the node again, alone;
+// a widget's own as it is.
+func (p *Painter) drawApp(id nodeID, xe *nodeExt, which drawFollows, fn func(*Painter, Rect), box Rect) {
+	if xe.follows&which == 0 {
+		fn(p, box)
+		return
+	}
+	t := p.e.drawTracker(id, xe, which)
+	defer t.End(t.Begin())
+	fn(p, box)
+}
+
+// drawTracker returns the tracker of node id's drawing which, made the
+// first time it paints. It belongs to no owner: the node going disposes
+// it (retire), as the window closing does (close).
+func (e *engine) drawTracker(id nodeID, xe *nodeExt, which drawFollows) *reactive.Tracker {
+	if xe.tracks == nil {
+		xe.tracks = &drawTracks{}
+	}
+	t := &xe.tracks.draw
+	if which == followOver {
+		t = &xe.tracks.over
+	}
+	if *t == nil {
+		*t = reactive.NewTracker(func() {
+			if !e.closed {
+				e.mark(id, dirtyRedraw)
+			}
+		})
+	}
+	return *t
 }

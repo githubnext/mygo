@@ -1875,21 +1875,33 @@ func (el Element) Role(r AccessRole) Element {
 }
 
 // DrawOver paints the element with fn after its children, in the
-// element's box, as a frame over a picture or a badge over an icon.
+// element's box, as a frame over a picture or a badge over an icon. It
+// follows what fn reads as Draw does.
 func (el Element) DrawOver(fn func(p *Painter, r Rect)) Element {
 	if id := el.node(); id != 0 {
-		el.c.e.x(id).drawOver = fn
+		x := el.c.e.x(id)
+		x.drawOver = fn
+		x.follows |= followOver
 		el.c.e.mark(id, dirtyPaint)
 	}
 	return el
 }
 
 // Draw paints the element with fn, after its background and before its
-// children, in the element's box. fn runs as the element paints: after
-// what it read changes, call Repaint.
+// children, in the element's box. fn runs as the element paints, and
+// follows the signals, memos and stores it reads with Get: when one
+// changes, the element paints again, alone, without running a binding or
+// laying out. Peek reads without following. Data of the app's own, which
+// no signal holds, has the element paint again with Repaint.
+//
+//	ui.Box().Style(s.Height(4)).Draw(func(p *ui.Painter, r ui.Rect) {
+//		p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W * float32(progress.Get()), H: r.H}, s.Palette.Accent, 2)
+//	})
 func (el Element) Draw(fn func(p *Painter, r Rect)) Element {
 	if id := el.node(); id != 0 {
-		el.c.e.x(id).draw = fn
+		x := el.c.e.x(id)
+		x.draw = fn
+		x.follows |= followDraw
 		el.c.e.mark(id, dirtyPaint)
 	}
 	return el

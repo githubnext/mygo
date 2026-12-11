@@ -3977,6 +3977,13 @@ closed window is retained.
   bits require one. With `MYGO_UNCAPPED=1` (`internal/pacing`), frames skip
   display-refresh pacing on desktops for latency and benchmark measurement
   (Windows live resizes still pace through `internal/gpu/d3d11/uncapped.go`).
+  The app's drawings (`Element.Draw`, `DrawOver`; `nodeExt.follows`) run
+  in a `reactive.Tracker` of their own (`Painter.drawApp`), made as each
+  first paints and disposed as the node retires: a change to what the
+  last painting read marks the node `dirtyRedraw`, and nothing reruns
+  until it paints. A read there of a value not ready gives it as it
+  stands (`throwStatus` checks `painting`). Widgets' own drawings
+  (`textEdit.draw`, a web view's hole) are not followed.
 - **Layout caches and virtual containers** (`ui/layout.go`, `ui/virtual.go`,
   `ui/heights.go`). Flexbox layout (`arrange`, `measure`) sizes and positions
   horizontal and vertical containers, grow/shrink, alignment, padding, gap,

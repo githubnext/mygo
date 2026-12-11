@@ -19,19 +19,49 @@ ui.Box().Style(s.Height(120)).Draw(func(p *ui.Painter, r ui.Rect) {
 })
 ```
 
-A `Draw` function runs during paint, not in a reactive tracking scope, so
-it does not subscribe to signals. Read signals with `Peek` inside `Draw`
-and call `el.Repaint()` when what it draws changes, for example from a
-`ui.Effect` or an event handler:
+A `Draw` function runs as the element paints, and follows what it reads
+with `Get`, as a binding does: when a signal, memo, store `Select` or
+`Async` it read changes, the element paints again. Only it paints, with
+its ancestors: no binding runs and nothing is measured or laid out, as
+with `p.Hovered()`. A level meter drawn from a signal needs nothing else:
+
+```go
+ui.Box().Style(s.Height(40)).Draw(func(p *ui.Painter, r ui.Rect) {
+	p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W * float32(level.Get()), H: r.H}, s.Palette.Accent, 4)
+})
+```
+
+What it follows is what its last painting read, as a binding's last
+run: a branch it did not take follows nothing until it does. `Peek`
+reads without following. A read of an `Async` not ready gives its value
+as it stands (the zero value before the first), and the element paints
+again as it lands. `DrawOver` follows its reads too. Don't write signals
+in `Draw`: a write there is reported, as in a memo.
+
+Data that no signal holds, as a buffer the app fills or a model of its
+own, has the element paint again with `el.Repaint()`, called where the
+data changes:
 
 ```go
 var box ui.Element
 ui.Box().Ref(&box).Style(s.Height(40)).Draw(func(p *ui.Painter, r ui.Rect) {
-	p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W * float32(level.Peek()), H: r.H}, s.Palette.Accent, 4)
+	drawSamples(p, r, meter.samples)
 })
-ui.Effect(func() {
-	level.Get()
-	box.Repaint()
+meter.onSample = box.Repaint
+```
+
+A drawing that changes with time alone, as a countdown, asks for its
+next frame itself (`p.AnimationFrame`, `p.RepaintAfter`, below); one
+reading a signal as well, as a countdown paused while hovered, follows
+both:
+
+```go
+ui.Box().Style(s.Height(2)).Draw(func(p *ui.Painter, r ui.Rect) {
+	left := deadline.Get().Sub(p.Now())
+	p.Fill(ui.Rect{X: r.X, Y: r.Y, W: r.W * float32(left) / float32(total), H: r.H}, s.Palette.Accent, 0)
+	if left > 0 && !paused.Get() {
+		p.AnimationFrame()
+	}
 })
 ```
 

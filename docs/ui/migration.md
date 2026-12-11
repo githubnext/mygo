@@ -25,7 +25,7 @@ changed signals update, lay out and paint.
 | `ui.Local` + `io.Closer` / `OnUnmount` | `ui.Effect` and `ui.OnCleanup` |
 | `c.Services()` / `win.Update(...)` from goroutines | Capture `c := ui.Current()` before starting the goroutine, then `c.Post(func() { ... })` (or `win.Update`) |
 | `ui.Text(c, fmt.Sprintf("%d items", app.n))` | `ui.Textf("%d items", count)` or `ui.Text(func() string { ... })` |
-| `Draw` ran on every frame rebuild | `Draw` does not track signals; read with `Peek` and call `el.Repaint()` from an `Effect` or handler |
+| `Draw` ran on every frame rebuild | `Draw` follows the signals it reads with `Get`, painting the element again alone; data no signal holds calls `el.Repaint()` |
 
 ## Silent changes
 
@@ -326,8 +326,9 @@ finding has a file and a line:
   goroutine, `init` or a package variable panics; in a binding's
   function (a property's, `Effect`'s) it is made again on every change.
   Change a signal and let `Show`, `For` or `Dynamic` make it.
-- **`Draw` reading signals.** `Draw` does not track: `Peek`, and call
-  `el.Repaint()` from an `Effect`.
+- **`Draw` reading data no signal holds.** `Draw` follows the signals
+  it reads with `Get`, and nothing else: data of the app's own needs
+  `el.Repaint()` where it changes.
 - **`ui.Current()` in a goroutine or `init`.** It panics outside the
   window's thread: take it in the view, before starting the goroutine,
   and `Post` back.
@@ -464,9 +465,8 @@ text inputs and areas takes a list, `.TextRanges([]ui.TextRange{r1,
 r2})`, or a function, signal or memo giving it, which it follows as the
 text changes; a text area's `TrackLines()` returns a
 `ui.Reader[ui.TextLines]`, with the same `Count`, `Top`, `Height`, `At`
-and `Rows` and the area's `Origin` and `ScrollY`: read it in a `Draw`
-and repaint as it changes (`ui.Effect(func() { lines.Get();
-gutter.Repaint() })`); `PlaceholderColor`
+and `Rows` and the area's `Origin` and `ScrollY`: read it in a `Draw`,
+which paints again as it changes; `PlaceholderColor`
 and `CaretWidth` are style attributes; `CheckboxState`,
 `SelectBaseOpen` (with a `*ui.Signal[bool]`), `el.Selected(v)` (the
 accent look, which also follows a function, signal or memo),

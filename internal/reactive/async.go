@@ -18,10 +18,10 @@ func (e *AsyncError) Error() string { return e.Err.Error() }
 func (e *AsyncError) Unwrap() error { return e.Err }
 
 // throwStatus stops the memo or effect reading n, not ready or failed,
-// with n's status. Read outside any computation, n gives its value as it
-// stands, as Peek does.
+// with n's status. Read outside any computation, or in a Tracker's run,
+// n gives its value as it stands, as Peek does.
 func throwStatus(n *node) {
-	if rt.observer == nil {
+	if rt.observer == nil || painting() {
 		return
 	}
 	if n.status&notReady != 0 {

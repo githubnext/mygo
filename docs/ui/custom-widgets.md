@@ -80,10 +80,10 @@ func Feed(url string) ui.Element {
 ## Custom painting
 
 Paint directly into an element's box with `Element.Draw(func(p *ui.Painter,
-r ui.Rect))`. Because `Draw` runs during the paint pass rather than a
-reactive tracking scope, it does not subscribe to signals: read signals
-with `Peek` inside `Draw` and call `el.Repaint()` from a `ui.Effect` or
-handler whenever what it paints changes:
+r ui.Rect))`. `Draw` follows the signals it reads with `Get`: when one
+changes, the element paints again, alone, with no binding run and
+nothing laid out. Data no signal holds has it paint again with
+`el.Repaint()`:
 
 ```go
 func ProgressRing(progress *ui.Signal[float64]) ui.Element {
@@ -92,11 +92,7 @@ func ProgressRing(progress *ui.Signal[float64]) ui.Element {
 		var ring ui.Path
 		ring.Circle(r.X+r.W/2, r.Y+r.H/2, min(r.W, r.H)/2-2)
 		p.StrokePath(&ring, 3, s.Palette.Border)
-		p.StrokePath(ring.Trim(0, float32(progress.Peek())), 3, s.Palette.Accent)
-	})
-	ui.Effect(func() {
-		progress.Get()
-		el.Repaint()
+		p.StrokePath(ring.Trim(0, float32(progress.Get())), 3, s.Palette.Accent)
 	})
 	return el
 }
