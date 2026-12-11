@@ -30,6 +30,18 @@ When a PR is opened, move its entry to "Opened" with its number. Remove it once 
 
   Two commits, to squash as it opens: the second disposes a window's trackers as it closes (`TestDrawAfterTheWindowClosed`). Checked on upstream: `go test` of the root package, `ui` and `internal/reactive`. Stands alone.
 
+- `upstream-role-reader` (on upstream/main `117fa57b7`, 2026-12-11): **ui: let Role follow a function, signal or memo.**
+
+  > `Role` took a plain `AccessRole`, so an element whose role changes (a row that comes to open something, and is then read as a button and takes Space as one) had to be made anew with `DynamicOn`, children and all. It takes a `RoleValue` now, as `Image`, `Themed` and the bool and string properties do: a role, or a function, signal, memo or `Async` giving one, which it follows, marking the accessibility tree dirty as it changes.
+  >
+  > ui's own widgets set their roles through an unexported `setRole`, so apps whose roles are their widgets' link none of the following: counter-native and hello are unchanged (calling the generic `Role` from every widget cost counter-native 17.6 KB). Most of the diff is that rename.
+  >
+  > `docs/ui/accessibility.md` shows the reader form; `windows.md` says `DragWindow` is what an element is, as `Focusable`, and shows a handle a `Show` puts under a header for a window that moves from it only at times; `text-input.md` says a placeholder takes a reader too.
+  >
+  > Tests: `TestRoleFollowsAReader` (read as a button and taking Space as one after a signal changes, 0 nodes made, 1 binding run), `TestRoleValueBindsNothing`, `TestDragWindowHandleWhileShown` (the documented handle: 1 node made as it shows, the window moved from the empty room and not the button).
+
+  Checked on upstream: `go test` of the root package, `ui` and `internal/uimigrate`. Regenerate `internal/uimigrate/uiapi.go` with `go test ./internal/uimigrate -update` if it conflicts.
+
 ## Opened
 
 All on upstream/main `391364077` (Release 1.0.0-beta.11) when opened, on 2026-12-11. Their checks: build and vet on darwin, linux and windows, `mygo_noinspector`, wasm and iOS vet, `go test ./...`, the noinspector and race tests of `ui` and `internal/reactive`, and release sizes against upstream main (counter-native 9,643,682 B, hello 9,970,610 B). No GUI tests were run, and there was no NDK for Android vet. `cmd/mygo`'s `TestListBuildInputs` fails on upstream main too in a checkout under `/tmp` (a symlink), so it fails on every branch there. The benchmarks in the bodies were measured at `ed4c39b81`.
