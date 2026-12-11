@@ -308,6 +308,49 @@ over the whole slice, so a row's `Update` costs O(items) here rather
 than O(1) as over the store itself. Indices out of range are left out,
 and of items of the same key the first picked wins.
 
+#### How many are picked
+
+`Pick` has no count of its own: keep the indices in a memo, which the
+function returns, and read its length where the count shows. The items
+are picked once for the rows and the count alike, and a count that
+changes runs its own binding, not the rows':
+
+```go
+picked := ui.NewMemoFunc(func() []int { return openIndices(todos.Get(), filter.Get()) }, slices.Equal[[]int])
+open := ui.Pick(todos, func([]Todo) []int { return picked.Get() })
+ui.ForStore(open, todoID, todoRow)
+ui.Textf("%d shown", ui.NewMemo(func() int { return len(picked.Get()) }))
+ui.Show(func() bool { return len(picked.Get()) == 0 }, func() { ui.Text("Nothing to do") })
+```
+
+#### Derived lists
+
+`ui.ForStore` takes what `ui.For` takes, not only a store: a slice, a
+function, a signal, a memo or an `Async` of a slice. Over a list that a
+memo or a function derives, from a store, from signals or from both,
+its rows are kept while their keys stay, as over a store: an item that
+changes under its key wakes its row's `Select`s that changed, where
+`For` would make the row anew, and a list that changes makes rows for
+the keys that come in alone. The row's store is read-only, as it is a
+copy of an item the list holds; a handler writes the model the list was
+derived from, by key:
+
+```go
+results := ui.NewMemoFunc(func() []Hit { return search(index.Get(), query.Get()) }, slices.Equal[[]Hit])
+ui.ForStore(results, func(h Hit) string { return h.Path }, func(h *ui.Store[Hit]) {
+	ui.Row().Children(func() {
+		ui.Text(h.Select(func(h *Hit) string { return h.Path }))
+		ui.Textf("%d matches", h.Select(func(h *Hit) int { return h.Count }))
+	}).OnClick(func() { open(h.Peek().Path) })
+})
+```
+
+A memo of a slice compares with `slices.Equal` (or `nil`, every run
+changing it); a function needs no memo, at the cost of the list being
+derived again for each `ForStore` over it. When the list's items are a
+store's, filtered, limited or sorted, `Pick` keeps the rows writable
+instead.
+
 How a part tells that it changed depends on its type. A type holding no
 pointer, slice, map, interface, channel or func, as `Todo` above, is
 compared with `==` (a pointer to one, by what it points to), so that

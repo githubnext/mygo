@@ -340,7 +340,9 @@ ui.ForStore(todos, func(t Todo) int { return t.ID }, func(t *ui.Store[Todo]) {
 ```
 
 Over a [store](data.md#stores) of a slice, the row's store is the
-store's element, and its `Update` writes the item there. Signals in the
+store's element, and its `Update` writes the item there. Over a list a
+memo or a function derives, the rows are kept as well, given read-only
+stores of their items ([derived lists](data.md#derived-lists)). Signals in the
 items of a `For` work too: keep the part that changes, as a to-do's
 `Done`, in a signal of its own, and let the row bind it:
 
