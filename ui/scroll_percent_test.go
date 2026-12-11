@@ -11,7 +11,9 @@ import (
 // scroll container's content box is its children's containing block,
 // whose height is definite where the scroll container's is). The child
 // at least as large as the view, larger where its content is, is
-// MinWidth and MinHeight of 100%.
+// MinWidth and MinHeight of 100%. Its own Height along the direction the
+// view scrolls is its content's, as before 1.0 (TestFillInAScrollView);
+// its Width across it is of the view.
 func TestPercentOfAScrollViewsChild(t *testing.T) {
 	big := NewSignal[float32](0)
 	tt := NewTester(func() {
@@ -32,7 +34,7 @@ func TestPercentOfAScrollViewsChild(t *testing.T) {
 	// The view is 600×300, its content box 580×280.
 	wantBox(t, tt, "both", 600, 300)
 	wantBox(t, tt, "least", 580, 280)
-	wantBox(t, tt, "half", 150, 50)
+	wantBox(t, tt, "half", 150, 0)
 	wantBox(t, tt, "most", 300, 30)
 	st := tt.Stats()
 
@@ -48,7 +50,7 @@ func TestPercentOfAScrollViewsChild(t *testing.T) {
 	// The view's size changes the child's in the frame it changes.
 	tt.Resize(800, 400)
 	wantBox(t, tt, "least", 780, 280)
-	wantBox(t, tt, "half", 200, 50)
+	wantBox(t, tt, "half", 200, 0)
 	if n := tt.Stats().Frames - st.Frames; n != 3 {
 		t.Errorf("three changes took %d frames", n)
 	}
@@ -78,8 +80,39 @@ func TestPercentOfAScrollingStacksChild(t *testing.T) {
 			Box().Label("least").Style(sty.MinWidth(sty.Percent(100)), sty.MinHeight(sty.Percent(100)), sty.Width(10), sty.Height(10))
 		})
 	}, 300, 200)
-	wantBox(t, tt, "half", 150, 100)
+	wantBox(t, tt, "half", 0, 0)
 	wantBox(t, tt, "least", 300, 200)
+}
+
+// A child that fills a scroll view (Height(Fill), Width(Fill)) is as
+// large as its content along the directions the view scrolls, as before
+// 1.0, and the view scrolls over all of it: the view's range counts its
+// children's boxes, not what overflows them, so a child the view's size
+// with its content overflowing it would not scroll.
+func TestFillInAScrollView(t *testing.T) {
+	down, both := NewScrollState(), NewScrollState()
+	tt := NewTester(func() {
+		Column().Children(func() {
+			ScrollView().Style(sty.Width(300), sty.Height(200)).TrackScroll(down).Children(func() {
+				Column().Label("fill").Style(sty.Height(sty.Fill)).Children(func() {
+					Box().Style(sty.Height(500), sty.NoShrink(true))
+				})
+			})
+			Box().Style(sty.Width(300), sty.Height(200), sty.Overflow(sty.ScrollBoth)).TrackScroll(both).Children(func() {
+				Box().Label("filled").Style(sty.Width(sty.Fill), sty.Height(sty.Fill)).Children(func() {
+					Box().Style(sty.Width(700), sty.Height(400), sty.NoShrink(true))
+				})
+			})
+		})
+	}, 300, 400)
+	wantBox(t, tt, "fill", 300, 500)
+	if down.MaxY() != 300 {
+		t.Errorf("the view scrolls down to %v, want 300", down.MaxY())
+	}
+	wantBox(t, tt, "filled", 700, 400)
+	if both.MaxX() != 400 || both.MaxY() != 200 {
+		t.Errorf("the view scrolls to %v, %v, want 400, 200", both.MaxX(), both.MaxY())
+	}
 }
 
 // The picture of the scroll guide: centered in the view while smaller,

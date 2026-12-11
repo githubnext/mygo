@@ -28,13 +28,12 @@ ui.Row().Style(s.Overflow(s.ScrollX), s.Gap(12), s.Padding(16)).Children(func() 
 ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.ScrollBoth)).Children(canvasContent)
 ```
 
-A child's percentages are of the scroll container's content box, the
-part that shows inside its padding, as CSS's: `s.Percent(50)` of a
-scroll view 300 DIPs high is 150, though what it holds may be higher.
-`s.MinWidth(s.Percent(100))` and `s.MinHeight(s.Percent(100))` make a
-child at least as large as the view and larger where its content is, as
-a zoomed picture centered while it is smaller than the view and
-scrolling once it is larger:
+A child's `MinWidth`, `MaxWidth`, `MinHeight` and `MaxHeight` in
+percentages are of the scroll container's content box, the part that
+shows inside its padding, as CSS's: `s.MinWidth(s.Percent(100))` and
+`s.MinHeight(s.Percent(100))` make a child at least as large as the view
+and larger where its content is, as a zoomed picture centered while it is
+smaller than the view and scrolling once it is larger:
 
 ```go
 ui.ScrollView().Style(s.Grow(1), s.Overflow(s.ScrollBoth)).Children(func() {
@@ -46,9 +45,12 @@ ui.ScrollView().Style(s.Grow(1), s.Overflow(s.ScrollBoth)).Children(func() {
 })
 ```
 
-The room the children lay out in is unbounded along the directions it
-scrolls, still: one that grows (`s.Grow(1)`) is as large as its
-content there.
+Along the directions it scrolls, a child's own `Width` and `Height` in
+percentages (`s.Fill` too) and its `Grow` leave it as large as its
+content, which the view scrolls over; across them, a percentage is of
+the view. CSS would make a child with `height: 100%` the view's height
+and scroll over what overflows it; a MyGo scroll view scrolls over its
+children's boxes, so a child as high as its content is what scrolls.
 
 Scroll containers respond to the mouse wheel (40 DIPs per notch; holding
 Shift scrolls horizontally), touchpads (exact DIP deltas), and touch
