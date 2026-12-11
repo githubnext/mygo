@@ -96,7 +96,9 @@ func TestTesterReportsAreItsOwn(t *testing.T) {
 	a := <-first
 	got := reportedBy(a)
 	a.Frame() // which lays out what its DynamicOn made anew
-	if r := a.Remakes(); len(r) != 2 || r[1].Cause != RemakeKey {
+	// Remakes are counted only with the inspector built (not in
+	// mygo_noinspector builds, where Remakes is nil).
+	if r := a.Remakes(); inspectorBuilt && (len(r) != 2 || r[1].Cause != RemakeKey) {
 		t.Errorf("the first Tester's remakes: %+v", r)
 	}
 	for _, kind := range []string{"untracked", "owned", "static", "store"} {
