@@ -2,6 +2,7 @@ package markdown
 
 import (
 	"slices"
+	"sort"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -339,10 +340,11 @@ func (st *viewState) search(u *findUnit, r *blockRow, ch *codeChunk) bool {
 // at, and whether each is the selected one.
 func (u *findUnit) marksIn(at, n int) [][3]int {
 	var out [][3]int
-	for k, m := range u.ms {
-		if m[1] <= at || m[0] >= at+n {
-			continue
-		}
+	// Pieces of a paragraph ask separately. Skip the matches in
+	// earlier pieces, keeping one that crosses the boundary.
+	start := sort.Search(len(u.ms), func(i int) bool { return u.ms[i][1] > at })
+	for k := start; k < len(u.ms) && u.ms[k][0] < at+n; k++ {
+		m := u.ms[k]
 		sel := 0
 		if k == u.sel {
 			sel = 1
@@ -390,18 +392,29 @@ func (st *viewState) lit(spans []ui.Span, marks [][3]int) []ui.Span {
 		s0, s1 := pos, pos+n
 		pos = s1
 		cut := s0 // runes of sp before cut are out already
+		// Marks are sorted and disjoint. Consume each prefix once,
+		// keeping a mark that continues into the next span.
+		rest := sp.Text
+		for len(marks) > 0 && marks[0][1] <= s0 {
+			marks = marks[1:]
+		}
 		for _, m := range marks {
+			if m[0] >= s1 {
+				break
+			}
 			a, z := max(m[0], s0), min(m[1], s1)
 			if a >= z {
 				continue
 			}
 			if a > cut {
 				piece := sp
-				piece.Text = runeSlice(sp.Text, cut-s0, a-s0)
+				piece.Text = runeSlice(rest, 0, a-cut)
+				rest = rest[len(piece.Text):]
 				out = append(out, piece)
 			}
 			piece := sp
-			piece.Text = runeSlice(sp.Text, a-s0, z-s0)
+			piece.Text = runeSlice(rest, 0, z-a)
+			rest = rest[len(piece.Text):]
 			bg := f.found
 			if m[2] == 1 {
 				bg = f.selected
@@ -412,7 +425,7 @@ func (st *viewState) lit(spans []ui.Span, marks [][3]int) []ui.Span {
 		}
 		if cut < s1 {
 			piece := sp
-			piece.Text = runeSlice(sp.Text, cut-s0, n)
+			piece.Text = rest
 			out = append(out, piece)
 		}
 	}

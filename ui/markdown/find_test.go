@@ -472,3 +472,34 @@ func TestFindDropsRemovedRows(t *testing.T) {
 		}
 	}
 }
+
+func TestFindAcrossMultibyteSpans(t *testing.T) {
+	f := &finding{found: style.Background(style.RGB(200, 100, 20)), selected: style.Background(style.RGB(240, 40, 20))}
+	st := viewState{find: f}
+	u := findUnit{ms: TextMatches("é猫xé猫é猫!", "é猫"), sel: 1}
+	marks := u.marksIn(1, 7)
+	if !slices.Equal(marks, [][3]int{{0, 1, 0}, {2, 4, 1}, {4, 6, 0}}) {
+		t.Fatalf("marks %v", marks)
+	}
+	got := st.lit([]ui.Span{{Text: "猫xé"}, {Text: "猫é猫!"}}, marks)
+	want := []ui.Span{{Text: "猫", Style: f.found}, {Text: "x"}, {Text: "é", Style: f.selected}, {Text: "猫", Style: f.selected}, {Text: "é猫", Style: f.found}, {Text: "!"}}
+	if !slices.EqualFunc(got, want, sameSpan) {
+		t.Fatalf("got %#v, want %#v", got, want)
+	}
+}
+
+func BenchmarkFindDenseHighlights(b *testing.B) {
+	st := viewState{find: &finding{found: style.Background(style.RGB(200, 100, 20)), selected: style.Background(style.RGB(240, 40, 20))}}
+	for _, n := range []int{1000, 8000} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			text := strings.Repeat("a ", n)
+			spans := []ui.Span{{Text: text}}
+			u := findUnit{ms: TextMatches(text, "a")}
+			marks := u.marksIn(0, len(text))
+			b.ReportAllocs()
+			for b.Loop() {
+				st.lit(spans, marks)
+			}
+		})
+	}
+}
