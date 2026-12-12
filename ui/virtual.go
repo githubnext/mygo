@@ -401,14 +401,15 @@ func (v *virtual[T, K]) scrollBy(dy float64) bool {
 	if v.n == 0 || dy == 0 || dy < 0 && v.anchor == 0 && v.off <= 0 || dy > 0 && v.atEnd {
 		return false
 	}
-	if v.stale {
+	far := dy > float64(v.h)*4 || -dy > float64(v.h)*4
+	if v.stale && (far || v.fixed > 0) {
 		// The items changed since the rows were placed, as older messages
 		// load in the frame the wheel scrolls: the anchor finds its item
 		// first, and the wheel moves from there.
 		v.sync()
 	}
 	gap := float64(v.gap)
-	if dy > float64(v.h)*4 || -dy > float64(v.h)*4 {
+	if far {
 		// Far: from the offsets known and estimated. To the end as
 		// estimated or past it, as End does, the last row shows at the
 		// bottom, measured as the rows are placed.
@@ -417,6 +418,11 @@ func (v *virtual[T, K]) scrollBy(dy float64) bool {
 		} else {
 			v.moveTo(to)
 		}
+	} else if v.stale {
+		// Keep the offset on its item until layout can measure it again.
+		// After sync even a small step inside a tall row could take the
+		// whole offset past many estimated rows.
+		v.off += dy
 	} else {
 		// Near: row by row from the anchor, so that rows measured since
 		// they were estimated do not move the view.
@@ -1002,6 +1008,21 @@ func (v *virtual[T, K]) layout(full bool) {
 		v.entering = v.laid
 		defer func() { v.entering = false }()
 		v.sync()
+		// A near scroll since the items changed: cross only the rows
+		// the offset clears at their new heights, including their gaps.
+		if v.userMoved && v.fixed == 0 {
+			for start := v.anchor; v.anchor < v.n-1 && v.off > 0 && v.anchor-start < virtualMaxRows; v.anchor++ {
+				row := v.row(v.anchor)
+				if row == nil {
+					continue
+				}
+				step := float64(v.size(row)) + float64(v.gap)
+				if v.off < step {
+					break
+				}
+				v.off -= step
+			}
+		}
 	}
 	if v.n == 0 {
 		v.anchor, v.off = 0, 0

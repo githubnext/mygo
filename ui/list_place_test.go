@@ -132,6 +132,52 @@ func TestListScrollAndRowsAboveInOneFrame(t *testing.T) {
 	}
 }
 
+// The wheel arrives after the items changed but before layout measures
+// them again. Only the part past the tall row and its gap scrolls the
+// next row off the top.
+func TestListWheelInsideChangedRows(t *testing.T) {
+	for _, layout := range []bool{true, false} {
+		for _, tc := range []struct {
+			step  float32
+			first int
+			y     float32
+		}{
+			{-140.25, 1, -15}, // back into the preceding row
+			{-12, 2, -113.25},
+			{15, 2, -140.25},
+			{57, 2, -182.25}, // in the gap
+			{59.75, 3, 0},    // exactly at the next row
+			{96, 4, -6.25},   // across a short row too
+		} {
+			items := NewSignalFunc(ints(12), nil)
+			var l *ListElement[int, int]
+			tt := NewTester(func() {
+				l = List(items, self, laBoxRow(func(id int) float32 {
+					if id == 1 {
+						return 180
+					}
+					return 25
+				})).Style(laFlat, style.Gap(5)).RowStyle(laFlat).EstimatedRowHeight(25).FollowEnd()
+			}, 200, 100)
+			l.ScrollTo(1, style.Start)
+			tt.Frame()
+			p := Point{50, 50}
+			tt.Scroll(p, 0, 125.25)
+			items.Set(append([]int{-1}, items.Peek()...))
+			Flush()
+			if layout {
+				tt.Frame()
+			}
+			tt.Scroll(p, 0, tc.step)
+			first, _ := l.Visible()
+			if r, ok := rowBox(l, first); !ok || first != tc.first || r.Y != tc.y {
+				t.Errorf("layout %v, step %v: row %d at %v, want row %d at %v", layout, tc.step, first, r.Y, tc.first, tc.y)
+			}
+			checkRows(t, l)
+		}
+	}
+}
+
 // End, and a ScrollState scrolled past the end, show the last row at the
 // bottom, though the last rows are taller than the heights known
 // estimate them.
