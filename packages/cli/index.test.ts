@@ -37,6 +37,36 @@ test("the published packages carry the license", () => {
   }
 });
 
+// Windows can report EBUSY even after the launcher exits. Bun 1.4.4
+// parses maxRetries but doesn't use it for recursive rmSync.
+async function removeTempDir(root: string) {
+  for (let retry = 0; ; retry++) {
+    try {
+      return rmSync(root, { recursive: true, force: true });
+    } catch (err) {
+      if (process.platform !== "win32" || (err as NodeJS.ErrnoException)?.code !== "EBUSY" || retry === 5) throw err;
+      await Bun.sleep(100 * (retry + 1));
+    }
+  }
+}
+
+async function withTempDir(check: (root: string) => void | Promise<void>) {
+  const root = mkdtempSync(join(tmpdir(), "mygo-cli-"));
+  const failures: unknown[] = [];
+  try {
+    await check(root);
+  } catch (err) {
+    failures.push(err);
+  }
+  try {
+    await removeTempDir(root);
+  } catch (err) {
+    failures.push(err);
+  }
+  if (failures.length === 2) throw new AggregateError(failures, "CLI test and cleanup failed");
+  if (failures.length) throw failures[0];
+}
+
 // install lays out mygo-cli in node_modules as a package manager would, with
 // or without the package of this platform, and returns the binary's path.
 function install(root: string, withPlatform: boolean) {
@@ -64,17 +94,14 @@ test.skipIf(!platforms.includes(host))(
   async () => {
     await build([host]);
     const v = await version();
-    const root = mkdtempSync(join(tmpdir(), "mygo-cli-"));
-    try {
+    await withTempDir((root) => {
       const bin = install(root, true)!;
       if (process.platform !== "win32") chmodSync(bin, 0o644); // a package manager dropped the executable bit
       for (const runtime of runtimes) {
         expect(run(runtime, root, ["version"])).toMatchObject({ code: 0, out: `mygo ${v}\n` });
         expect(run(runtime, root, ["no-such-command"]).code).toBe(2);
       }
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
+    });
   },
   120_000,
 );
@@ -95,11 +122,10 @@ function bunLock(withPlatform: boolean) {
 `;
 }
 
-test("mygo explains a missing platform package", () => {
-  const base = mkdtempSync(join(tmpdir(), "mygo-cli-"));
+test("mygo explains a missing platform package", async () => {
   const missing = `${platformName(host)}, the package with the mygo binary of this platform, is not installed`;
   const omitted = "Reinstall mygo-cli without omitting optional dependencies";
-  try {
+  await withTempDir((base) => {
     const project = join(base, "project");
     install(project, false);
     const bunx = join(base, "bunx-501-mygo-cli@latest");
@@ -139,9 +165,7 @@ test("mygo explains a missing platform package", () => {
       });
       expect(env).toMatchObject({ code: 0, out: "inherited\n" });
     }
-  } finally {
-    rmSync(base, { recursive: true, force: true });
-  }
+  });
 });
 
 test("defineConfig returns the configuration", async () => {
