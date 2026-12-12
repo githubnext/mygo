@@ -86,23 +86,25 @@ func (p *Painter) dropGroup(id nodeID, xe *nodeExt) {
 
 // checkGroup checks what id, faded with what is inside it and painted
 // flat at (x, y) since m, painted: when some of it overlaps, it paints id
-// into its layer in place of it, and so from the next frame on.
-func (p *Painter) checkGroup(id nodeID, x, y float32, m groupMark) {
+// into its layer in place of it, and so from the next frame on. It
+// reports whether the flat ops were replaced by a layer op.
+func (p *Painter) checkGroup(id nodeID, x, y float32, m groupMark) bool {
 	s := p.s
 	c, sc := p.clip, p.scale
 	if over, flat := overlapping(s, s.Ops[m.ops:], scene.Rect{X: c.X * sc, Y: c.Y * sc, W: c.W * sc, H: c.H * sc}); !over || flat {
-		return
+		return false
 	}
 	st := p.e.x(id).fading
 	end := p.groupMark()
 	if !p.paintLayer(id, st, x, y) {
-		return // too large for a layer: as it is
+		return false // too large for a layer: as it is
 	}
 	st.apart = false
 	// The layer's op, drawn in place of what it painted flat.
 	op := s.Ops[end.ops]
 	p.takeBack(m)
 	s.Ops = append(s.Ops, op)
+	return true
 }
 
 // takeBack takes what was painted since m out of the scene. The canvases

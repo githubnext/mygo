@@ -55,11 +55,11 @@ func (e *engine) clearFlowRange(fi *flowIndex, a, b int) {
 	for i := a; i < b; i++ {
 		cid := fi.spans[i].id
 		cn := e.n(cid)
-		cn.painted = false
+		cn.painted = paintNone
 		cn.dirty &^= dirtyPaint | dirtyRedraw | dirtyPaint<<16
 		if cn.kind == kindGroup && cn.first != 0 {
 			k := e.n(cn.first)
-			k.painted = false
+			k.painted = paintNone
 			k.dirty &^= dirtyPaint | dirtyRedraw | dirtyPaint<<16
 		}
 	}
@@ -224,7 +224,7 @@ func (e *engine) buildFlowIndex(id nodeID, row bool, capHint int) {
 	fi.row = row
 	fi.pad = max(maxPad, 32)
 	fi.crossMin, fi.crossMax = crossMin, crossMax
-	if n.painted {
+	if n.painted != paintNone {
 		fi.visA, fi.visB = 0, len(spans)
 	} else {
 		fi.visA, fi.visB = 0, 0

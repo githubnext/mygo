@@ -1537,7 +1537,7 @@ func (e *engine) flex(id nodeID, s *cstyle, cw, ch float32, commit, sx, sy bool,
 							kn.tight = false
 							if resized {
 								e.moved++
-								kn.painted = false
+								kn.painted = paintNone
 								e.mark(k.id, dirtyPaint)
 							}
 						}

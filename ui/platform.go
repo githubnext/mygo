@@ -147,7 +147,7 @@ func (e *engine) over(id nodeID, clip Rect, fn func(c nodeID, clip Rect)) {
 	var walk func(c nodeID, clip Rect)
 	walk = func(c nodeID, clip Rect) {
 		n := e.n(c)
-		if n.flags&(flagHidden|flagRemoved) != 0 || n.kind != kindGroup && !n.painted {
+		if n.flags&(flagHidden|flagRemoved) != 0 || n.kind != kindGroup && n.painted == paintNone {
 			return
 		}
 		fn(c, clip)

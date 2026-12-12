@@ -328,6 +328,19 @@ func (e *engine) markPainted() {
 	}
 }
 
+// What a node painted in the last scene (node.painted).
+const (
+	paintNone uint8 = iota
+	// paintSelfOnly means the node's own ops were recorded in the last
+	// scene (e.g. an empty clip, collapse, zero opacity, or an offscreen
+	// layer), so the node itself may be copied, but its children's ops
+	// are not in its range of the last scene.
+	paintSelfOnly
+	// paintWithKids means the node and the children it visited painted
+	// directly into the last scene, so clean children may copy from it.
+	paintWithKids
+)
+
 // node paints id, whose flow parent's box is at (ox, oy). prevBase and
 // curBase are where the parent's ops, glyphs and stops start in the last
 // scene and this one; prevOK tells that the parent painted in the last
@@ -336,13 +349,13 @@ func (p *Painter) node(id nodeID, ox, oy float32, prevBase, curBase [3]int32, pr
 	e := p.e
 	n := e.n(id)
 	if n.flags&flagHidden != 0 {
-		n.painted = false
+		n.painted = paintNone
 		n.dirty &^= dirtyPaint | dirtyRedraw | dirtyPaint<<16
 		return
 	}
 	if n.lifted && p.lift != id {
 		// Flying, it paints over its layer (lifter).
-		n.painted = false
+		n.painted = paintNone
 		return
 	}
 	x, y := ox+n.x, oy+n.y
@@ -355,7 +368,7 @@ func (p *Painter) node(id nodeID, ox, oy float32, prevBase, curBase [3]int32, pr
 		e.paintStyle(id).Invisible {
 		if p.inkOutOfView(id, x, y) {
 			// Out of view, by what it paints: it paints when it comes into it.
-			n.painted = false
+			n.painted = paintNone
 			n.dirty &^= dirtyPaint | dirtyRedraw | dirtyPaint<<16
 			p.culls++
 			return
@@ -379,7 +392,7 @@ func (p *Painter) node(id nodeID, ox, oy float32, prevBase, curBase [3]int32, pr
 		lcd = p.lcdAt(Rect{x, y, n.w, n.h})
 	}
 	clean = clean && n.lcd == lcd
-	if p.reuse && prevOK && n.painted && clean && n.px == x && n.py == y {
+	if p.reuse && prevOK && n.painted != paintNone && clean && n.px == x && n.py == y {
 		p.copy(n, prevBase)
 		p.s.Keep(start[0], prevBase[0]+n.opA, n.opN)
 		p.copiedHoles(start[0])
@@ -390,7 +403,7 @@ func (p *Painter) node(id nodeID, ox, oy float32, prevBase, curBase [3]int32, pr
 		e.stats.Reused++
 		return
 	}
-	if p.reuse && prevOK && n.painted && clean && n.whole && p.copyMoved(n, prevBase, x-n.px, y-n.py) {
+	if p.reuse && prevOK && n.painted != paintNone && clean && n.whole && p.copyMoved(n, prevBase, x-n.px, y-n.py) {
 		// Moved by whole device pixels, as the rows of a list or the
 		// lines of an editor scrolling: what it painted, translated.
 		n.opA, n.glA, n.stA = start[0]-curBase[0], start[1]-curBase[1], start[2]-curBase[2]
@@ -403,10 +416,12 @@ func (p *Painter) node(id nodeID, ox, oy float32, prevBase, curBase [3]int32, pr
 	}
 	culls, clip := p.culls, p.clip
 	fleeting, spilled := e.text.TransientUses(), e.spilled()
-	// Where id's children painted in the last scene start.
+	// Where id's children painted in the last scene start: valid only
+	// when id painted its children directly into the last scene.
 	childPrev := [3]int32{prevBase[0] + n.opA, prevBase[1] + n.glA, prevBase[2] + n.stA}
-	childPrevOK := prevOK && n.painted
+	childPrevOK := prevOK && n.painted == paintWithKids
 	e.stats.Painted++
+	kidsPainted := true
 	if n.kind == kindGroup {
 		if xe := e.ext[id]; xe != nil && xe.flow != nil && xe.flow.valid && !p.copying && !noInkCull && finiteRect(p.clip) {
 			fi := xe.flow
@@ -420,12 +435,16 @@ func (p *Painter) node(id nodeID, ox, oy float32, prevBase, curBase [3]int32, pr
 			}
 		}
 	} else {
-		p.self(id, x, y, childPrev, start, childPrevOK)
+		kidsPainted = p.self(id, x, y, childPrev, start, childPrevOK)
 	}
 	n = e.n(id)
 	n.opA, n.glA, n.stA = start[0]-curBase[0], start[1]-curBase[1], start[2]-curBase[2]
 	n.opN, n.glN, n.stN = int32(len(p.s.Ops))-start[0], int32(len(p.s.Glyphs))-start[1], int32(len(p.s.Stops))-start[2]
-	n.px, n.py, n.painted, n.lcd = x, y, true, lcd
+	painted := paintSelfOnly
+	if kidsPainted {
+		painted = paintWithKids
+	}
+	n.px, n.py, n.painted, n.lcd = x, y, painted, lcd
 	// Whole: nothing of it was left out for being out of view, so that
 	// what it painted can be replayed elsewhere.
 	n.whole = p.culls == culls
@@ -586,29 +605,33 @@ func holeRect(op scene.Op, scale float32) Rect {
 	return Rect{b.X / scale, b.Y / scale, b.W / scale, b.H / scale}
 }
 
-// self paints a box or a text at (x, y), then its children.
-func (p *Painter) self(id nodeID, x, y float32, childPrev, start [3]int32, prevOK bool) {
+// self paints a box or a text at (x, y), then its children. It reports
+// whether its children were painted directly into the current scene.
+func (p *Painter) self(id nodeID, x, y float32, childPrev, start [3]int32, prevOK bool) bool {
 	e := p.e
 	saved, savedXF, savedClip, savedID, savedTheme := p.opacity, p.xf, p.clip, p.id, e.theme
 	savedOpaque, savedPin, under := p.opaque, p.pin, len(p.under)
 	pushed := 0
-	p.paintSelf(id, x, y, childPrev, start, prevOK, &pushed)
+	kids := p.paintSelf(id, x, y, childPrev, start, prevOK, &pushed)
 	for ; pushed > 0; pushed-- {
 		p.popClip()
 	}
 	p.opacity, p.xf, p.clip, p.id, e.theme = saved, savedXF, savedClip, savedID, savedTheme
 	p.opaque, p.pin, p.under = savedOpaque, savedPin, p.under[:under]
+	return kids
 }
 
 // paintSelf paints for self, counting in pushed the clips it pushes,
-// which self pops.
-func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, prevOK bool, pushed *int) {
+// which self pops. It reports whether id's children painted directly
+// into p.s (false on early returns before visiting children, or when
+// id painted into an offscreen layer).
+func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, prevOK bool, pushed *int) bool {
 	e := p.e
 	n := e.n(id)
 	st := e.paintStyle(id)
 	if st.Invisible {
 		// It keeps its room, and paints nothing.
-		return
+		return false
 	}
 	box := Rect{x, y, n.w, n.h}
 	p.id = id
@@ -621,6 +644,8 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 	// element renders unposed, unclipped and opaque: the layer takes its
 	// pose, clip and opacity.
 	inLayer := p.layerOf == id
+	checkFade := false
+	var fadeMark groupMark
 	if !inLayer {
 		own := float32(1)
 		if o, ok := st.Opacity.Value(); ok {
@@ -632,7 +657,7 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 				// The web views inside it show none of their pages.
 				f.fadedOut(id)
 			}
-			return
+			return false
 		}
 		if m, ok := e.matrixOf(id, box); ok {
 			outer := p.xf
@@ -650,7 +675,7 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 			// Its back turned, nothing; collapsing, the part of it that
 			// takes room.
 			if cr.Empty() {
-				return
+				return false
 			}
 			p.pushClip(cr, 0)
 			p.clip = p.clip.Intersect(cr)
@@ -659,7 +684,7 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 		if st.ClipInset.IsSet() || xe != nil && xe.mask != nil {
 			*pushed++
 			if !p.clipSelf(id, box, st, xe) {
-				return // nothing of it shows
+				return false // nothing of it shows
 			}
 		}
 		// What is disabled dims flat, each thing it paints at half its
@@ -679,19 +704,19 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 		// pose, clip and opacity, as an Effect's does. Blurred no more,
 		// the layer goes, and what painted into it paints anew.
 		if (st.Blur > 0 || xe != nil && xe.motion != nil && xe.motion.blur != nil) && e.motion != nil && e.motion.blur(p, id, x, y) {
-			return
+			return false
 		}
 		if xe != nil && xe.fx != nil && paintEffect(p, id, xe.fx, x, y) {
-			return
+			return false
 		}
 		if group {
 			// Faded with what is inside it, it paints as a group
 			// (group.go): through its layer, or flat, then checked.
 			if p.paintGroup(id, x, y) {
-				return
+				return false
 			}
 			if xe = e.ext[id]; xe.fading != nil {
-				defer p.checkGroup(id, x, y, p.groupMark())
+				checkFade, fadeMark = true, p.groupMark()
 			}
 		}
 	}
@@ -754,7 +779,7 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 			e.rules.debug(p, id, x, y)
 		}
 		p.focusRing(id, box, st)
-		return
+		return true
 	}
 	ox, oy := x, y
 	if clips {
@@ -850,6 +875,10 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 		e.rules.debug(p, id, x, y)
 	}
 	p.focusRing(id, box, st)
+	if checkFade && p.checkGroup(id, x, y, fadeMark) {
+		return false
+	}
+	return true
 }
 
 // child paints the child c of a node whose children are at (ox, oy),
@@ -867,7 +896,7 @@ func (p *Painter) child(c nodeID, ox, oy float32, clips bool, childPrev, start [
 		// 0 showing what it holds, may show though its box does not.
 		if p.clip.Intersect(r).Empty() && (cn.flags&(flagOverflows|flagPosed|flagMoving) == 0 || p.inkOutOfView(c, ox+cn.x, oy+cn.y)) {
 			// Out of view: it paints when it comes into it.
-			cn.painted = false
+			cn.painted = paintNone
 			p.culls++
 			return
 		}

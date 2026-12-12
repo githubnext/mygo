@@ -134,6 +134,11 @@ func (p *Painter) clipSelf(id nodeID, box Rect, st *cstyle, xe *nodeExt) bool {
 		return false
 	}
 	p.clip = p.clip.Intersect(r)
+	if p.clip.Empty() {
+		p.culls++
+		p.add(scene.Op{Kind: scene.OpPushClip})
+		return false
+	}
 	if xe != nil && xe.mask != nil {
 		xe.mask.pushMask(p, id, r, radius, box)
 	} else {

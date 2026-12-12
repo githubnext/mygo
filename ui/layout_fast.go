@@ -259,7 +259,7 @@ func (e *engine) arrangeClipped(c nodeID, x, y, w, h float32) {
 			kn.tight = false
 			if resized {
 				e.moved++
-				kn.painted = false
+				kn.painted = paintNone
 				e.markPaintFast(c)
 			}
 		}
@@ -711,7 +711,7 @@ func (e *engine) finishFlowIndex(id nodeID, fi *flowIndex, spans []flowSpan, max
 		fi.row = false
 		fi.pad = max(maxPad, 32)
 		fi.crossMin, fi.crossMax = crossMin, crossMax
-		if e.nodes[id].painted {
+		if e.nodes[id].painted != paintNone {
 			fi.visA, fi.visB = 0, len(spans)
 		} else {
 			fi.visA, fi.visB = 0, 0

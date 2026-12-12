@@ -619,7 +619,7 @@ func effectDrawn(fx any) bool {
 // painted last.
 func (e *engine) forgetPaint(id nodeID) {
 	for c := e.n(id).first; c != 0; c = e.n(c).next {
-		e.n(c).painted = false
+		e.n(c).painted = paintNone
 		e.forgetPaint(c)
 	}
 }

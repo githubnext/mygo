@@ -574,7 +574,7 @@ func (s *tableStrip) relink() {
 					// painted: it paints anew in its new parent.
 					e.mark(from, dirtyPaint|dirtyAccess)
 					e.mark(id, dirtyPaint)
-					n.painted = false
+					n.painted = paintNone
 				}
 				e.detach(id)
 				e.link(parent, id, next)

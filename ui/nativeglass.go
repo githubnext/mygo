@@ -119,7 +119,7 @@ func (g *glasses) place() {
 	g.dirty, g.moved = false, e.moved
 	var list []platform.GlassPlacement
 	for _, ge := range g.elems {
-		if !e.alive(ge.id, ge.gen) || !e.shown(ge.id) || !e.n(ge.id).painted {
+		if !e.alive(ge.id, ge.gen) || !e.shown(ge.id) || e.n(ge.id).painted == paintNone {
 			continue
 		}
 		b := e.absRect(ge.id)

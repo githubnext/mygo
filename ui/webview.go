@@ -403,7 +403,7 @@ func (w *webViews) place() {
 	var list []platform.WebViewPlacement
 	var shown []*webElem
 	for _, we := range elems {
-		if !e.alive(we.id, we.gen) || !e.shown(we.id) || !e.n(we.id).painted && !we.faded {
+		if !e.alive(we.id, we.gen) || !e.shown(we.id) || e.n(we.id).painted == paintNone && !we.faded {
 			continue
 		}
 		n := w.native(we)

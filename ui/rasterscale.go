@@ -123,7 +123,7 @@ func (e *engine) watches(id nodeID) *scaleWatches {
 	x := e.x(id)
 	if x.scales == nil {
 		x.scales = &scaleWatches{}
-		if e.n(id).painted {
+		if e.n(id).painted != paintNone {
 			x.scales.text.last, x.scales.layer.last = 1, 1
 		}
 	}

@@ -86,6 +86,253 @@ func TestClipInsetMoves(t *testing.T) {
 	}
 }
 
+// Hiding an element with a 100% ClipInset after it has painted children
+// must not let clean children reuse stale scene ranges on reveal.
+func TestClipInsetRestoreAfterEmpty(t *testing.T) {
+	green := style.RGB(0, 200, 0)
+	amber := style.RGB(230, 150, 0)
+	blue := style.RGB(0, 80, 220)
+	blueImg := solidBitmap(300, 40, color.RGBA{0, 80, 220, 255})
+
+	for _, kind := range []string{"box-child", "image-child"} {
+		t.Run(kind, func(t *testing.T) {
+			right := NewSignal[float32](50)
+			tt := NewTester(func() {
+				Box().Style(style.Width(300), style.Height(200)).Children(func() {
+					Box().Style(style.Dynamic(func() style.Attr {
+						return style.Of(
+							style.Width(style.Percent(100)), style.Height(style.Percent(100)),
+							style.ClipInset(style.Inset{Right: right.Get(), Percent: true}),
+						)
+					})).Draw(func(p *Painter, r Rect) {
+						p.Fill(Rect{X: r.X + 10, Y: r.Y + 10, W: 5, H: 5}, green, 0)
+						p.Fill(Rect{X: r.X + 20, Y: r.Y + 10, W: 5, H: 5}, amber, 0)
+					}).Children(func() {
+						if kind == "box-child" {
+							Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(30), style.Width(300), style.Height(40), style.Background(blue))
+						} else {
+							Image(blueImg).Style(style.Position(style.Absolute), style.Left(0), style.Top(30), style.Width(300), style.Height(40))
+						}
+					})
+				})
+			}, 400, 300)
+
+			right.Set(100)
+			tt.Frame()
+			right.Set(50)
+			tt.Frame()
+
+			img := tt.Image()
+			if c := img.RGBAAt(12, 12); c.G < 180 || c.R > 40 {
+				t.Errorf("first 5x5 fill: %v, want green", c)
+			}
+			if c := img.RGBAAt(17, 12); !whitePx(c) {
+				t.Errorf("gap between 5x5 fills: %v, want white", c)
+			}
+			if c := img.RGBAAt(22, 12); c.R < 200 || c.G < 120 || c.B > 40 {
+				t.Errorf("second 5x5 fill: %v, want amber", c)
+			}
+			if c := img.RGBAAt(50, 50); c.B < 200 || c.R > 40 {
+				t.Errorf("child visible half: %v, want blue", c)
+			}
+			if c := img.RGBAAt(200, 50); !whitePx(c) {
+				t.Errorf("child clipped half: %v, want white", c)
+			}
+			if d := repaintedSame(tt); d != "" {
+				t.Errorf("repaintedSame after restore: %s", d)
+			}
+
+			// Valid child reuse stays intact across non-empty clip changes.
+			before := tt.Stats()
+			right.Set(40)
+			tt.Frame()
+			if d := diff(tt.Stats(), before); d.Reused == 0 {
+				t.Errorf("expected child reuse on 50%%->40%% clip move, got %+v", d)
+			}
+			img = tt.Image()
+			if c := img.RGBAAt(165, 50); c.B < 200 || c.R > 40 {
+				t.Errorf("child at 40%% clip: %v, want blue", c)
+			}
+			if c := img.RGBAAt(200, 50); !whitePx(c) {
+				t.Errorf("child clipped at 40%%: %v, want white", c)
+			}
+		})
+	}
+}
+
+// Before/after bitmaps filling a stage where the before layer is clipped
+// by ClipInset(Right: (1-split)*100%) must survive exact-zero split (for
+// multiple frames, with following siblings occupying scene ops) and
+// restore cleanly across repeated hide/reveal cycles.
+func TestClipInsetBitmapSplitAfterZero(t *testing.T) {
+	split := NewSignal[float32](1)
+	tick := NewSignal(0)
+	redImg := solidBitmap(100, 60, color.RGBA{220, 30, 30, 255})
+	blueImg := solidBitmap(100, 60, color.RGBA{30, 60, 220, 255})
+
+	tt := NewTester(func() {
+		Box().Style(style.Width(100), style.Height(60), style.Position(style.Relative)).Children(func() {
+			Image(blueImg).Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Width(style.Fill), style.Height(style.Fill))
+			Box().Style(style.Dynamic(func() style.Attr {
+				return style.Of(
+					style.Position(style.Absolute), style.Top(0), style.Left(0), style.Width(style.Fill), style.Height(style.Fill),
+					style.ClipInset(style.Inset{Right: (1 - split.Get()) * 100, Percent: true}),
+				)
+			})).Children(func() {
+				Image(redImg).Style(style.Width(style.Fill), style.Height(style.Fill))
+			})
+			// Following sibling occupies scene ops after the clipped wrapper,
+			// catching silent wrong-range copies in addition to panics.
+			Box().Style(style.Dynamic(func() style.Attr {
+				bg := style.RGB(0, 180, 0)
+				if tick.Get()%2 == 1 {
+					bg = style.RGB(0, 170, 0)
+				}
+				return style.Of(style.Position(style.Absolute), style.Left(0), style.Top(52), style.Width(100), style.Height(8), style.Background(bg))
+			}))
+		})
+	}, 100, 60)
+
+	bluePx := func(c color.RGBA) bool { return c.B > 200 && c.R < 50 && c.G < 80 }
+
+	// Stage 1: split = 1 (all before / red).
+	img := tt.Image()
+	if c := img.RGBAAt(25, 25); !redPx(c) {
+		t.Fatalf("split=1 left: %v, want red", c)
+	}
+	if c := img.RGBAAt(75, 25); !redPx(c) {
+		t.Fatalf("split=1 right: %v, want red", c)
+	}
+
+	// Stage 2: split = 0 across multiple frames (including sibling redraw
+	// while the clipped wrapper stays hidden and reuses its empty range).
+	split.Set(0)
+	tt.Frame()
+	tick.Set(1)
+	tt.Frame()
+	tick.Set(2)
+	tt.Frame()
+	img = tt.Image()
+	if c := img.RGBAAt(25, 25); !bluePx(c) {
+		t.Errorf("split=0 left: %v, want blue", c)
+	}
+	if c := img.RGBAAt(75, 25); !bluePx(c) {
+		t.Errorf("split=0 right: %v, want blue", c)
+	}
+
+	// Stage 3: split = 0.5 (left red, right blue).
+	split.Set(0.5)
+	tt.Frame()
+	img = tt.Image()
+	if c := img.RGBAAt(25, 25); !redPx(c) {
+		t.Errorf("split=0.5 left: %v, want red", c)
+	}
+	if c := img.RGBAAt(75, 25); !bluePx(c) {
+		t.Errorf("split=0.5 right: %v, want blue", c)
+	}
+	if d := repaintedSame(tt); d != "" {
+		t.Errorf("split=0.5 repaintedSame: %s", d)
+	}
+
+	// Stage 4: repeated hide -> reveal -> visible move (with reuse).
+	split.Set(0)
+	tt.Frame()
+	split.Set(0.75)
+	tt.Frame()
+	img = tt.Image()
+	if c := img.RGBAAt(60, 25); !redPx(c) {
+		t.Errorf("split=0.75 at x=60: %v, want red", c)
+	}
+	if c := img.RGBAAt(85, 25); !bluePx(c) {
+		t.Errorf("split=0.75 at x=85: %v, want blue", c)
+	}
+	if d := repaintedSame(tt); d != "" {
+		t.Errorf("split=0.75 repaintedSame: %s", d)
+	}
+
+	before := tt.Stats()
+	split.Set(0.25)
+	tt.Frame()
+	if d := diff(tt.Stats(), before); d.Reused == 0 {
+		t.Errorf("expected child reuse on split 0.75->0.25, got %+v", d)
+	}
+	img = tt.Image()
+	if c := img.RGBAAt(12, 25); !redPx(c) {
+		t.Errorf("split=0.25 at x=12: %v, want red", c)
+	}
+	if c := img.RGBAAt(40, 25); !bluePx(c) {
+		t.Errorf("split=0.25 at x=40: %v, want blue", c)
+	}
+}
+
+// Collapsing an element (visiblePart empty) or scrolling a ClipInset
+// element outside its scroll viewport and back must not reuse stale child
+// ranges or replay an empty clip.
+func TestEarlyReturnRestoreAfterEmpty(t *testing.T) {
+	t.Run("collapse", func(t *testing.T) {
+		collapsed := NewSignal(false)
+		green := style.RGB(0, 200, 0)
+		tt := NewTester(func() {
+			Column().Style(style.Width(200), style.Height(120)).Children(func() {
+				Box().Style(style.Dynamic(func() style.Attr {
+					return style.Of(style.Width(200), style.Height(60), style.Collapse(collapsed.Get()))
+				})).Draw(func(p *Painter, r Rect) {
+					p.Fill(Rect{X: r.X + 10, Y: r.Y + 10, W: 5, H: 5}, green, 0)
+					p.Fill(Rect{X: r.X + 20, Y: r.Y + 10, W: 5, H: 5}, green, 0)
+				}).Children(func() {
+					Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(25), style.Width(200), style.Height(25), style.Background(gRed))
+				})
+			})
+		}, 200, 120)
+
+		collapsed.Set(true)
+		tt.Frame()
+		collapsed.Set(false)
+		tt.Frame()
+
+		img := tt.Image()
+		if c := img.RGBAAt(12, 12); c.G < 180 || c.R > 40 {
+			t.Errorf("after uncollapse fill: %v, want green", c)
+		}
+		if c := img.RGBAAt(50, 35); !redPx(c) {
+			t.Errorf("after uncollapse child: %v, want red", c)
+		}
+		if d := repaintedSame(tt); d != "" {
+			t.Errorf("after uncollapse repaintedSame: %s", d)
+		}
+	})
+
+	t.Run("outer-clip-scroll", func(t *testing.T) {
+		var sv Element
+		tt := NewTester(func() {
+			sv = ScrollView().Style(style.Width(100), style.Height(60), style.Background(gWhite)).Children(func() {
+				Column().Style(style.Width(100)).Children(func() {
+					Box().Style(style.Width(100), style.Height(80), style.Background(gWhite))
+					Box().Style(style.Width(100), style.Height(60), style.ClipInset(style.Inset{Right: 20, Percent: true})).Children(func() {
+						Box().Style(style.Width(100), style.Height(60), style.Background(gRed))
+					})
+				})
+			})
+		}, 100, 60)
+		// Initially scrolled above the clipped box (outer clip empties its ClipInset).
+		if c := tt.Image().RGBAAt(40, 30); !whitePx(c) {
+			t.Fatalf("before scroll: %v, want white", c)
+		}
+		sv.ScrollTo(0, 80)
+		tt.Frame()
+		img := tt.Image()
+		if c := img.RGBAAt(40, 30); !redPx(c) {
+			t.Errorf("after scrolling into view: %v, want red", c)
+		}
+		if c := img.RGBAAt(90, 30); !whitePx(c) {
+			t.Errorf("clipped right edge after scroll: %v, want white", c)
+		}
+		if d := repaintedSame(tt); d != "" {
+			t.Errorf("after scroll repaintedSame: %s", d)
+		}
+	})
+}
+
 // What ClipInset hides takes no clicks.
 func TestClipInsetHidesFromThePointer(t *testing.T) {
 	clicks := 0

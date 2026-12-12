@@ -90,8 +90,11 @@ type node struct {
 	// grp holds the states of the group around the node that it shows
 	// the group styles of (groupHover and the others), and whether it is
 	// a group or a group's dependent (groupIs, groupDep: groups.go).
-	grp     uint8
-	painted bool
+	grp uint8
+	// painted records what the node painted in the last scene: paintNone,
+	// paintSelfOnly (its own ops are present, but its children's are not),
+	// or paintWithKids (children painted directly into the last scene).
+	painted uint8
 	// whole says that nothing of what it painted was left out for being
 	// out of view, so that it can be replayed translated.
 	whole bool
