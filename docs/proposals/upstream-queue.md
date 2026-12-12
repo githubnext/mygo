@@ -124,12 +124,10 @@ The branches were rebased under new names, without the `upstream-` prefix (`iamn
 
 ### Store and API
 
-- egoist/mygo#3380: ui: report memos used after their owner is disposed. Approved, queued to squash-merge; egoist will follow up with a `root bool` field on `Owner` for `NewRoot` owners in place of `parent == self`.
-- egoist/mygo#3399 `upstream-dynamic-remakes`: ui: count Dynamic remakes in Tester and the inspector. A second commit (`b5928a1f0`, 2026-12-11) stops a bare pointer key to one of two lookalikes reading as `RemakeSameKey`, with a comment saying so. No review yet; conflicts with upstream main since beta.11 and needs a rebase (`internal/uimigrate/uiapi.go`: regenerate it with `go test ./internal/uimigrate -update`).
-- egoist/mygo#3410 `store-equal`: ui: compare store values with their Equal method.
+- egoist/mygo#3410 `store-equal`: ui: compare store values with their Equal method. Before merging, include the parent and sibling notification fix from `ad466736c` with `TestStoreEqualKeepsParentAndSiblingCurrent`.
 - egoist/mygo#3411 `tester-texts-inputs`: ui: list text input contents in Tester.Texts. Carries the adjustment of upstream's `TestComboboxBaseChoiceContinues`.
 - egoist/mygo#3412 `store-zero-value`: ui: make the zero Store ready to use. Overlaps #3410 in `Store`'s doc comment (`internal/reactive/store.go`): the second to merge keeps the Equal sentence, then the zero-Store paragraph.
-- egoist/mygo#3413 `store-pick`: ui: add Pick for writable rows of a filtered store. Overlaps #3412: both add a section to `docs/ui/data.md` and `docs-zh/ui/data.md` at the same place (zero values first). Regenerate `internal/uimigrate/uiapi.go` with `go test ./internal/uimigrate -update` rather than merging it by hand.
+- egoist/mygo#3413 `store-pick`: ui: add Pick for writable rows of a filtered store. Overlaps #3412: both add a section to `docs/ui/data.md` and `docs-zh/ui/data.md` at the same place (zero values first). Regenerate `internal/uimigrate/uiapi.go` with `go test ./internal/uimigrate -update` rather than merging it by hand. Before merging, include the conditional dependency fix from `3e0e22bc1` with `TestPickTracksConditionalReads`.
 - egoist/mygo#3414 `tester-now`: ui: add Tester.Now. Overlaps #3411 in `docs-zh/ui/testing.md`.
 - egoist/mygo#3415 `docs-get-tracking`: docs: say where Get tracks and where it only reads.
 - egoist/mygo#3416 `docs-watch-several`: docs: follow several values with one WatchFunc. Edits `docs/ui/data.md`; may need a rebase after #3412 and #3413.
