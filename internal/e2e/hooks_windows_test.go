@@ -139,6 +139,8 @@ func movePointer(int, int) bool                { return false }
 func pressButton(bool) bool                    { return false }
 func resizeCursor(*mygo.Window) (string, bool) { return "", false }
 
+func contentAllocated(*mygo.Window) bool { return true }
+
 func menuBarShown(w *mygo.Window) (shown, supported bool) {
 	mygo.RunOnMain(func() { shown = win.TestMenuBarShown(w.NativeHandle()) })
 	return shown, true

@@ -1597,6 +1597,9 @@ func TestFullScreenMenuBar(t *testing.T) {
 	if shown, _ := menuBarShown(w); !shown {
 		t.Fatal("the window has no menu bar of the application")
 	}
+	// On X11 ContentSize can already include the frame correction while
+	// the window manager would still save the initial, larger client size.
+	eventually(t, "the initial page allocation", func() bool { return contentAllocated(w) })
 	width, height := w.ContentSize()
 	var heard []string // the content sizes of OnResize, on the main thread
 	w.OnResize(func() {
@@ -1628,7 +1631,7 @@ func TestFullScreenMenuBar(t *testing.T) {
 	eventually(t, "the page to fill the window in full screen", func() bool {
 		_, h := w.Size()
 		_, ch := w.ContentSize()
-		return ch == h
+		return ch == h && contentAllocated(w)
 	})
 	heardOnce("entering full screen")
 	w.Focus()
@@ -1658,7 +1661,7 @@ func TestFullScreenMenuBar(t *testing.T) {
 	eventually(t, "the menu bar back after full screen", func() bool { shown, _ := menuBarShown(w); return shown })
 	eventually(t, "the size from before full screen", func() bool {
 		cw, ch := w.ContentSize()
-		return cw == width && ch == height
+		return cw == width && ch == height && contentAllocated(w)
 	})
 	heardOnce("leaving full screen")
 }

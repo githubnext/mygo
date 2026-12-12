@@ -1985,6 +1985,9 @@ func (w *window) xConfigured(synthetic bool) {
 				r.Width, r.Height = int(rw+f.left+f.right), int(rh+f.top+f.bottom)
 				w.requestFrame, w.previous = f, [2]int32{w.width, w.height}
 				gtkWindowSetDefaultSize(w.win, rw, rh)
+				// Like setBounds, the frame correction can arrive before
+				// GTK's first layout, which overwrites the default size.
+				w.relayout = gtkWidgetGetWidth(w.win) == 0
 			}
 		}
 		if rw, rh := w.size(); w.width == rw && w.height == rh && w.atRequested() {

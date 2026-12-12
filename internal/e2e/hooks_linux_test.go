@@ -168,6 +168,10 @@ func resizeCursor(w *mygo.Window) (name string, supported bool) {
 	return name, true
 }
 
+func contentAllocated(w *mygo.Window) bool {
+	return onMain(func() bool { return linux.TestContentAllocated(w.NativeHandle()) })
+}
+
 func menuBarShown(w *mygo.Window) (shown, supported bool) {
 	mygo.RunOnMain(func() { shown, _ = linux.TestMenuBarState(w.NativeHandle()) })
 	return shown, true

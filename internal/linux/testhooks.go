@@ -315,6 +315,18 @@ func TestMenuBarState(handle uintptr) (shown, open bool) {
 	return gtkWidgetGetVisible(w.menubar), gtkWidgetGetHeight(w.menubar) > 0 && menuBarOpen(w.menubar)
 }
 
+// TestContentAllocated reports whether GTK has laid out the content at
+// the size the app sees, with no window bounds request still pending.
+func TestContentAllocated(handle uintptr) bool {
+	w := windowByHandle(handle)
+	if w.requested != nil {
+		return false
+	}
+	r := w.ContentBounds()
+	c := w.contentWidget()
+	return gtkWidgetGetMapped(c) && int(gtkWidgetGetWidth(c)) == r.Width && int(gtkWidgetGetHeight(c)) == r.Height
+}
+
 // TestMenuBarGone reports the layout after dismissal: the window's
 // content fills its box again, ready for the next press.
 func TestMenuBarGone(handle uintptr) bool {
