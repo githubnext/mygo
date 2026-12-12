@@ -51,7 +51,9 @@ var (
 	setQoS  func(class uint32, priority int32) int32
 	// nextDrawable returns the layer's next drawable, autoreleased; tests
 	// replace it.
-	nextDrawable = func(layer id) id { return send(layer, "nextDrawable") }
+	nextDrawable = func(layer id) id { return nextDrawableNow(layer) }
+	// nextDrawableNow acquires a drawable when none is prefetched.
+	nextDrawableNow = func(layer id) id { return send(layer, "nextDrawable") }
 )
 
 // start has the thread fetch the next drawable, unless it is or has one.
@@ -200,6 +202,22 @@ func (r *Renderer) SetPost(post func(func())) {
 	r.fetched = func() { post(finish) }
 }
 
+// SetRetry gives the renderer a callback to request another frame when a
+// drawable is unavailable, including for a frame that was already queued.
+func (r *Renderer) SetRetry(retry func()) { r.retry = retry }
+
+// Deferred reports whether the last frame could not get a drawable.
+func (r *Renderer) Deferred() bool { return r.deferred }
+
+func (r *Renderer) missedDrawable() {
+	r.forgetFrames()
+	r.deferred = true
+	r.drawableMisses++
+	if r.retry != nil {
+		r.retry()
+	}
+}
+
 // layerChanges reports whether drawing s at scale changes the layer, its
 // drawables' size or format.
 func (r *Renderer) layerChanges(s *scene.Scene, scale float64) bool {
@@ -234,15 +252,12 @@ func (r *Renderer) finishPending(prefetch bool) error {
 	defer r.wakeContent()
 	drawable := r.prefetched()
 	if drawable == 0 {
-		drawable = send(r.layer, "nextDrawable")
-	}
-	if drawable == 0 {
-		// None came within a second: the frame is skipped, what it drew
-		// before its drawable committed.
-		r.forgetFrames()
+		// The fetch already waited. Commit the work on other textures,
+		// then retry from the latest scene instead of waiting here too.
 		send(p.cb, "commit")
 		r.track(p.cb)
 		release(&p.cb)
+		r.missedDrawable()
 		return nil
 	}
 	tex := send(drawable, "texture")
@@ -262,6 +277,7 @@ func (r *Renderer) finishPending(prefetch bool) error {
 	}
 	r.track(p.cb)
 	release(&p.cb)
+	r.deferred = false
 	r.lastRender = time.Now()
 	r.armTrim()
 	r.sweepIfDue()

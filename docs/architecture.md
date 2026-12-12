@@ -5310,7 +5310,12 @@ closed window is retained.
     holding an op drawn under a transform, which it then cuts with a mask
     (`scene.Differ`); `TestPartialFramesMatchWhole` draws random scenes
     changing frame after frame into three targets in turn and compares
-    each frame with it drawn whole. Colors
+    each frame with it drawn whole. If `nextDrawable` returns nil, the
+    window requests another paced frame, resubmitting its latest scene
+    even if nothing else changed, and Metal draws it whole. This also
+    covers a pending frame whose prefetch failed, without waiting for a
+    second drawable on the main thread. `MYGO_FRAME_STATS` reports the
+    renderer's drawable miss count. Colors
     outside the sRGB gamut (`style.Oklch`, as CSS's `oklch()`) are in a
     table of the scene (`scene.Scene.Wide`), which ops and glyphs point
     into with a 16-bit index (`Op.Wide`, in room the op's other fields

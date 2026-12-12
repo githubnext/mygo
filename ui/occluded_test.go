@@ -128,3 +128,35 @@ func TestDeferredFrameDrawsAgain(t *testing.T) {
 		t.Errorf("%d scenes rendered with nothing deferred", len(g.rendered))
 	}
 }
+
+type retryingGPU struct {
+	deferringGPU
+	retry func()
+}
+
+func (g *retryingGPU) SetRetry(retry func()) { g.retry = retry }
+
+func TestAsynchronousFrameMissResubmitsIdleScene(t *testing.T) {
+	t.Setenv("MYGO_GPU", "")
+	g := &retryingGPU{}
+	newGPU = func(platform.SurfaceNative) (gpuRenderer, error) { return g, nil }
+	t.Cleanup(func() { newGPU = newGPURenderer })
+	s := &sizedSurface{}
+	h := &windowHost{conn: &surface.Conn{Surface: s}, shown: true, gpuAsked: true}
+	h.e = newEngine(h)
+	ev := platform.SurfaceEvent{Kind: platform.SurfaceFrame}
+	h.event(ev)
+	if len(g.rendered) != 1 || h.deferred || g.retry == nil {
+		t.Fatal("initial submission did not install the retry callback")
+	}
+	asked := s.asked
+	g.retry() // the asynchronous submission failed after Render returned
+	if !h.deferred || s.asked != asked+1 {
+		t.Fatal("the missed scene was not scheduled for another frame")
+	}
+	h.event(ev)
+	h.event(ev)
+	if len(g.rendered) != 2 || g.rendered[0] != g.rendered[1] || h.deferred {
+		t.Fatalf("idle scene was not resubmitted exactly once: %d submissions, deferred=%v", len(g.rendered), h.deferred)
+	}
+}

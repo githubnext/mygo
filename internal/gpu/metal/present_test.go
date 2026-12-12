@@ -4,10 +4,123 @@ package metal
 
 import (
 	"testing"
+	"unsafe"
 
 	"github.com/egoist/mygo/internal/scene"
 	"github.com/egoist/mygo/internal/wait"
 )
+
+func TestFrameRetriesWithoutDrawable(t *testing.T) {
+	for _, queued := range []bool{false, true} {
+		name := "direct"
+		if queued {
+			name = "queued"
+		}
+		t.Run(name, func(t *testing.T) {
+			if err := load(); err != nil {
+				t.Skip("no Metal:", err)
+			}
+			var layer id
+			pool(func() { layer = send(class("CALayer"), "new") })
+			if layer == 0 {
+				t.Skip("no Core Animation")
+			}
+			defer pool(func() { release(&layer) })
+			r, err := New(uintptr(layer))
+			if err != nil {
+				unavailable(t, err)
+			}
+			defer r.Release()
+			pool(func() { r.setLayerReadable(true) })
+			ref, err := newRenderer()
+			if err != nil {
+				unavailable(t, err)
+			}
+			defer ref.Release()
+
+			posted := make(chan func(), 1)
+			r.SetPost(func(fn func()) { posted <- fn })
+			retries := 0
+			r.SetRetry(func() { retries++ })
+			next, now := nextDrawable, nextDrawableNow
+			defer func() { nextDrawable, nextDrawableNow = next, now }()
+			gate := make(chan struct{})
+			nextDrawable = func(id) id { <-gate; return 0 }
+			defer r.pre.drain()
+			defer close(gate)
+			var tex id
+			defer pool(func() { release(&tex) })
+			missing, directCalls := false, 0
+			nextDrawableNow = func(l id) id {
+				directCalls++
+				if missing {
+					return 0
+				}
+				d := now(l)
+				release(&tex)
+				tex = send(send(d, "texture"), "retain")
+				return d
+			}
+
+			makeScene := func(x float32) *scene.Scene {
+				s := new(scene.Scene)
+				s.Reset(128, 64, scene.Color{G: 64, A: 255})
+				s.Ops = append(s.Ops, scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: x, W: 8, H: 8},
+					Color: scene.Color{R: 255, A: 255}})
+				return s
+			}
+			draw := func(s *scene.Scene) {
+				t.Helper()
+				if err := r.Render(s); err != nil {
+					t.Fatal(err)
+				}
+			}
+			draw(makeScene(0))
+			s := makeScene(16)
+			if queued {
+				draw(makeScene(8)) // starts a prefetch, held by the gate
+				draw(s)
+				if r.pending.cb == 0 {
+					t.Fatal("frame did not queue behind the prefetch")
+				}
+				calls := directCalls
+				gate <- struct{}{}
+				wait.For(t, "failed drawable fetch", posted)()
+				if directCalls != calls {
+					t.Fatal("queued miss waited for another drawable on the main thread")
+				}
+			} else {
+				missing = true
+				draw(s)
+				missing = false
+				s = makeScene(24) // a newer scene supersedes the missed one
+			}
+			if retries != 1 || !r.Deferred() || r.drawableMisses != 1 {
+				t.Fatalf("miss: %d retries, deferred=%v, %d misses", retries, r.Deferred(), r.drawableMisses)
+			}
+			draw(s)
+			if r.Deferred() || retries != 1 || r.redrew != redrewWhole || tex == 0 {
+				t.Fatalf("recovery: deferred=%v, %d retries, redraw=%v, texture=%#x",
+					r.Deferred(), retries, r.redrew, tex)
+			}
+			got := make([]byte, s.Width*s.Height*4)
+			pool(func() {
+				r.waitLast()
+				cb := send(r.queue, "commandBuffer")
+				blit := send(cb, "blitCommandEncoder")
+				send(blit, "synchronizeResource:", tex)
+				send(blit, "endEncoding")
+				send(cb, "commit")
+				send(cb, "waitUntilCompleted")
+				msgGetBytes(tex, sel("getBytes:bytesPerRow:fromRegion:mipmapLevel:"), unsafe.Pointer(&got[0]), uint(s.Width*4),
+					mtlRegion{W: uint(s.Width), H: uint(s.Height), D: 1}, 0)
+			})
+			if n := differing(got, renderRaw(t, ref, s, false)); n != 0 {
+				t.Fatalf("%d bytes differ from the latest scene drawn whole", n)
+			}
+		})
+	}
+}
 
 // TestPresenter checks the presenter's fetches: a frame is not ready while
 // one is in flight, the presenter wakes the window once it has the

@@ -81,9 +81,8 @@ type gpuRenderer interface {
 type invalidator interface{ Invalidate() }
 
 // deferringRenderer is a GPU renderer whose frame may draw nothing while
-// the toolkit holds every buffer it draws into (Linux's): Deferred
-// reports whether the last did, and the renderer asks the surface for a
-// frame as one is let go, in which the scene renders again.
+// no buffer is available. Deferred reports whether the scene still needs
+// to render on the next frame the renderer requests.
 type deferringRenderer interface{ Deferred() bool }
 
 // renewableRenderer is a GPU renderer that outlives the surface's native
@@ -282,10 +281,11 @@ type windowHost struct {
 	// plugins/automation's Settle), which the next shows; deferred that
 	// the GPU renderer drew nothing of the last (deferringRenderer),
 	// which the next draws, and presents counts the frames presented.
-	framing  bool
-	unshown  bool
-	deferred bool
-	presents uint
+	framing         bool
+	unshown         bool
+	deferred        bool
+	presents        uint
+	retryingPresent bool
 	// held tells that a frame the surface asked for waited, as nothing
 	// of the window shows (holds), and inputDue that input came since
 	// the last frame, which draws all the same.
@@ -772,6 +772,32 @@ func (h *windowHost) makeGPU() {
 	if p, ok := r.(interface{ SetPost(func(func())) }); ok && h.conn.Post != nil {
 		p.SetPost(h.conn.Post)
 	}
+	if d, ok := r.(interface{ SetRetry(func()) }); ok {
+		d.SetRetry(h.retryPresent)
+	}
+}
+
+// retryPresent keeps the last scene eligible to present even if the UI has
+// no more work. Rearm outside the current frame, including on an uncapped
+// display, where a missing drawable may come back immediately.
+func (h *windowHost) retryPresent() {
+	h.deferred = true
+	if h.retryingPresent {
+		return
+	}
+	if h.conn.Post == nil {
+		h.requestFrame()
+		return
+	}
+	h.retryingPresent = true
+	time.AfterFunc(time.Second/60, func() {
+		h.post(func() {
+			h.retryingPresent = false
+			if h.deferred {
+				h.requestFrame()
+			}
+		})
+	})
 }
 
 // attachParked returns the renderer kept since SurfaceRenew, drawing

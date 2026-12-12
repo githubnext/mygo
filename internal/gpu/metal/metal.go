@@ -466,9 +466,12 @@ type Renderer struct {
 	// post runs a function on the main thread (SetPost), fetched has the
 	// presenter's thread draw pending through it, and wake is what Ready
 	// was given while a frame was pending.
-	post    func(func())
-	fetched func()
-	wake    func()
+	post           func(func())
+	fetched        func()
+	wake           func()
+	retry          func()
+	deferred       bool
+	drawableMisses uint64
 
 	mask   texture
 	color  texture
@@ -1895,7 +1898,7 @@ func (r *Renderer) render(s *scene.Scene) error {
 			drawable = r.prefetched()
 		}
 		if drawable == 0 {
-			drawable = send(r.layer, "nextDrawable")
+			drawable = nextDrawableNow(r.layer)
 		}
 		if drawable == 0 {
 			return 0
@@ -1906,10 +1909,10 @@ func (r *Renderer) render(s *scene.Scene) error {
 		return err
 	}
 	if drawable == 0 {
-		// None came within a second: the frame is skipped, its canvases
-		// drawn.
+		// Only the canvases could draw. The window retries the scene.
 		send(cb, "commit")
 		r.track(cb)
+		r.missedDrawable()
 		return nil
 	}
 	if sync {
@@ -1923,6 +1926,7 @@ func (r *Renderer) render(s *scene.Scene) error {
 		r.pre.start(r.layer)
 	}
 	r.track(cb)
+	r.deferred = false
 	r.lastRender = time.Now()
 	r.armTrim()
 	r.sweepIfDue()
@@ -2313,6 +2317,9 @@ func (r *Renderer) FrameInfo() string {
 	}
 	if n := r.pipes.fallbacks; n > 0 {
 		info += fmt.Sprintf(", %d batches awaiting specialized pipelines", n)
+	}
+	if n := r.drawableMisses; n > 0 {
+		info += fmt.Sprintf(", %d drawable misses", n)
 	}
 	return info
 }
