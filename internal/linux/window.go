@@ -225,7 +225,8 @@ func (b *Backend) NewWindow(o *platform.WindowOptions, h platform.WindowHandler)
 	}
 	styleOnce(windowCSS)
 	b.nextID++
-	w := &window{b: b, id: b.nextID, h: h, opts: o, autoHideMenu: o.AutoHideMenu}
+	w := &window{b: b, id: b.nextID, h: h, opts: o}
+	w.autoHideMenu = w.defaultAutoHideMenu()
 	w.x, w.y = int32(o.X), int32(o.Y)
 	data := ptr(w.id)
 
@@ -2036,7 +2037,7 @@ func (w *window) stateChanged(state uint32) {
 			w.h.LeftFullScreen()
 		}
 		if w.menubar != 0 {
-			gtkWidgetSetVisible(w.menubar, !w.menuHides())
+			w.showMenuBar(!w.menuHides())
 		}
 		if w.controls != nil {
 			w.fullScreenChanged()

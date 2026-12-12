@@ -381,9 +381,11 @@ the window:
   none, and shows none of its own. On KDE Plasma, KWin draws no title bar
   over the page: the buttons are GTK's, where KDE's layout puts them. The
   outer pixels of the page resize the window, as a frameless one's. The
-  window's menu bar hides, as with `AutoHideMenuBar`: Alt and F10 show it
-  above the page while its menus are open, and its shortcuts work all
-  along. `Theme.SetGTKCSS` restyles the buttons, as GTK 4's round ones,
+  window's menu bar hides by default. Alt and F10 show it above the page
+  while its menus are open, and its shortcuts work all along. Call
+  [`w.SetAutoHideMenuBar(false)`](menus.md#the-menu-bar) after creating
+  the window to keep it there. GTK moves the page and buttons together.
+  `Theme.SetGTKCSS` restyles the buttons, as GTK 4's round ones,
   for example ([GTK's style](windows.md#gtks-style-on-linux)).
 
 ```go

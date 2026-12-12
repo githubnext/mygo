@@ -20,18 +20,32 @@ func TestMenuHides(t *testing.T) {
 	}{
 		{"default", platform.WindowOptions{}, false, false},
 		{"frameless", platform.WindowOptions{Frameless: true}, false, false},
+		{"frameless with style", platform.WindowOptions{Frameless: true, TitleBarStyle: "hidden"}, false, false},
 		{"auto hide", platform.WindowOptions{AutoHideMenu: true}, false, true},
 		{"full screen", platform.WindowOptions{}, true, true},
 		{"hidden title bar", platform.WindowOptions{TitleBarStyle: "hidden"}, false, true},
 		{"hidden inset title bar", platform.WindowOptions{TitleBarStyle: "hiddenInset"}, false, true},
 	} {
 		o := tc.opts
-		w := &window{opts: &o, autoHideMenu: o.AutoHideMenu}
+		w := &window{opts: &o}
+		w.autoHideMenu = w.defaultAutoHideMenu()
 		if tc.full {
 			w.state |= stateFullscreen
 		}
 		if got := w.menuHides(); got != tc.want {
 			t.Errorf("%s: menuHides() = %v, want %v", tc.name, got, tc.want)
+		}
+		w.SetAutoHideMenu(false)
+		if w.menuHides() != tc.full {
+			t.Errorf("%s: explicit false should hide only in full screen", tc.name)
+		}
+		w.state &^= stateFullscreen
+		if w.menuHides() {
+			t.Errorf("%s: explicit false lost outside full screen", tc.name)
+		}
+		w.SetAutoHideMenu(true)
+		if !w.menuHides() {
+			t.Errorf("%s: explicit true left the bar visible", tc.name)
 		}
 	}
 }

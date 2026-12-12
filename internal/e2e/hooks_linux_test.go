@@ -179,7 +179,7 @@ func activateAccelerator(w *mygo.Window, accel string) (handled, supported bool)
 }
 
 // enterMenuBar presses key, an X keysym name, on the window: the bar should
-// show with its first menu open. Then it closes the menus, as Escape does.
+// show with its first menu open. Then it presses Escape to close them.
 func enterMenuBar(w *mygo.Window, key string) (during, after, supported bool) {
 	if !w.IsFocused() || !pressKeys(key) {
 		return false, false, false
@@ -189,8 +189,11 @@ func enterMenuBar(w *mygo.Window, key string) (during, after, supported bool) {
 		return shown, open
 	}
 	during = wait.Poll(func() bool { shown, open := state(); return shown && open })
-	mygo.RunOnMain(func() { linux.TestCloseMenuBar(w.NativeHandle()) })
-	wait.Poll(func() bool { after, _ = state(); return !after })
+	pressKeys("Escape")
+	after = !wait.Poll(func() (gone bool) {
+		mygo.RunOnMain(func() { gone = linux.TestMenuBarGone(w.NativeHandle()) })
+		return gone
+	})
 	return during, after, true
 }
 

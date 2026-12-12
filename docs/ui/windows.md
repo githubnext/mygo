@@ -47,6 +47,12 @@ ui.Row().DragWindow().Style(s.Dynamic(func() s.Attr {
 })
 ```
 
+On Linux, call [`w.SetAutoHideMenuBar(false)`](../menus.md#the-menu-bar)
+after `NewWindow` to keep a GTK menu above the strip. GTK already moves
+the content and buttons below the menu. Draw the strip at content Y = 0
+and use `c.TitleBar()` as above, without adding the menu height.
+`w.ContentBounds()` accounts for the menu when converting to screen coordinates.
+
 `b.Bottom` is where the controls end from the top edge: the bottom of the
 traffic lights on macOS (which `TrafficLightPosition` moves), and
 `b.Height` on Linux and Windows. A sidebar running to the top edge starts

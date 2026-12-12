@@ -284,15 +284,27 @@ mygo.NewWindow(mygo.WindowOptions{URL: "/", AutoHideMenuBar: true})
 A Windows window without a title bar, frameless or with a hidden title
 bar, has no room for a menu bar either: Alt and F10 open its menus in a
 popup from the top-left corner, below the title bar the page draws. On
-Linux a window with a hidden title bar hides its menu bar as
-`AutoHideMenuBar` does, so that the window buttons stay at the top of the
-window, in the page's title bar; a frameless window shows the bar above
-the page.
+Linux a frameless window shows the bar above the content by default.
+A window with `TitleBarHidden` or `TitleBarHiddenInset` starts with the
+menu bar hidden until Alt or F10, even with `AutoHideMenuBar: false`.
+Call `SetAutoHideMenuBar(false)` after creating the window to keep the
+GTK menu above the title strip and its window buttons.
+
+```go
+w := mygo.NewWindow(mygo.WindowOptions{URL: "/", TitleBarStyle: mygo.TitleBarHidden})
+w.SetAutoHideMenuBar(false)
+```
+
+The call can come before or after `App.SetMenu` or `w.SetMenu`. Replacing
+the menu keeps the window's choice. To have the bar in place on the first
+show, create the window with `Hidden: true`, set the preference and menu,
+then call `w.Show()`. Call `w.SetAutoHideMenuBar(true)` to resume auto-hide.
 
 A window in full screen leaves the whole screen to the page: its menu bar
 hides until it leaves full screen. Alt and F10 still open its menus, in a
 popup from the top-left corner on Windows, and in the bar, which shows
-while they are open, on Linux.
+while they are open, on Linux. Leaving full screen on Linux restores the
+current setting, including a change made in full screen.
 
 ## Context menus
 

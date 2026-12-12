@@ -5,6 +5,7 @@ package linux
 import (
 	"bytes"
 	"fmt"
+	"image"
 	"maps"
 	"math"
 	"slices"
@@ -309,20 +310,18 @@ func TestMenuBarState(handle uintptr) (shown, open bool) {
 		return false, false
 	}
 	loadMenus()
-	return gtkWidgetGetVisible(w.menubar), menuBarOpen(w.menubar)
+	// GTK marks the popover visible before laying out its bar. Dismissing
+	// it then races the first frame and the grab for the next key.
+	return gtkWidgetGetVisible(w.menubar), gtkWidgetGetHeight(w.menubar) > 0 && menuBarOpen(w.menubar)
 }
 
-// TestCloseMenuBar closes the menus of a window's menu bar, as Escape does.
-func TestCloseMenuBar(handle uintptr) {
+// TestMenuBarGone reports the layout after dismissal: the window's
+// content fills its box again, ready for the next press.
+func TestMenuBarGone(handle uintptr) bool {
 	w := windowByHandle(handle)
-	if w == nil || w.menubar == 0 {
-		return
-	}
-	for i := gtkWidgetGetFirstChild(w.menubar); i != 0; i = gtkWidgetGetNextSibling(i) {
-		if p := menuBarPopover(i); p != 0 && gtkWidgetGetVisible(p) {
-			gtkPopoverPopdown(p)
-		}
-	}
+	var origin graphenePoint
+	return !gtkWidgetGetVisible(w.menubar) &&
+		gtkWidgetComputePoint(w.contentWidget(), w.box, &graphenePoint{}, &origin) && origin.Y == 0
 }
 
 // TestActivateAccelerator presses a window's shortcut, as its keys do, and
@@ -1204,6 +1203,42 @@ func TestTitleButtonSizes(handle uintptr) [][2]int {
 	return sizes
 }
 
+// MenuLayout holds mapped widgets' border boxes in window coordinates,
+// independent of the insets the backend reports to the app.
+type MenuLayout struct {
+	Menu, Content image.Rectangle
+	Buttons       map[string]image.Rectangle
+	Items         int
+}
+
+// TestMenuLayout reads the actual GTK allocations of a native UI window.
+func TestMenuLayout(handle uintptr) MenuLayout {
+	w := windowByHandle(handle)
+	bounds := func(widget ptr) image.Rectangle {
+		var r grapheneRect
+		if widget == 0 || !gtkWidgetGetMapped(widget) || !gtkWidgetComputeBounds(widget, w.win, &r) {
+			return image.Rectangle{}
+		}
+		return image.Rect(int(r.X), int(r.Y), int(r.X+r.Width), int(r.Y+r.Height))
+	}
+	l := MenuLayout{Menu: bounds(w.menubar), Content: bounds(w.surface.area), Buttons: make(map[string]image.Rectangle)}
+	if w.menubar != 0 {
+		for i := gtkWidgetGetFirstChild(w.menubar); i != 0; i = gtkWidgetGetNextSibling(i) {
+			l.Items++
+		}
+	}
+	names, buttons := titleButtons(w)
+	for i, b := range buttons {
+		if gtkWidgetGetMapped(b) {
+			l.Buttons[names[i]] = bounds(b)
+		}
+	}
+	return l
+}
+
+// TestXWindowManager reports whether an X window manager handles full screen.
+func TestXWindowManager() bool { return xWindowManager() }
+
 // TestTitleButtonBoxes returns the sizes of the title buttons over the
 // page of a window with a hidden title bar, in DIPs, inside their CSS
 // margins: their border boxes, 0 by 0 until GTK lays them out.
@@ -1211,6 +1246,10 @@ func TestTitleButtonBoxes(handle uintptr) [][2]int {
 	_, buttons := titleButtons(windowByHandle(handle))
 	sizes := make([][2]int, len(buttons))
 	for i, b := range buttons {
+		// Before allocation compute_bounds already includes CSS padding.
+		if gtkWidgetGetWidth(b) == 0 {
+			continue
+		}
 		var r grapheneRect
 		gtkWidgetComputeBounds(b, b, &r)
 		sizes[i] = [2]int{int(r.Width), int(r.Height)}

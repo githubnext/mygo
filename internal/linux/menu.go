@@ -221,7 +221,7 @@ func (w *window) revealMenu() {
 	if item == 0 {
 		return
 	}
-	gtkWidgetSetVisible(w.menubar, true)
+	w.showMenuBar(true)
 	for i := item; i != 0; i = gtkWidgetGetNextSibling(i) {
 		if p := menuBarPopover(i); p != 0 && !w.revealed[p] {
 			if w.revealed == nil {
@@ -258,7 +258,7 @@ func menuBarOpen(bar ptr) bool {
 // from one menu to the next closes the first before it opens the next.
 func (w *window) menuBarClosed() {
 	if w.menubar != 0 && w.menuHides() && !menuBarOpen(w.menubar) {
-		gtkWidgetSetVisible(w.menubar, false)
+		w.showMenuBar(false)
 	}
 }
 
@@ -439,6 +439,10 @@ func (mb *menuBuild) buildMenu(m *platform.Menu) ptr {
 			continue
 		}
 		if !it.Visible && it.Submenu != nil {
+			// No GTK item, but showing it later must still find the bar
+			// to rebuild. dropOwner forgets it with the other items.
+			n := &nativeItem{owner: mb.owner, windowID: mb.windowID}
+			itemsByID[it.ID] = append(itemsByID[it.ID], n)
 			continue
 		}
 		item := mb.buildItem(it, section, n)
@@ -667,9 +671,9 @@ func (w *window) installMenu(m *platform.Menu) {
 		w.owner = 0
 	}
 	w.menuSpec = m
-	defer w.insetsChanged()
 	if m == nil || len(m.Items) == 0 || w.popover {
 		w.installShortcuts(nil)
+		w.insetsChanged()
 		return
 	}
 	w.owner = newOwner()
@@ -688,7 +692,7 @@ func (w *window) installMenu(m *platform.Menu) {
 		gtkWidgetAddController(w.win, w.menuKeys)
 	}
 	// The bar shows as menuHides says, whatever shows the window.
-	gtkWidgetSetVisible(w.menubar, !w.menuHides())
+	w.showMenuBar(!w.menuHides())
 	// The edit items are as the content can act on them as the bar opens.
 	press := gtkGestureClickNew()
 	gtkEventControllerSetPropagationPhase(press, 1) // GTK_PHASE_CAPTURE
@@ -701,38 +705,51 @@ func (w *window) installMenu(m *platform.Menu) {
 	}
 }
 
+// A hidden title starts with the app's strip at the window's top (#730).
+// Like AutoHideMenu, this is only a creation default.
+func (w *window) defaultAutoHideMenu() bool {
+	return w.opts.AutoHideMenu || w.hiddenTitleBar()
+}
+
 func (w *window) SetAutoHideMenu(v bool) {
 	w.autoHideMenu = v
 	if w.menubar != 0 {
-		gtkWidgetSetVisible(w.menubar, !w.menuHides())
-		w.insetsChanged()
+		w.showMenuBar(!w.menuHides())
 	}
 }
 
-// menuHides reports whether the menu bar shows only while its menus are
-// open: one that hides, any in full screen, which leaves the page the
-// whole screen, and any in a window with a hidden title bar, whose page
-// draws the title bar at the top of the window, with the window buttons
-// over it: a bar above would push both down, under the menus. Windows
-// leaves such a window no menu bar either. GTK 4 shows such a bar, and
-// opens its first menu, at F10 (gtk_window_set_handle_menubar_accel).
+// Full screen temporarily hides even a persistent menu bar.
 func (w *window) menuHides() bool {
-	return w.autoHideMenu || w.state&stateFullscreen != 0 || w.hiddenTitleBar()
+	return w.autoHideMenu || w.state&stateFullscreen != 0
+}
+
+// The bar precedes the whole content overlay in the box. GTK moves the
+// controls with the content, so their insets stay relative to the strip.
+func (w *window) showMenuBar(show bool) {
+	gtkWidgetSetVisible(w.menubar, show)
+	w.insetsChanged()
 }
 
 func (b *Backend) UpdateMenuItem(it *platform.MenuItem) {
-	// New windows build the application menu as it is now.
+	// Both new windows and rebuilt bars need the current snapshot.
 	b.appMenu.Apply(it)
+	for _, w := range b.windows {
+		if w.ownMenu {
+			w.menuSpec.Apply(it)
+		}
+	}
 	var rebuild []*window
 	for _, n := range itemsByID[it.ID] {
-		if n.sub != 0 && n.visible != it.Visible {
+		if it.Submenu != nil && n.visible != it.Visible {
 			// A submenu shows or hides with its menu built again.
 			if w := b.window(ptr(n.windowID)); w != nil && w.owner == n.owner {
 				rebuild = append(rebuild, w)
 			}
 			continue
 		}
-		n.update(it)
+		if n.section != 0 { // a hidden submenu has no item to update
+			n.update(it)
+		}
 	}
 	for _, w := range rebuild {
 		w.installMenu(w.menuSpec)

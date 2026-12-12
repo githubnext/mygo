@@ -521,7 +521,12 @@ by `mygo build` with `mygo_noinspector`) leave out its downloader and
   a window of native UI, which are the content's keys first, in the bubble
   phase. A menu bar that hides shows, and opens its first menu, at Alt
   alone or F10 (`menuKey`), as GTK's own F10 does only for a bar that
-  shows. GTK 4 shows an item's icon only in place of its label: the
+  shows. Hidden title bars start with auto-hide on Linux. An explicit
+  `SetAutoHideMenuBar(false)` changes that window's preference even before
+  a menu exists. Full screen overrides it only while active. The GTK box
+  puts the menu above the entire overlay, so content and controls move
+  together and title insets remain relative to the content.
+  GTK 4 shows an item's icon only in place of its label: the
   backend shows the image of the buttons of items with both (`showIcons`),
   each time GTK builds them.
 - Dialogs (`dialog.go`) are `GtkFileDialog`s and, for message boxes,

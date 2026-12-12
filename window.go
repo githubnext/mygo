@@ -180,7 +180,9 @@ type WindowOptions struct {
 	SkipTaskbar bool
 	// AutoHideMenuBar keeps the window's menu bar out of sight until the
 	// user presses Alt or F10, and hides it again once they leave it
-	// (Linux, Windows). Its keyboard shortcuts work all along.
+	// (Linux, Windows). Its keyboard shortcuts work all along. On Linux
+	// a hidden title bar defaults to auto-hide even at the zero value.
+	// Call SetAutoHideMenuBar(false) after NewWindow to keep the bar visible.
 	AutoHideMenuBar bool
 	// Transparent makes the window background transparent, so a page with a
 	// transparent background shows the desktop through.
@@ -1742,7 +1744,9 @@ func (w *Window) SetMenu(m *Menu) {
 
 // SetAutoHideMenuBar keeps the menu bar of this window out of sight until
 // the user presses Alt or F10, or shows it for good again (Linux,
-// Windows). See WindowOptions.AutoHideMenuBar.
+// Windows). On Linux, call it with false after NewWindow to show the bar
+// above a hidden title bar and its controls. The choice applies to menus
+// installed before or after the call. Full screen hides the bar temporarily.
 func (w *Window) SetAutoHideMenuBar(v bool) {
 	w.do(func(n platform.Window) { n.SetAutoHideMenu(v) })
 }

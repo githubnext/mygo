@@ -283,7 +283,9 @@ Other properties:
   button (Linux, Windows).
 - `SetSkipTaskbar` hides the window from the taskbar (Linux, Windows).
 - `SetAutoHideMenuBar` hides the menu bar until Alt or F10, or shows it
-  for good again (Linux, Windows).
+  for good again (Linux, Windows). On Linux a hidden title bar starts
+  with auto-hide. Call [`w.SetAutoHideMenuBar(false)`](menus.md#the-menu-bar)
+  after `NewWindow` to keep the menu above the title strip.
 - `SetVisibleOnAllWorkspaces` shows it on every Space or virtual desktop
   (macOS, Linux); on macOS also over other apps in full screen, as an
   overlay does, even with `DisableFullScreen`, if the app is an accessory
