@@ -6,11 +6,11 @@ When a PR is opened, move its entry to "Opened" with its number. Remove it once 
 
 ## Queued
 
-- [`upstream-reentrant-frame`](https://github.com/iamnbutler/mygo/tree/upstream-reentrant-frame) (on upstream/main `1db6a653f`, commit `5ca41b47c`): **ui: defer reentrant frames until the current update finishes.**
+- [`upstream-reentrant-frame`](https://github.com/iamnbutler/mygo/tree/upstream-reentrant-frame) (on upstream/main `1db6a653f`, commit `c03679c57`): **ui: defer reentrant frames until the current update finishes.**
 
   > An initial `Watch` in a `Dynamic` replacement can call an API that waits by pumping `Backend.Step`. A tick dispatched during that wait presented while the build was still in progress. Display ticks and queued GPU work now wait until the outer build, layout or frame unwinds, even across windows. Consumed ticks are re-armed; Tester and inspector Issues report attempts. `CompileContentRules` rejects synchronous calls during a UI update and remains callable from goroutines and ordinary event handlers.
 
-  Stands alone; the upstream branch uses upstream's capture and automation paths and does not include the drawable-miss retry. No PR opened.
+  Stands alone; the upstream branch uses upstream's capture and automation paths and does not include the drawable-miss retry. The fork's macOS release sizes are counter-native +32 B and hello unchanged. No PR opened.
 
 - `upstream-element-onwidth` (on upstream/main `86d415b8e`, 2026-12-11): **ui: add Element.OnWidth and OnSize.**
 
