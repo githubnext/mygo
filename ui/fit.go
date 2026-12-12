@@ -28,10 +28,13 @@ func (h *windowHost) fitContent() {
 	f := &fitter{e: e, widths: h.conn.FitWidth, tell: h.conn.ContentSize, told: none, before: none, moved: ^uint32(0)}
 	e.afterFrame(f.measure)
 	h.conn.Fit = func() bool {
+		if h.detached || contentUpdating() {
+			return false
+		}
 		h.mount()
 		// None before the first frame: the view lays out as the window
 		// first draws.
-		if h.detached || e.inFrame || h.last == nil || !e.asked && !e.dirty() {
+		if h.last == nil || !e.asked && !e.dirty() {
 			return false
 		}
 		h.size()

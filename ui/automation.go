@@ -64,7 +64,7 @@ func (h *windowHost) changeAsked() bool { return h.e.asked && !h.e.endless }
 // window shows now. The surface presents the frame when it next draws.
 func (a automated) Settle() {
 	h := a.h
-	if !h.detached && !h.e.inFrame && h.changeAsked() {
+	if !h.detached && !contentUpdating() && h.changeAsked() {
 		h.size()
 		h.e.frame(time.Now())
 	}

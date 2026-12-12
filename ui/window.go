@@ -434,6 +434,9 @@ func (h *windowHost) event(ev platform.SurfaceEvent) bool {
 	if h.detached {
 		return false
 	}
+	if ev.Kind == platform.SurfaceFrame && h.e.postponeFrame() {
+		return false
+	}
 	h.mount()
 	e := h.e
 	switch ev.Kind {
@@ -549,6 +552,8 @@ func (h *windowHost) present(s *scene.Scene) {
 	if h.detached {
 		return
 	}
+	beginUpdate()
+	defer endUpdate()
 	h.last = s
 	if s.Width <= 0 || s.Height <= 0 {
 		return
@@ -776,11 +781,31 @@ func (h *windowHost) makeGPU() {
 	h.wide = false // the renderer draws sRGB until told otherwise
 	h.tellOccluded()
 	if p, ok := r.(interface{ SetPost(func(func())) }); ok && h.conn.Post != nil {
-		p.SetPost(h.conn.Post)
+		p.SetPost(h.postGPU)
 	}
 	if d, ok := r.(interface{ SetRetry(func()) }); ok {
 		d.SetRetry(h.retryPresent)
 	}
+}
+
+// postGPU keeps a completed drawable fetch from presenting during a
+// nested event loop. The renderer still owns the pending frame.
+func (h *windowHost) postGPU(fn func()) {
+	h.post(func() {
+		if h.detached {
+			return
+		}
+		if contentUpdating() {
+			if inspectorBuilt {
+				h.e.reportReentrantFrame()
+			}
+			afterUpdate = append(afterUpdate, func() { h.postGPU(fn) })
+			return
+		}
+		beginUpdate()
+		defer endUpdate()
+		fn()
+	})
 }
 
 // retryPresent keeps the last scene eligible to present even if the UI has
@@ -858,6 +883,9 @@ func (h *windowHost) mount() {
 
 // capture renders the last frame in memory.
 func (h *windowHost) capture() (int, int, []byte) {
+	if contentUpdating() {
+		return h.captureFrame()
+	}
 	h.mount()
 	if h.e.inFrame || h.e.closed || h.e.capturing {
 		return h.captureFrame()
@@ -887,6 +915,9 @@ func (h *windowHost) captureFrame() (int, int, []byte) {
 // CaptureSettledPixels renders a frame made for the capture: the content as it
 // rests (engine.captureSettled).
 func (h *windowHost) CaptureSettledPixels() (int, int, []byte) {
+	if contentUpdating() {
+		return h.captureFrame()
+	}
 	h.mount()
 	if h.e.inFrame || h.e.closed || h.e.capturing {
 		return h.captureFrame()

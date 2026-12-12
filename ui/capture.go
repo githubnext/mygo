@@ -34,7 +34,7 @@ func (c *Context) Capturing() Reader[bool] {
 // hover comes back where the pointer is, at once too, and the window asks
 // for its next frame. OnHover hears the pointer leave and come back.
 func (e *engine) captureSettled(now time.Time, draw func()) {
-	if e.inFrame || e.closed || e.capturing {
+	if e.closed || e.capturing || contentUpdating() {
 		draw()
 		return
 	}

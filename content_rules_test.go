@@ -13,6 +13,28 @@ import (
 
 const blockAds = `[{"trigger":{"url-filter":"ads"},"action":{"type":"block"}}]`
 
+func TestContentRulesRejectsCompileDuringMount(t *testing.T) {
+	before := onMainValue(func() int { return fb.ContentRuleCompiles })
+	var err error
+	contentWindow(t, func() {
+		_, err = CompileContentRules("during-mount", blockAds)
+	})
+	if err == nil || !strings.Contains(err.Error(), "compile off the main thread") {
+		t.Fatalf("CompileContentRules during mount: %v", err)
+	}
+	if n := onMainValue(func() int { return fb.ContentRuleCompiles }); n != before {
+		t.Fatal("started compiling during mount")
+	}
+	compileRules(t, "during-mount", blockAds)
+	var rules *ContentRules
+	onMain(func() {
+		rules, err = CompileContentRules("during-mount", blockAds)
+	})
+	if err != nil || rules == nil {
+		t.Fatalf("ordinary main-thread compile: %v", err)
+	}
+}
+
 func compileRules(t *testing.T, id, rules string) *ContentRules {
 	t.Helper()
 	r, err := CompileContentRules(id, rules)

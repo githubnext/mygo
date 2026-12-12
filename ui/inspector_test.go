@@ -545,6 +545,36 @@ func TestInspectorIssues(t *testing.T) {
 	}
 }
 
+func TestInspectorReportsReentrantFrameDuringLayout(t *testing.T) {
+	var tt *Tester
+	var attempted bool
+	tt, in := inspected(func() {
+		Box().Style(style.Width(style.Fill), style.Height(20)).Placer(placeFunc(func(_, _ float32) {
+			if tt != nil && !tt.e.inFrame && !attempted {
+				attempted = true
+				tt.Frame()
+			}
+		}))
+	})
+	defer tt.Close()
+	openInspector(tt, in)
+	before := tt.Now()
+	tt.e.setSize(1100, 600, 1)
+	tt.e.layout()
+	if !attempted || tt.Now() != before {
+		t.Fatalf("nested frame attempted: %v; advanced clock: %v", attempted, tt.Now() != before)
+	}
+	if reports := tt.ReentrantFrames(); len(reports) != 1 || !strings.Contains(reports[0], "inspector_test.go") {
+		t.Fatalf("Tester reports: %q", reports)
+	}
+	tt.Frame()
+	if issues := in.issues.Peek(); !slices.ContainsFunc(issues, func(s string) bool {
+		return strings.Contains(s, "A re-entrant frame") && strings.Contains(s, "inspector_test.go")
+	}) {
+		t.Fatalf("inspector Issues: %q", issues)
+	}
+}
+
 // Issues lists a memo used after the component that made it went.
 func TestInspectorIssuesDisposedMemo(t *testing.T) {
 	sh := &sharedView{rows: NewSignal(1)}

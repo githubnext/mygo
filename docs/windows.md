@@ -1447,7 +1447,10 @@ Domains are lowercase, in punycode. A rule whose selector the engine cannot
 parse is skipped; any other mistake fails the whole list.
 
 `CompileContentRules` takes a while for long lists, so call it off the
-main thread. The engine keeps what it compiled under the id: the same
+main thread. Inside a native UI build, layout or frame it returns an error
+instead of running a nested event loop on the main thread. Compile from
+a goroutine and post the result back when it is ready. The engine keeps
+what it compiled under the id: the same
 rules load right away on later launches, and other rules compiled under
 the id replace the earlier ones. WebKit limits the rules of a list (to
 150,000, or 50,000 in older versions), so split a long list into several

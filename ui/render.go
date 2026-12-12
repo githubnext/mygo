@@ -10,9 +10,12 @@ import (
 // Render draws a frame of view in a window of width×height DIPs at scale
 // device pixels per DIP, without a window, on the CPU: for snapshots, and
 // for what an app rasterizes once, as letters it blurs. Call it outside
-// a window's frame, as before the window opens: it draws a frame of its
-// own with the text system the windows share.
+// a view's build, layout or frame, as before the window opens: it draws
+// a frame of its own with the text system the windows share.
 func Render(view func(), width, height int, scale float32) *image.RGBA {
+	if contentUpdating() {
+		panic("ui: Render cannot run during a UI build, layout or frame")
+	}
 	h := &testHost{native: true, clock: time.Now()}
 	e := newEngine(h)
 	defer e.close()

@@ -15,6 +15,8 @@ const inf = float32(1e30)
 // when it resized. A node whose layout and subtree are clean, arranged at
 // the size it had, keeps its children where they were.
 func (e *engine) layout() {
+	beginUpdate()
+	defer endUpdate()
 	e.resized = e.width != e.laidW || e.height != e.laidH
 	defer func() { e.resized = false }()
 	if e.resized {

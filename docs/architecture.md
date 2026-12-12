@@ -253,6 +253,14 @@ rules are:
      handlers (`OnClick`) may show a dialog, draw outside it on macOS,
      but those AppKit asks for, as a resize's (`drawSoon` in
      `internal/darwin/surface.go`).
+   - A nested native loop can deliver a display tick or a queued GPU
+     present during a UI build, layout or frame. UI defers these until the
+     outer update unwinds, even across windows, which share text atlases
+     and the reactive graph. The Tester and the inspector's Issues tab
+     report the attempts. Keep synchronous native waits out of views,
+     bindings, layout and paint: start the work in a goroutine and post
+     the result back. `CompileContentRules` rejects such a main-thread
+     call; it still works in ordinary event handlers.
 4. **Event listeners run on the main thread**, synchronously, so cancelable
    events (`OnClose`, `OnBeforeQuit`, `OnWillNavigate`, …) can answer the
    native toolkit immediately. **IPC calls run on their own goroutines**, so

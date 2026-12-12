@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/egoist/mygo/internal/platform"
+	"github.com/egoist/mygo/internal/surface"
 )
 
 // ContentRules are rules that block what pages load and hide parts of
@@ -62,9 +63,10 @@ var applyContentRules func(n platform.Page, rules []*ContentRules)
 // fails the whole list, as an empty list does.
 //
 // Compiling takes seconds for lists as long as EasyList, so call it off
-// the main thread; on the main thread the app
-// keeps handling events while it waits. The engine keeps what it compiled
-// under id, with a hash of the rules: the same rules on a later launch
+// the main thread. A synchronous main-thread call normally handles
+// events while waiting, but returns an error during a native UI build,
+// layout or frame, where running a nested event loop is unsafe. The engine
+// keeps what it compiled under id, with a hash of the rules: the same rules on a later launch
 // load without compiling again, and compiling other rules under the same
 // id removes the list of the earlier ones. An id is letters, digits, "-",
 // "_" and ".", at most 64 of them. WebKit limits the rules of a list
@@ -82,6 +84,9 @@ func CompileContentRules(id, rules string) (*ContentRules, error) {
 	needsApp("CompileContentRules")
 	if !validContentRulesID(id) {
 		return nil, fmt.Errorf("mygo: content rules: invalid id %q", id)
+	}
+	if isMainThread() && surface.ContentUpdating != nil && surface.ContentUpdating() {
+		return nil, fmt.Errorf("mygo: content rules %s: compile off the main thread during a native UI update", id)
 	}
 	identifier := platform.ContentRulesIdentifier(id, rules)
 	result := nativeCall(func(done func(nativeResult)) {

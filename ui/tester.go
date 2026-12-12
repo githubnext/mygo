@@ -375,6 +375,11 @@ func (t *Tester) Remakes() []Remake {
 	return l.runs[:len(l.runs):len(l.runs)]
 }
 
+// ReentrantFrames returns the call sites where a frame was attempted
+// during a UI build, layout or frame and was deferred. Builds without
+// the inspector (mygo_noinspector) return nil.
+func (t *Tester) ReentrantFrames() []string { return slices.Clone(t.e.reentrantFrames) }
+
 // Frame runs what was posted, moves the clock on by 16 ms, runs the
 // timers due by then, and lays out and paints a frame. Every step of a
 // Tester that sends input or changes the window (Click, MoveTo, Press,
@@ -406,6 +411,9 @@ const refresh = 16 * time.Millisecond
 // timers due by then, and lays out and paints a frame.
 func (t *Tester) frameAt(at time.Time) {
 	defer testerBusy()()
+	if t.e.postponeFrame() {
+		return
+	}
 	t.followMotion()
 	for p := t.h.takePosted(); len(p) > 0; p = t.h.takePosted() {
 		for _, fn := range p {
@@ -430,6 +438,9 @@ func (t *Tester) frameAt(at time.Time) {
 // Advance(200 * time.Millisecond). It is the way to wait in tests, which
 // never wait on the wall clock.
 func (t *Tester) Advance(d time.Duration) {
+	if t.e.postponeFrame() {
+		return
+	}
 	end := t.now.Add(max(d, 0))
 	for {
 		at, ok := t.due()

@@ -176,3 +176,7 @@ type MenuShortcuts interface {
 
 // RefreshPreferences re-reads open windows’ preferences on the main thread.
 var RefreshPreferences func()
+
+// ContentUpdating reports whether native UI is building, laying out or
+// drawing. Package ui sets it; call it only on the main thread.
+var ContentUpdating func() bool

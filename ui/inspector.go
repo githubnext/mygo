@@ -189,8 +189,9 @@ type inspector struct {
 
 	// issues are what the Issues tab lists; dupes the keys given twice
 	// that the last walk of the tree found.
-	issues *Signal[[]string]
-	dupes  []string
+	frameIssues int
+	issues      *Signal[[]string]
+	dupes       []string
 
 	// lit fingerprints what the overlay painted, which it paints again
 	// when it changed.
@@ -597,6 +598,8 @@ func (in *inspector) frameEnd() {
 		in.history[in.frames%inspHistory] = d
 		in.frames++
 		in.e.handle(in.refresh)
+	} else if in.frameIssues != len(in.e.reentrantFrames) {
+		in.e.handle(func() { in.issues.Set(in.listIssues()) })
 	}
 	in.base = in.stats()
 }
@@ -1162,6 +1165,7 @@ const disposedAdvice = "it keeps its last value, and its changes never reach wha
 
 // listIssues returns what the Issues tab lists.
 func (in *inspector) listIssues() []string {
+	in.frameIssues = len(in.e.reentrantFrames)
 	var out []string
 	add := func(at string) {
 		s := "A signal is read outside any binding at " + at + ": it is read once, as the component is made, and never again."
@@ -1199,6 +1203,9 @@ func (in *inspector) listIssues() []string {
 		}
 	}
 	out = append(out, in.remakes.issues()...)
+	for _, at := range in.e.reentrantFrames {
+		out = append(out, "A re-entrant frame at "+at+" was deferred. Avoid pumping native events while building, laying out or drawing UI; start asynchronous work instead.")
+	}
 	for _, d := range in.dupes {
 		if !slices.Contains(out, d) {
 			out = append(out, d)

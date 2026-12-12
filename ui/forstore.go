@@ -432,6 +432,8 @@ func (f *forStoreList[T, K]) depart(r *forStoreRow[T, K]) bool {
 
 // update keeps, moves, makes and removes the rows for list.
 func (f *forStoreList[T, K]) update(list []T) {
+	beginUpdate()
+	defer endUpdate()
 	e, key := f.e, f.key
 	clear(f.seen)
 	// Made or kept, in order.

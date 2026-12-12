@@ -236,6 +236,8 @@ func (d *dynamic) enter(o *reactive.Owner, fn func()) {
 
 // run makes the elements with fn, in place of those shown.
 func (d *dynamic) run(fn func()) {
+	beginUpdate()
+	defer endUpdate()
 	c, id := d.c, d.id
 	e := c.e
 	mount := d.shown == nil
@@ -529,6 +531,8 @@ func For[T any, K comparable, V ListValue[T]](items V, key func(T) K, row func(i
 	}
 	seen := map[K]bool{}
 	update := func(list []T) {
+		beginUpdate()
+		defer endUpdate()
 		if len(list) == 0 && len(rows) > 0 && !e.hasExit && e.matches == nil && len(leaving) == 0 && len(odd) == 0 && len(oddLeaving) == 0 {
 			// Fast bulk clear: detach all row groups from id once and
 			// retire them without per-row mark/inside walks.

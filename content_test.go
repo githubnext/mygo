@@ -45,6 +45,47 @@ func frame(s *fake.Surface) {
 	onMain(func() { s.Frame() })
 }
 
+func TestFrameWaitsForDynamicBuild(t *testing.T) {
+	show := ui.NewSignal(false)
+	var s *fake.Surface
+	var frameDuringBuild, attempted bool
+	w, _, mounted := contentWindow(t, func() {
+		ui.DynamicOn(show.Get, func(on bool) {
+			if !on {
+				return
+			}
+			ui.Box().Style(style.Width(80), style.Height(80), style.Background(style.RGB(255, 0, 0)))
+			ui.Watch(show.Get, func(_, _ bool) {
+				before := s.Frames()
+				done := make(chan struct{}, 1)
+				postMain(func() {
+					s.RequestFrame()
+					attempted = s.Frame()
+					deliver(done, struct{}{})
+				})
+				await(done)
+				frameDuringBuild = s.Frames() != before
+			})
+			ui.Box().Style(style.Width(80), style.Height(80), style.Background(style.RGB(0, 255, 0)))
+		})
+	})
+	s = mounted
+	before := s.Frames()
+	drew := onMainValue(func() bool {
+		w.conn.Handle(func() { show.Set(true) })
+		return s.Frame()
+	})
+	if !attempted || frameDuringBuild {
+		t.Fatalf("frame attempted during build: %v; presented during build: %v", attempted, frameDuringBuild)
+	}
+	if n := s.Frames() - before; !drew || n != 1 {
+		t.Fatalf("frame requested: %v; presented %d frames, want one after the build", drew, n)
+	}
+	if p := s.Pixel(10, 90); p != [4]byte{0, 255, 0, 255} {
+		t.Errorf("last frame lacks the box made after the nested frame: %v", p)
+	}
+}
+
 // TestContentReadyToShow checks that a window showing Content is ready to
 // show once it drew its first frame, which also tells mygo dev that a new
 // build is up.
