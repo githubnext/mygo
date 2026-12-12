@@ -90,6 +90,41 @@ func TestTestersReuseTextSystems(t *testing.T) {
 	}
 }
 
+// A Tester told to keep every text system left (keepIdleTesterTexts) keeps
+// one left while testerTextsRoom wait already, as when hundreds of Testers
+// of earlier tests end in one collection: the one a test waits for was
+// dropped, and the test waited for it in vain (TestTestersReuseTextSystems
+// on a busy machine).
+func TestTestersKeepTheTextSystemsTheyAreToldTo(t *testing.T) {
+	keepIdleTesterTexts(t, 1<<20)
+	filler := NewTester(func() { Text("filler") }, 100, 100).e.text
+	t.Cleanup(func() {
+		testerTexts.mu.Lock()
+		testerTexts.idle = slices.DeleteFunc(testerTexts.idle, func(s *text.System) bool { return s == filler })
+		testerTexts.mu.Unlock()
+	})
+	left := func() weak.Pointer[text.System] {
+		tt := NewTester(func() { Text("left") }, 100, 100)
+		// The room full, of one text system of another Tester's, as
+		// this one ends.
+		testerTexts.mu.Lock()
+		for len(testerTexts.idle) < testerTextsRoom {
+			testerTexts.idle = append(testerTexts.idle, filler)
+		}
+		testerTexts.mu.Unlock()
+		return weak.Make(tt.e.text)
+	}()
+	// Idle, or gone: one or the other once the Tester ended.
+	wait.Until(t, "the text system of an unreachable Tester to be idle or gone", func() bool {
+		runtime.GC()
+		s := left.Value()
+		return s == nil || testerTextIdle(s)
+	})
+	if left.Value() == nil {
+		t.Fatalf("the text system of an unreachable Tester was dropped with %d idle, though the Testers were told to keep them all", testerTextsRoom)
+	}
+}
+
 // The text systems of Testers that became unreachable, over those the
 // Testers keep, close and become unreachable as the next Tester starts: a
 // test binary of a thousand Testers otherwise kept a thousand, each with

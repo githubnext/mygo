@@ -34,7 +34,8 @@ var testerTexts struct {
 var maxIdleTesterTexts = func() int { return runtime.GOMAXPROCS(0) }
 
 // testerTextsRoom is how many text systems of ended Testers wait for the
-// next Tester at most; those over it go, and close once unreachable.
+// next Tester at most, unless maxIdleTesterTexts keeps more; those over it
+// go, and close once unreachable.
 const testerTextsRoom = 256
 
 // takeTesterText returns a text system for a new Tester: an idle one, or a
@@ -75,12 +76,16 @@ func takeTesterText() *text.System {
 // the next Tester, which readies it (System.Reuse), or lets it go if
 // enough are idle. This runs as a cleanup, while a Tester may be counting
 // a frame's allocations, so it allocates nothing, and closes nothing, once
-// the pool has room.
+// the pool has room (but past testerTextsRoom, which only a test keeping
+// more than that reaches).
 func leaveTesterText(s *text.System) {
 	p := &testerTexts
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if len(p.idle) >= testerTextsRoom {
+	// The room, or more where the Testers are told to keep more (a test
+	// waiting for the one an unreachable Tester leaves, which hundreds of
+	// earlier Testers ending in the same collection would crowd out).
+	if len(p.idle) >= max(testerTextsRoom, maxIdleTesterTexts()) {
 		return
 	}
 	// Room for all at once, the first time.
