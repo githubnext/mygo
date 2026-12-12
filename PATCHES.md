@@ -302,3 +302,4 @@ Rechecked without a conflict:
 | `bbc61370d` | Markdown Find consumes ordered highlights and UTF-8 prefixes once. The dense highlight benchmark covers 1,000 and 8,000 matches. |
 | `4c83d8ce0` | Group small flags in `nodeExt` to recover the smaller allocation class. A million-item list jump saves about 5.5 KiB on darwin/arm64. |
 | `4ac92b989` | Metal publishes its pipeline handoff from `Prewarm` so the linker can drop it in applications that never prewarm. |
+| `3d2c3e4cd` | macOS reports AXValue as writable only for text fields and combo boxes with ActionSetValue. TestAccessValueSettable checks the AppKit callback on five elements. Release sizes unchanged. |
