@@ -737,9 +737,11 @@ func rectF(r Rect) platform.RectF {
 	return platform.RectF{X: float64(r.X), Y: float64(r.Y), W: float64(r.W), H: float64(r.H)}
 }
 
-// Key names the element for plugins/automation, whose clients find it by
-// it (key=add) across runs, as they find the rows of For and of the
-// collections by theirs. Keys are compared as JSON writes them.
+// Key names the element for plugins/automation and Tester key lookups
+// (AccessByKey, FindKey, ClickKey, AccessInKey), whose clients find it
+// across runs as they find the rows of For and of the collections by
+// theirs. Keys are compared as JSON writes them in plugins/automation
+// and with sameKey in Tester.
 //
 // Two elements under one parent given one key are told with where the
 // second was given, which the log tells.
@@ -752,6 +754,53 @@ func (el Element) Key(k any) Element {
 		e.x(id).key = k
 	}
 	return el
+}
+
+// elementKeys returns the keys of the elements of t, by ID: an
+// element's own (Element.Key), or that of the row of a For or a
+// collection whose first element it is, as rows are groups that
+// assistive technology does not see.
+func (e *engine) elementKeys(t *platform.AccessTree) map[uint64]any {
+	keys := map[uint64]any{}
+	seen := make(map[uint64]bool, len(t.Nodes))
+	for _, n := range t.Nodes {
+		seen[n.ID] = true
+	}
+	// The first element inside id that t has, in tree order, with no key
+	// of its own.
+	var first func(id nodeID) nodeID
+	first = func(id nodeID) nodeID {
+		for c := e.n(id).first; c != 0; c = e.n(c).next {
+			if e.n(c).flags&(flagHidden|flagExiting|flagRemoved) != 0 {
+				continue
+			}
+			if x := e.ext[c]; x != nil && x.key != nil {
+				continue
+			}
+			if seen[uint64(c)] {
+				return c
+			}
+			if f := first(c); f != 0 {
+				return f
+			}
+		}
+		return 0
+	}
+	for id, x := range e.ext {
+		if x == nil || x.key == nil || e.nodes[id].flags&flagRemoved != 0 {
+			continue
+		}
+		at := nodeID(id)
+		if !seen[uint64(at)] {
+			if at = first(at); at == 0 {
+				continue
+			}
+		}
+		if _, ok := keys[uint64(at)]; !ok || at == nodeID(id) {
+			keys[uint64(at)] = x.key
+		}
+	}
+	return keys
 }
 
 // accessExpander is a widget whose element assistive technology expands

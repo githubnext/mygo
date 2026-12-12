@@ -14,6 +14,9 @@ type AccessInfo struct {
 	// Role is the element's role as the platforms read it: a list box's
 	// is RoleList, its options RoleListItem, which are Selectable.
 	Role AccessRole
+	// Key is the element's key (Element.Key), or that of the row of a For
+	// or a collection whose first element it is; nil when not given.
+	Key any
 	// Name is the accessible name: the Label, or the text inside the
 	// element. Value is its value, as a text field's text, or what a
 	// slider reads (Element.Value). Description is read after the name,
@@ -151,6 +154,174 @@ func (t *Tester) ClickByRole(r AccessRole, name string) error {
 	return nil
 }
 
+// AccessByKey returns what assistive technology reads of the first
+// element, in the order screen readers read them, whose key matches key
+// (Element.Key, or a row of For or a collection).
+func (t *Tester) AccessByKey(key any) (AccessInfo, bool) {
+	if key == nil {
+		return AccessInfo{}, false
+	}
+	tree, shown := t.accessShown()
+	keys := t.e.elementKeys(tree)
+	for i := range tree.Nodes {
+		n := &tree.Nodes[i]
+		if k, ok := keys[n.ID]; ok && sameKey(k, key) {
+			a := accessInfo(tree, n)
+			a.Bounds = shown[i]
+			a.Key = k
+			return a, true
+		}
+	}
+	return AccessInfo{}, false
+}
+
+// AccessInKey returns what assistive technology reads of the element
+// keyed key (Element.Key) and every element inside it, in the order
+// screen readers read them. It returns nil when no visible element has
+// key. When the keyed element is a layout container not itself in the
+// accessibility tree, its key is not inherited by an unkeyed child in
+// the returned slice.
+func (t *Tester) AccessInKey(key any) []AccessInfo {
+	if key == nil {
+		return nil
+	}
+	root := t.findKey(key)
+	if root == 0 {
+		return nil
+	}
+	tree, shown := t.accessShown()
+	keys := t.e.elementKeys(tree)
+	inSubtree := make([]bool, len(tree.Nodes))
+	var out []AccessInfo
+	for i := range tree.Nodes {
+		n := &tree.Nodes[i]
+		inside := false
+		if n.ID&(linkNodeID|pageNodeID) == 0 {
+			if id := nodeID(n.ID); id != 0 && int(id) < len(t.e.nodes) {
+				inside = t.e.within(id, root)
+			}
+		} else if n.Parent >= 0 && n.Parent < len(inSubtree) {
+			inside = inSubtree[n.Parent]
+		}
+		inSubtree[i] = inside
+		if !inside {
+			continue
+		}
+		a := accessInfo(tree, n)
+		a.Bounds = shown[i]
+		if k, ok := keys[n.ID]; ok {
+			// Do not report the container's own key as an unkeyed child's key.
+			own := n.ID&(linkNodeID|pageNodeID) == 0 && int(n.ID) < len(t.e.ext) && t.e.ext[nodeID(n.ID)] != nil && t.e.ext[nodeID(n.ID)].key != nil
+			if uint64(root) == n.ID || own || !sameKey(k, key) {
+				a.Key = k
+			}
+		}
+		out = append(out, a)
+	}
+	return out
+}
+
+// FindKey returns the box of the element keyed key (Element.Key), in
+// the window's DIPs, as it shows (Find). With several, it is the first
+// of the layers on top (a dialog, a toast), else the first in tree
+// order.
+func (t *Tester) FindKey(key any) (Rect, bool) {
+	if key == nil {
+		return Rect{}, false
+	}
+	id := t.findKey(key)
+	if id == 0 {
+		return Rect{}, false
+	}
+	return t.e.windowRect(t.e.shownBox(id)), true
+}
+
+// ClickKey clicks the element keyed key (Element.Key, or a row of For
+// or a collection), in the layers on top first, then tree order: the
+// first of them a click reaches, as Click has it. It returns an error,
+// sending nothing, when no visible element has key or a click reaches
+// none of them.
+func (t *Tester) ClickKey(key any) error {
+	if key == nil {
+		return fmt.Errorf("ui: ClickKey called with nil key")
+	}
+	var ids []nodeID
+	seen := map[nodeID]bool{}
+	add := func(id nodeID) {
+		if id != 0 && !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	t.walkKeyed(key, func(id nodeID) bool {
+		add(id)
+		return false
+	})
+	// Also consider accessibility nodes mapped to key (e.g. a button inside a keyed For row).
+	tree, _ := t.accessShown()
+	keys := t.e.elementKeys(tree)
+	for i := range tree.Nodes {
+		n := &tree.Nodes[i]
+		if k, ok := keys[n.ID]; ok && sameKey(k, key) && n.ID&(linkNodeID|pageNodeID) == 0 {
+			if id := nodeID(n.ID); id != 0 && int(id) < len(t.e.nodes) {
+				add(id)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		var have []any
+		for _, n := range tree.Nodes {
+			if k, ok := keys[n.ID]; ok {
+				have = append(have, k)
+			}
+		}
+		return fmt.Errorf("ui: no element keyed %v among %v", key, have)
+	}
+	_, at, ok := t.clickOf(ids)
+	if !ok {
+		return fmt.Errorf("ui: no element keyed %v takes a click at its middle: another or a scroll bar covers it, it has no size, or it is outside the window", key)
+	}
+	t.ClickAt(t.e.windowPoint(at))
+	return nil
+}
+
+// findKey returns the first visible node keyed key, layers on top first.
+func (t *Tester) findKey(key any) nodeID {
+	var found nodeID
+	t.walkKeyed(key, func(id nodeID) bool { found = id; return true })
+	return found
+}
+
+// walkKeyed calls fn with each visible node keyed key, layers on top
+// first, each in tree order, until fn returns true.
+func (t *Tester) walkKeyed(key any, fn func(nodeID) bool) {
+	e := t.e
+	var walk func(nodeID) bool
+	walk = func(id nodeID) bool {
+		n := e.n(id)
+		if n.flags&(flagHidden|flagExiting) != 0 && !e.runShown(id) {
+			return false
+		}
+		if x := e.ext[id]; x != nil && x.key != nil && sameKey(x.key, key) {
+			if fn(id) {
+				return true
+			}
+		}
+		for c := n.first; c != 0; c = e.n(c).next {
+			if walk(c) {
+				return true
+			}
+		}
+		return false
+	}
+	for i := len(e.layers) - 1; i >= 0; i-- {
+		if walk(e.layers[i].root) {
+			return
+		}
+	}
+	walk(e.root)
+}
+
 // AccessAll returns what assistive technology reads of every element of
 // the window, in the order screen readers read them: to check what a
 // whole view tells, as that every control has a name.
@@ -162,10 +333,12 @@ func (t *Tester) ClickByRole(r AccessRole, name string) error {
 //	}
 func (t *Tester) AccessAll() []AccessInfo {
 	tree, shown := t.accessShown()
+	keys := t.e.elementKeys(tree)
 	all := make([]AccessInfo, len(tree.Nodes))
 	for i := range tree.Nodes {
 		all[i] = accessInfo(tree, &tree.Nodes[i])
 		all[i].Bounds = shown[i]
+		all[i].Key = keys[tree.Nodes[i].ID]
 	}
 	return all
 }
@@ -174,10 +347,12 @@ func (t *Tester) AccessAll() []AccessInfo {
 // takes.
 func (t *Tester) accessFind(match func(n *platform.AccessNode) bool) (AccessInfo, bool) {
 	tree, shown := t.accessShown()
+	keys := t.e.elementKeys(tree)
 	for i := range tree.Nodes {
 		if n := &tree.Nodes[i]; match(n) {
 			a := accessInfo(tree, n)
 			a.Bounds = shown[i]
+			a.Key = keys[n.ID]
 			return a, true
 		}
 	}
