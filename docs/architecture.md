@@ -3642,8 +3642,9 @@ closed window is retained.
   AppKit's `AXValue` is not settable. AppKit finds an element's
   value settable when its class overrides the setter, whatever
   `isAccessibilitySelectorAllowed:` says, so elements answer the older
-  `accessibilityIsAttributeSettable:` themselves, as AppKit would but for
-  that value: `NSAccessibilityElement` has no implementation to call.
+  `accessibilityIsAttributeSettable:` themselves. Only text fields
+  and combo boxes with `ActionSetValue` report a writable `AXValue` or
+  `AXSelectedText`. `NSAccessibilityElement` has no implementation to call.
   The keys that press or focus an element (`KeyShortcuts`, ARIA's
   aria-keyshortcuts) are formatted as `ui` writes a menu's shortcuts
   (`shortcutText`) as the view builds, so that an app not giving any

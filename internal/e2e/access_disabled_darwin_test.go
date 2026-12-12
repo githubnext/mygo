@@ -55,3 +55,39 @@ func TestAccessDisabled(t *testing.T) {
 		t.Error("the unavailable button was pressed")
 	}
 }
+
+// TestAccessValueSettable asks AppKit's older API without attempting a write.
+func TestAccessValueSettable(t *testing.T) {
+	var frames atomic.Int32
+	view := func() {
+		ui.Column().Style(style.Padding(20), style.Gap(10)).Draw(countFrames(&frames)).Children(func() {
+			ui.Text("Settings")
+			ui.Button("Send").Disabled(true)
+			ui.TextInput(ui.NewSignal("Ada")).Label("Name")
+			ui.TextInput(ui.NewSignal("Locked")).Label("Account").Disabled(true)
+			ui.TextInput(ui.NewSignal("Read only")).ReadOnly(true).Label("Notes")
+		})
+	}
+	w := newWindow(t, mygo.WindowOptions{Title: "Values", Width: 400, Height: 320, Content: ui.View(view)})
+	eventually(t, "a frame", func() bool { return frames.Load() > 0 })
+	for _, tc := range []struct {
+		label string
+		want  bool
+	}{
+		{"Settings", false},
+		{"Send", false},
+		{"Name", true},
+		{"Account", false},
+		{"Notes", false},
+	} {
+		var settable bool
+		eventually(t, "accessibility element "+tc.label, func() bool {
+			var ok bool
+			_, settable, _, ok = axAttribute(w, tc.label, "AXValue")
+			return ok
+		})
+		if settable != tc.want {
+			t.Errorf("%s: AXValue settable = %v, want %v", tc.label, settable, tc.want)
+		}
+	}
+}

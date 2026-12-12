@@ -1242,24 +1242,16 @@ func registerAccessClass() {
 		}),
 		// The older API asks which attributes are settable, which
 		// NSAccessibilityElement does not answer (calling super throws):
-		// AppKit's answer without it is the attributes of the setters the
-		// class overrides, AXValue, AXFocused and a row's AXDisclosing,
-		// kept but for the value of a read-only element, which is not
-		// settable, as WebKit's.
+		// AppKit sees our value setter even on elements where it only
+		// publishes updates from the app. Only text editors with the
+		// set-value action accept edits from assistive technology.
 		method("accessibilityIsAttributeSettable:", func(self id, _ objc.SEL, attr id) bool {
 			el := b().accessElementOf(self)
 			if el == nil {
 				return false
 			}
 			switch stringOf(attr) {
-			case "AXValue":
-				// Nor is the value of anything read-only (aria-readonly),
-				// as Core-AAM maps it.
-				if el.node.States&platform.AccessReadOnly != 0 {
-					return false
-				}
-				return !textual(el.node.Role) || el.node.Actions&platform.ActionSetValue != 0
-			case "AXSelectedText":
+			case "AXValue", "AXSelectedText":
 				return textual(el.node.Role) && el.node.Actions&platform.ActionSetValue != 0
 			case "AXFocused":
 				return true
