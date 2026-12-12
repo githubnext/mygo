@@ -383,7 +383,7 @@ func (d *Differ) sameGlyphs(ga []Glyph, s *Scene, gb []Glyph, maskRects, colorRe
 			return false
 		}
 		rects := maskRects
-		if g.Colored {
+		if g.Colored || g.Subpixel {
 			rects = colorRects
 		}
 		at := image.Rect(int(g.U), int(g.V), int(g.U)+int(g.UW), int(g.V)+int(g.VH))
@@ -619,12 +619,12 @@ func (d *Differ) keptSame(s *Scene, j, i int, maskRects, colorRects []image.Rect
 }
 
 // glyphsUntouched reports whether none of glyphs lies where their atlas
-// changed (maskRects, or colorRects for colored glyphs).
+// changed (maskRects, or colorRects for colored and subpixel glyphs).
 func glyphsUntouched(glyphs []Glyph, maskRects, colorRects []image.Rectangle) bool {
 	for k := range glyphs {
 		g := &glyphs[k]
 		rects := maskRects
-		if g.Colored {
+		if g.Colored || g.Subpixel {
 			rects = colorRects
 		}
 		at := image.Rect(int(g.U), int(g.V), int(g.U)+int(g.UW), int(g.V)+int(g.VH))

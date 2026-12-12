@@ -297,3 +297,50 @@ func TestOutsetEdges(t *testing.T) {
 		t.Errorf("outsetEdges of a point = %v, want (10, 10, 11, 11)", r)
 	}
 }
+
+// A subpixel glyph is drawn from the color atlas, as a colored one is:
+// where that atlas changed under it, the glyph is damaged, whether the
+// scene is compared op for op or by the runs it kept of the last one.
+func TestDamageOfSubpixelGlyphWhereItsAtlasChanged(t *testing.T) {
+	for _, kept := range []bool{false, true} {
+		mask, color := NewAtlas(1, 64, 64), NewAtlas(4, 64, 64)
+		x, y, _ := color.Alloc(8, 8)
+		color.Put(x, y, 8, 8, make([]byte, 4*8*8), 4*8)
+		paint := func(last *Scene) *Scene {
+			s := &Scene{Width: 100, Height: 100, MaskAtlas: mask, ColorAtlas: color}
+			s.Glyphs = []Glyph{{X: 40, Y: 40, W: 8, H: 8, U: uint16(x), V: uint16(y), UW: 8, VH: 8, Color: Color{A: 255}, Subpixel: true}}
+			s.Ops = []Op{{Kind: OpFill, Rect: Rect{W: 10, H: 10}, Color: Color{R: 255, A: 255}}, {Kind: OpGlyphs, Start: 0, End: 1}}
+			if kept {
+				s.Frame = NewFrame()
+				if last != nil {
+					s.KeptFrom = last.Frame
+					s.Keep(0, 0, int32(len(s.Ops)))
+				}
+			}
+			return s
+		}
+		var d Differ
+		first := paint(nil)
+		d.Diff(first)
+		d.Remember(first)
+		// The glyph's pixels change in place, as a glyph drawn again
+		// into room another left.
+		pix := make([]byte, 4*8*8)
+		for i := range pix {
+			pix[i] = 255
+		}
+		color.Put(x, y, 8, 8, pix, 4*8)
+		damage, ok := d.Diff(paint(first))
+		if !ok {
+			t.Fatalf("kept %v: everything damaged", kept)
+		}
+		glyph := image.Rect(40, 40, 48, 48)
+		hit := false
+		for _, r := range damage {
+			hit = hit || r.Overlaps(glyph)
+		}
+		if !hit {
+			t.Errorf("kept %v: the subpixel glyph whose atlas changed is not damaged: %v", kept, damage)
+		}
+	}
+}
