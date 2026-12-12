@@ -157,6 +157,14 @@ type nodeExt struct {
 	// set one, which merge as the flush ends (queueLayer).
 	layers       []uint64
 	layersQueued bool
+	// Keep small flags together so a nodeExt fits the 768-byte
+	// allocation class on 64-bit systems.
+	// dir is the direction given to it (Element.Direction): 0 for that
+	// of its parent, 1 left to right, 2 right to left.
+	dir      uint8
+	follows  drawFollows // see tracks
+	drawnInk bool        // see drawInk
+	undimmed bool        // see ring
 
 	// run is what a run of a RichText holds besides its text (kindRun).
 	run *runExt
@@ -199,8 +207,7 @@ type nodeExt struct {
 	// follows says which of draw and drawOver are the app's (Draw,
 	// DrawOver), whose reads tracks follows, made as each first paints:
 	// a change paints the node again (paint.go, followed).
-	follows drawFollows
-	tracks  *drawTracks
+	tracks *drawTracks
 	// scroll is the offset of a scroll container, content the size of what
 	// it scrolls.
 	scrollX, scrollY   float32
@@ -251,9 +258,6 @@ type nodeExt struct {
 	scope *selScope
 	// key is the key of a row of a For.
 	key any
-	// dir is the direction given to it (Element.Direction): 0 for that
-	// of its parent, 1 left to right, 2 right to left.
-	dir uint8
 	// checked and the range of a slider, for assistive technology.
 	min, max, now float64
 	// desc describes the node to assistive technology, as its tooltip;
@@ -270,8 +274,7 @@ type nodeExt struct {
 	// drawInk is what its Draw and DrawOver functions painted last,
 	// relative to its corner, and drawnInk tells that they painted it
 	// (paint_ink.go).
-	drawInk  Rect
-	drawnInk bool
+	drawInk Rect
 	// virt lays out the children of a flagVirtual node.
 	virt virtualLayout
 	// What assistive technology reads of a row of a collection: its
@@ -363,8 +366,7 @@ type nodeExt struct {
 	// ring is how its focus ring shows (FocusRing, FocusRingOffset,
 	// FocusRingColor); undimmed keeps its opacity while it is disabled
 	// (DimDisabled(false)).
-	ring     *ringOpts
-	undimmed bool
+	ring *ringOpts
 	// theme is the theme it and what is inside it show in (Themed).
 	theme *Theme
 	// zmode says its children painted in z order last (zorder.go).
