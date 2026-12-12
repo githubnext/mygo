@@ -943,7 +943,7 @@ win := mygo.NewWindow(mygo.WindowOptions{URL: "https://news.example/",
 
 触发器接受 `url-filter`、`url-filter-is-case-sensitive`，`if-domain`、`unless-domain`、`if-top-url` 和 `unless-top-url` 中的一个，以及 `resource-type` 和 `load-type`（`first-party` 或 `third-party`）。动作是 `block`、`block-cookies`、`make-https`、带 `selector` 的 `css-display-none`，以及 `ignore-previous-rules`，后者撤销它之前的规则对一次加载所做的处理。正则表达式是 WebKit 的：不支持交替（`|`）、计数重复或 `\d` 这样的字符类，且仅限 ASCII。域名是小写的 punycode。引擎无法解析其选择器的规则会被跳过；任何其他错误都会让整个列表失败。
 
-`CompileContentRules` 对长列表要花一些时间，所以在主线程之外调用它。引擎把它编译的内容保存在该 id 下：相同的规则在之后的启动中立即加载，在该 id 下编译的其他规则会替换较早的规则。WebKit 限制一个列表的规则数（150,000 条，旧版本为 50,000 条），所以把长列表分成几个并一起应用；页面按顺序应用其列表，每个列表的 `ignore-previous-rules` 只撤销它自己的规则。`SetContentRules` 替换页面的列表，传入空时移除它们：从那时起的加载会经过它们，而页面在重新加载之前显示它已加载的内容。
+`CompileContentRules` 对长列表要花一些时间，所以在主线程之外调用它。在主线程构建原生 UI、布局或绘制帧时，同步调用会返回错误，而不会运行嵌套事件循环。请在 goroutine 中编译，完成后再将结果提交回主线程。引擎把它编译的内容保存在该 id 下：相同的规则在之后的启动中立即加载，在该 id 下编译的其他规则会替换较早的规则。WebKit 限制一个列表的规则数（150,000 条，旧版本为 50,000 条），所以把长列表分成几个并一起应用；页面按顺序应用其列表，每个列表的 `ignore-previous-rules` 只撤销它自己的规则。`SetContentRules` 替换页面的列表，传入空时移除它们：从那时起的加载会经过它们，而页面在重新加载之前显示它已加载的内容。
 
 macOS 和 Linux（WebKitGTK 2.24 或更新版本）用 WebKit 的内容拦截器应用规则。WebView2 没有，所以在 Windows 上 MyGo 会看到使用规则的页面的每个请求，并让被阻止的请求失败：被阻止的 `fetch` 会拒绝，`XMLHttpRequest` 会出错，如同在 WebKit 中；而被阻止的页面会显示 WebView2 对 403 响应的错误页。它会重定向 `make-https` 匹配的内容，并用每个文档采用的样式表隐藏元素。在那里：
 
