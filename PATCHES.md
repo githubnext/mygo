@@ -303,3 +303,4 @@ Rechecked without a conflict:
 | `4c83d8ce0` | Group small flags in `nodeExt` to recover the smaller allocation class. A million-item list jump saves about 5.5 KiB on darwin/arm64. |
 | `4ac92b989` | Metal publishes its pipeline handoff from `Prewarm` so the linker can drop it in applications that never prewarm. |
 | `3d2c3e4cd` | macOS reports AXValue as writable only for text fields and combo boxes with ActionSetValue. TestAccessValueSettable checks the AppKit callback on five elements. Release sizes unchanged. |
+| `97e29f0ed` | Linux hidden title bars retain the #730 auto-hide default. Calling `SetAutoHideMenuBar(false)` keeps the GTK menu above the content and native controls across menu changes and full screen. Rebuilds use current window menu items. `TestHiddenTitleMenuLinux` and `TestHiddenInsetLateMenuLinux` cover GTK layout, input and restoration. Linux arm64 release sizes unchanged. |
