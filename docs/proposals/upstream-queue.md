@@ -100,6 +100,14 @@ When a PR is opened, move its entry to "Opened" with its number. Remove it once 
 
   Our fork's version checks `atlasesMoved` alone (beta.8 has no `atlasesWritten`) and its test draws the label in a `Draw` (our `Draw` follows signals). Checked on upstream: `go vet` (macOS, Linux, Windows, wasm) and `go test ./ui`; counter-native and hello byte-identical.
 
+- `upstream-tester-texts-room` (on upstream/main `2101afddc`, 2026-12-12): **ui: keep the text systems Testers are told to keep.**
+
+  > `TestTestersReuseTextSystems` keeps every text system an ended Tester leaves (`keepIdleTesterTexts(t, 1<<20)`) and waits for the one its unreachable Tester leaves. But `leaveTesterText` drops any once `testerTextsRoom` (256) wait: when hundreds of earlier Testers end in the collection the test forces, theirs fill the room first, its own is dropped and collected, and the test waits its minute in vain. It failed so on a macOS runner; locally, under `-count=3`, the pool read 256 idle and the system gone. The room is now at least what the Testers are told to keep; by default (`GOMAXPROCS`) nothing changes.
+  >
+  > `TestTestersKeepTheTextSystemsTheyAreToldTo` fills the room as a Tester ends and fails at once without the change. Release sizes unchanged (Testers only).
+
+  Checked on upstream: `go vet ./ui`, the Tester text-system tests.
+
 ## Opened
 
 All on upstream/main `391364077` (Release 1.0.0-beta.11) when opened, on 2026-12-11. Their checks: build and vet on darwin, linux and windows, `mygo_noinspector`, wasm and iOS vet, `go test ./...`, the noinspector and race tests of `ui` and `internal/reactive`, and release sizes against upstream main (counter-native 9,643,682 B, hello 9,970,610 B). No GUI tests were run, and there was no NDK for Android vet. `cmd/mygo`'s `TestListBuildInputs` fails on upstream main too in a checkout under `/tmp` (a symlink), so it fails on every branch there. The benchmarks in the bodies were measured at `ed4c39b81`.
