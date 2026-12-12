@@ -215,7 +215,9 @@ func (s *Store[T]) Update(fn func(v *T)) {
 	}
 	Batch(func() {
 		fn(s.ptr())
-		if !s.diff() {
+		// Equal can ignore a change visible to a parent, another
+		// field or the key of a row. Let each compare for itself.
+		if !s.diff() && s.kind.eq == nil {
 			return
 		}
 		if s.moved != nil {
@@ -436,11 +438,18 @@ func (s *Store[T]) touched(from storeKid, lo, hi uintptr, deep bool) {
 			k.diff()
 		}
 	}
-	if s.flags&storeGone != 0 || !s.differs() {
+	if s.flags&storeGone != 0 {
+		return
+	}
+	// As in Update, the parent's comparison may still differ.
+	changed := s.differs()
+	if !changed && s.kind.eq == nil {
 		return
 	}
 	s.remember()
-	s.bump()
+	if changed {
+		s.bump()
+	}
 	if s.moved != nil {
 		s.moved()
 	}

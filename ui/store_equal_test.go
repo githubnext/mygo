@@ -129,3 +129,37 @@ func TestStoreRootEqualMethod(t *testing.T) {
 		t.Errorf("a func changed: %d runs, want 2", runs)
 	}
 }
+
+type countedItem struct{ ID, Count int }
+
+func (a countedItem) Equal(b countedItem) bool { return a.ID == b.ID }
+
+// A child's Equal only governs that child's readers. The parent and
+// another lens into the same bytes can still see a different value.
+func TestStoreEqualKeepsParentAndSiblingCurrent(t *testing.T) {
+	type model struct{ Item countedItem }
+	root := NewStore(model{})
+	var item *Store[countedItem]
+	var count *Store[int]
+	reads := 0
+	tt := NewTester(func() {
+		item = root.Field(func(m *model) *countedItem { return &m.Item })
+		count = item.Field(func(i *countedItem) *int { return &i.Count })
+		sibling := root.Field(func(m *model) *int { return &m.Item.Count })
+		Text(item.Select(func(i *countedItem) string { reads++; return fmt.Sprint(i.ID) }))
+		Text(root.Select(func(m *model) string { return fmt.Sprintf("total %d", m.Item.Count) }))
+		Text(sibling.Select(func(n *int) string { return fmt.Sprintf("count %d", *n) }))
+	}, 300, 200)
+	defer tt.Close()
+	for n := 1; n <= 2; n++ {
+		if n == 1 {
+			item.Set(countedItem{Count: n})
+		} else {
+			count.Set(n)
+		}
+		tt.Frame()
+		if reads != 1 || !tt.HasText(fmt.Sprintf("total %d", n)) || !tt.HasText(fmt.Sprintf("count %d", n)) {
+			t.Fatalf("count %d: texts %q, item read %d times", n, tt.Texts(), reads)
+		}
+	}
+}
