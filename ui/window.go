@@ -496,6 +496,12 @@ func (h *windowHost) event(ev platform.SurfaceEvent) bool {
 		defer func() { h.framing = false }()
 		h.size()
 		again, n := h.deferred, h.presents
+		if (h.unshown || again) && h.last != nil && e.atlasesMoved() {
+			// The frame left to show draws its glyphs from where they
+			// were before another window made room in the glyph atlases:
+			// painted again, it shows them (#1920).
+			e.markAll(dirtyPaint)
+		}
 		e.frame(at)
 		if (h.unshown || again && h.presents == n) && h.last != nil {
 			h.present(h.last)

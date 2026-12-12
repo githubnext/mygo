@@ -16,18 +16,26 @@ type heldSurface struct {
 	platform.Surface
 	occluded             bool
 	requested, presented int
+	// last holds the pixels presented last.
+	last []byte
 }
 
-func (s *heldSurface) Occluded() bool                             { return s.occluded }
-func (s *heldSurface) RequestFrame()                              { s.requested++ }
-func (s *heldSurface) Size() (float64, float64, float64)          { return 200, 100, 1 }
-func (s *heldSurface) Native() platform.SurfaceNative             { return platform.SurfaceNative{} }
-func (s *heldSurface) PresentPixels(pix []byte, stride, w, h int) { s.presented++ }
-func (s *heldSurface) UpdateAccessibility(*platform.AccessTree)   {}
-func (s *heldSurface) SetCursor(platform.Cursor)                  {}
-func (s *heldSurface) SetTextInput(platform.TextInputState)       {}
-func (s *heldSurface) RefreshRate() float64                       { return 60 }
-func (s *heldSurface) SetFrameRate(float64)                       {}
+func (s *heldSurface) Occluded() bool                    { return s.occluded }
+func (s *heldSurface) RequestFrame()                     { s.requested++ }
+func (s *heldSurface) Size() (float64, float64, float64) { return 200, 100, 1 }
+func (s *heldSurface) Native() platform.SurfaceNative    { return platform.SurfaceNative{} }
+func (s *heldSurface) PresentPixels(pix []byte, stride, w, h int) {
+	s.presented++
+	s.last = s.last[:0]
+	for y := range h {
+		s.last = append(s.last, pix[y*stride:][:4*w]...)
+	}
+}
+func (s *heldSurface) UpdateAccessibility(*platform.AccessTree) {}
+func (s *heldSurface) SetCursor(platform.Cursor)                {}
+func (s *heldSurface) SetTextInput(platform.TextInputState)     {}
+func (s *heldSurface) RefreshRate() float64                     { return 60 }
+func (s *heldSurface) SetFrameRate(float64)                     {}
 
 // heldHost is a window host on a heldSurface, whose view shows count,
 // with the times the window was ready to show.
@@ -383,5 +391,58 @@ func TestCaptureAfterAtlasMoved(t *testing.T) {
 	built = b.frames()
 	if b.capture(); b.frames() != built {
 		t.Errorf("a capture of what was captured laid out %d more", b.frames()-built)
+	}
+}
+
+// A frame built outside one the surface asked for (a capture), shown by
+// the next it asks for, after another window made room in the glyph
+// atlases they share (System.MakeRoom), shows the window's text: the
+// frame drew its glyphs from where they were before, which then held the
+// other window's (#1920).
+func TestFrameShownAfterAtlasMoved(t *testing.T) {
+	drawing := func(draw func(p *Painter, r Rect)) *heldHost {
+		return newHeldHost(t, false, func(o *heldHost) {
+			Box().Style(sty.Width(200), sty.Height(100), sty.Background(sty.RGB(255, 255, 255))).Draw(draw)
+		})
+	}
+	label := NewSignal("Hello, world")
+	b := drawing(func(p *Painter, r Rect) {
+		p.Text(ShapeText(label.Get(), sty.FontSize(20), 0), r.X+4, r.Y+10, sty.RGB(0, 0, 0))
+	})
+	b.frame()
+	// Built by a capture, which the next frame the surface asks for shows.
+	label.Set("Factorio Research")
+	_, _, want := b.capture()
+	if !b.unshown {
+		t.Fatal("the frame a capture built is not left to show")
+	}
+	// Another window drawing more glyphs than the atlases have room for,
+	// at new sizes each frame, as one zooming in and out.
+	size := NewSignal(float32(40))
+	a := drawing(func(p *Painter, r Rect) {
+		for s := size.Get(); s < size.Peek()+40; s += 4 {
+			for c := '!'; c <= '~'; c++ {
+				p.Text(ShapeText(string(c), sty.FontSize(s), 0), r.X, r.Y+40, sty.RGB(0, 0, 0))
+			}
+		}
+	})
+	moved := false
+	for range 20 {
+		a.frame()
+		if moved = b.e.atlasesMoved(); moved {
+			break
+		}
+		size.Set(size.Peek() + 40)
+	}
+	if !moved {
+		t.Skip("the other window never made room in the atlases")
+	}
+	presented := b.s.presented
+	b.frame()
+	if b.s.presented != presented+1 {
+		t.Fatalf("presented %d frames, want 1", b.s.presented-presented)
+	}
+	if !bytes.Equal(b.s.last, want) {
+		t.Error("the frame shown after the atlases moved is not what was captured")
 	}
 }
