@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"image"
+	"slices"
 	"testing"
 
 	"github.com/egoist/mygo"
@@ -220,5 +221,70 @@ func TestHiddenInsetLateMenuLinux(t *testing.T) {
 			ok = !l.Menu.Empty() && !l.Content.Empty() && l.Menu.Max.Y == l.Content.Min.Y
 		})
 		return ok
+	})
+}
+
+// A role shortcut runs once when native content leaves it to the menu.
+// Use Close for a synchronous, cancellable role even without a window
+// manager. Quit would stop the whole test process.
+func TestHiddenTitleRoleShortcutsLinux(t *testing.T) {
+	onX11(t)
+	defer mygo.App.SetMenu(mygo.App.Menu())
+	mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
+		{Label: "File", Submenu: []*mygo.MenuItem{{ID: "close", Role: mygo.RoleClose}}},
+		{Label: "View", Submenu: []*mygo.MenuItem{{Role: mygo.RoleToggleFullScreen}}},
+	}))
+	var presses, closes int
+	w := newWindow(t, mygo.WindowOptions{Width: 480, Height: 260, TitleBarStyle: mygo.TitleBarHidden,
+		Content: ui.View(func() {
+			ui.Box().Style(fill).Focusable().OnKey(func(k ui.KeyEvent) bool {
+				if k.Mods == ui.Ctrl && k.Key == ui.KeyW {
+					presses++
+					return presses == 1 // The content takes the first Ctrl+W.
+				}
+				return false
+			}).Children(func() { ui.Text("Shortcuts") }).Focus()
+		}),
+	})
+	w.SetAutoHideMenuBar(false)
+	w.OnClose(func(e *mygo.CloseEvent) { e.PreventDefault(); closes++ })
+	if !click(w, 100, 100) {
+		t.Fatal("XTEST click unavailable")
+	}
+	item := mygo.App.Menu().ItemByID("close")
+	for i, step := range []struct {
+		enabled    bool
+		wantCloses int
+	}{{true, 0}, {false, 0}, {true, 1}} {
+		item.SetEnabled(step.enabled)
+		if !pressKeys("Control_L", "w") {
+			t.Fatal("could not press Ctrl+W")
+		}
+		// pressKeys drains the input queue. Close runs synchronously.
+		var keys, requests int
+		mygo.RunOnMain(func() { keys, requests = presses, closes })
+		if keys != i+1 || requests != step.wantCloses {
+			t.Fatalf("Ctrl+W #%d (enabled=%v): %d presses, %d close requests, want %d", i+1, step.enabled, keys, requests, step.wantCloses)
+		}
+	}
+	t.Run("F11", func(t *testing.T) {
+		if !onMain(linux.TestXWindowManager) {
+			t.Skip("full screen requires an X window manager")
+		}
+		normal := w.Bounds()
+		screen := mygo.Screen.DisplayMatching(normal).Bounds
+		for _, full := range []bool{true, false} {
+			if !pressKeys("F11") {
+				t.Fatal("could not press F11")
+			}
+			want := normal
+			if full {
+				want = screen
+			}
+			wait.Until(t, "F11 toggles full screen", func() bool {
+				return w.IsFullScreen() == full && w.Bounds() == want &&
+					slices.Contains(x11Hints(w).States, "_NET_WM_STATE_FULLSCREEN") == full
+			})
+		}
 	})
 }

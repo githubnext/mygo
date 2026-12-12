@@ -1269,7 +1269,7 @@ func (s *surface) keyEvent(typ int32, event ptr) bool {
 }
 
 // key sends a key's press or release, not taken by an input method, and
-// reports whether the content took it.
+// reports whether it stops at the surface.
 func (s *surface) key(kind platform.SurfaceEventKind, keyval, keycode, state uint32, repeat bool) bool {
 	// A modifier key on its own: the state is the one before the
 	// event, so the key's own bit goes in or out, unless the same
@@ -1301,8 +1301,10 @@ func (s *surface) key(kind platform.SurfaceEventKind, keyval, keycode, state uin
 			return s.rawKey(kind, keycode, mods, repeat)
 		}
 	}
-	s.send(platform.SurfaceEvent{Kind: kind, Key: k, PhysicalKey: physical, Code: code, Mods: mods, Repeat: repeat})
-	return true
+	took := s.send(platform.SurfaceEvent{Kind: kind, Key: k, PhysicalKey: physical, Code: code, Mods: mods, Repeat: repeat})
+	// Let the window's bubble-phase controller run a role shortcut only
+	// when the content declined it. Other named keys stay on the surface.
+	return took || kind != platform.KeyPressed || s.w.roleShortcut(keyval, state) == 0
 }
 
 // rawKey sends a key shortcuts have no name for, whose keyval tells nothing

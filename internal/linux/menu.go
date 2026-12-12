@@ -581,14 +581,19 @@ func (w *window) installShortcuts(list []shortcut) {
 	}
 }
 
+// roleShortcut returns the menu action for a role shortcut, or zero.
+func (w *window) roleShortcut(keyval, state uint32) ptr {
+	if len(w.roleKeys) == 0 {
+		return 0
+	}
+	return w.roleKeys[[2]uint32{gdkKeyvalToLower(keyval), state & modifierMask}]
+}
+
 // roleKey runs the item with a role whose shortcut a key is, which a web
 // view under native UI left unhandled, and reports whether there was one.
 func (w *window) roleKey(keyval, state uint32) bool {
-	key, ok := w.roleKeys[[2]uint32{gdkKeyvalToLower(keyval), state & modifierMask}]
-	if !ok {
-		return false
-	}
-	return shortcutActivated(key)
+	key := w.roleShortcut(keyval, state)
+	return key != 0 && shortcutActivated(key)
 }
 
 var gdkKeyNames = map[string]string{
