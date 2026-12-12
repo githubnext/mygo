@@ -206,7 +206,22 @@ func (f *forStoreList[T, K]) follow(src *Store[[]T]) {
 		return list
 	}, func(list, _ []T) {
 		// Placed now: each row's index is set as it is kept or made.
+		stale := f.stale
 		f.stale = false
+		if f.pick != nil && f.samePicked(list, f.idx) {
+			// The keys stayed in order. Update the indices and items
+			// without placing the rows again.
+			for i, r := range f.order {
+				if !stale && r.index == f.idx[i] {
+					// A row's own write already diffed that row.
+					continue
+				}
+				r.index = f.idx[i]
+				r.item = list[r.index]
+				reactive.DiffAt(r.node, &list[r.index])
+			}
+			return
+		}
 		f.update(list)
 	}, nil)
 }
@@ -226,10 +241,13 @@ func (f *forStoreList[T, K]) Diff() bool {
 	if f.stale {
 		return true
 	}
-	list := f.src.Peek()
+	// Always pick in the watch: even when the keys stay the same,
+	// the filter may now read a different set of signals.
 	if f.pick != nil {
-		return f.diffPicked(list)
+		f.reshape()
+		return true
 	}
+	list := f.src.Peek()
 	if len(list) != len(f.order) {
 		f.reshape()
 		return true
@@ -289,39 +307,6 @@ func (f *forStoreList[T, K]) samePicked(list []T, idx []int) bool {
 	return true
 }
 
-// repick picks the items of list again, untracked, as an Update changed
-// them: when the keys picked stayed in their order, the rows take their
-// items' indices and it reports true; otherwise the rows are placed again.
-func (f *forStoreList[T, K]) repick(list []T) bool {
-	var idx []int
-	untracked(func() { idx = f.picked(list) })
-	if !f.samePicked(list, idx) {
-		f.reshape()
-		return false
-	}
-	f.idx = idx
-	for i, r := range f.order {
-		r.index = idx[i]
-	}
-	return true
-}
-
-// diffPicked is Diff over a Pick: the rows' stores diff their items
-// where they are in src now.
-func (f *forStoreList[T, K]) diffPicked(list []T) bool {
-	if !f.repick(list) {
-		return true
-	}
-	changed := false
-	for _, r := range f.order {
-		if reactive.DiffAt(r.node, &list[r.index]) {
-			r.item = list[r.index]
-			changed = true
-		}
-	}
-	return changed
-}
-
 // Span returns where the slice's elements are.
 func (f *forStoreList[T, K]) Span() (lo, hi uintptr) {
 	list := f.src.Peek()
@@ -376,7 +361,7 @@ func (f *forStoreList[T, K]) moved(r *forStoreRow[T, K]) {
 	}
 	if f.pick != nil && !f.stale {
 		// The item may have left the picked ones, or moved among them.
-		f.repick(f.src.Peek())
+		f.shape.Notify()
 	}
 }
 

@@ -115,3 +115,47 @@ func TestForStorePickOrders(t *testing.T) {
 		t.Errorf("texts %q, want [c a]", got)
 	}
 }
+
+// Changing an item can change what the filter reads without changing
+// the selected keys. The next signal write must use the new dependencies.
+func TestPickTracksConditionalReads(t *testing.T) {
+	for _, viaRow := range []bool{false, true} {
+		st := NewStore([]storeTodo{{ID: 1, Title: "task"}})
+		hide := NewSignal(false)
+		var row *Store[storeTodo]
+		picks, made := 0, 0
+		tt := NewTester(func() {
+			picked := Pick(st, func(items []storeTodo) []int {
+				picks++
+				if items[0].Done && hide.Get() {
+					return nil
+				}
+				return []int{0}
+			})
+			ForStore(picked, todoID, func(item *Store[storeTodo]) { made++; row = item; Text("task") })
+		}, 300, 200)
+		if viaRow {
+			row.Update(func(v *storeTodo) { v.Done = true })
+		} else {
+			st.Update(func(v *[]storeTodo) { (*v)[0].Done = true })
+		}
+		tt.Frame()
+		if picks != 2 || made != 1 || !tt.HasText("task") {
+			t.Fatalf("via row %v: %d picks, %d rows made, texts %q", viaRow, picks, made, tt.Texts())
+		}
+		hide.Set(true)
+		tt.Frame()
+		if tt.HasText("task") {
+			t.Fatalf("via row %v: task still visible", viaRow)
+		}
+		st.Update(func(v *[]storeTodo) { (*v)[0].Done = false })
+		tt.Frame()
+		before := picks
+		hide.Set(false)
+		tt.Frame()
+		if picks != before || !tt.HasText("task") {
+			t.Fatalf("via row %v: obsolete dependency, picks %d to %d, texts %q", viaRow, before, picks, tt.Texts())
+		}
+		tt.Close()
+	}
+}
