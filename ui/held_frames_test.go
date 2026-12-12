@@ -16,7 +16,7 @@ type heldSurface struct {
 	platform.Surface
 	occluded             bool
 	requested, presented int
-	// last holds the pixels presented last.
+	// last holds the pixels presented last, as RGBA.
 	last []byte
 }
 
@@ -27,8 +27,12 @@ func (s *heldSurface) Native() platform.SurfaceNative    { return platform.Surfa
 func (s *heldSurface) PresentPixels(pix []byte, stride, w, h int) {
 	s.presented++
 	s.last = s.last[:0]
+	// As RGBA, as captures give it.
 	for y := range h {
-		s.last = append(s.last, pix[y*stride:][:4*w]...)
+		for x := range w {
+			p := pix[y*stride+4*x:][:4]
+			s.last = append(s.last, p[2], p[1], p[0], p[3])
+		}
 	}
 }
 func (s *heldSurface) UpdateAccessibility(*platform.AccessTree) {}

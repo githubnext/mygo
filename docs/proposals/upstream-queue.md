@@ -78,6 +78,22 @@ When a PR is opened, move its entry to "Opened" with its number. Remove it once 
 
   Upstream lacks the fork's LabelledBy click logic, so the branch clicks at an element's middle there; its `Texts` leaves inputs out until #3411. Checked on upstream: build, `go vet ./ui`, `go test ./ui`.
 
+- `upstream-subpixel-glyph-damage` (on upstream/main `b2426a72c`, 2026-12-11; merges clean onto `23843e7bc`): **scene: damage subpixel glyphs where their atlas changed.**
+
+  > Subpixel glyphs (ClearType, LCD antialiasing) are drawn from the color atlas, as colored ones are, but the `Differ` looked for atlas changes under a glyph in the mask atlas unless it was `Colored` (`sameGlyphs`, `glyphsUntouched`). A subpixel glyph whose pixels changed in place in the color atlas was not damaged, so a partial frame kept its old pixels. Both now take the color atlas's changes for colored and subpixel glyphs, as the renderers and `scene.Own` already choose the atlas.
+  >
+  > `TestDamageOfSubpixelGlyphWhereItsAtlasChanged` fails without the change in both comparison modes (op for op, and by kept runs). Release sizes unchanged.
+
+  Checked on upstream: `go vet` (macOS, Linux, Windows, wasm) and `go test ./internal/scene`; counter-native and hello byte-identical.
+
+- `upstream-present-atlas-moved` (on upstream/main `b2426a72c`, 2026-12-11; merges clean onto `23843e7bc`): **ui: repaint a held frame after the atlases moved.**
+
+  > A frame built outside one the surface asked for (a capture, an automation Settle, a window fitting its content) is shown by the next frame the surface asks for, which presented it as built. When another window made room in the glyph atlases they share in between (`System.MakeRoom`), or drew in them, its glyphs pointed where others are now: text showed with wrong or missing glyphs. Captures already paint such a window again (#1920, #750); the frame the surface asks for now does too, under the same condition, before showing it.
+  >
+  > `TestFrameShownAfterAtlasMoved` (a capture builds the frame, another window fills the atlases, the next frame shows it) fails without the change. Release sizes unchanged.
+
+  Our fork's version checks `atlasesMoved` alone (beta.8 has no `atlasesWritten`) and its test draws the label in a `Draw` (our `Draw` follows signals). Checked on upstream: `go vet` (macOS, Linux, Windows, wasm) and `go test ./ui`; counter-native and hello byte-identical.
+
 ## Opened
 
 All on upstream/main `391364077` (Release 1.0.0-beta.11) when opened, on 2026-12-11. Their checks: build and vet on darwin, linux and windows, `mygo_noinspector`, wasm and iOS vet, `go test ./...`, the noinspector and race tests of `ui` and `internal/reactive`, and release sizes against upstream main (counter-native 9,643,682 B, hello 9,970,610 B). No GUI tests were run, and there was no NDK for Android vet. `cmd/mygo`'s `TestListBuildInputs` fails on upstream main too in a checkout under `/tmp` (a symlink), so it fails on every branch there. The benchmarks in the bodies were measured at `ed4c39b81`.
