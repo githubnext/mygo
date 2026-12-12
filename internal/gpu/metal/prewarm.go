@@ -29,6 +29,10 @@ var warm struct {
 	mu     sync.Mutex
 }
 
+// Only Prewarm links the code that hands pipelines to a window.
+// Publish it after initializing the channel and worker identity.
+var takePrewarmed atomic.Pointer[func(*Renderer, *formatState) bool]
+
 // Prewarm starts making the pipelines a window's frames of 8-bit color
 // draw with, on a goroutine. Call it as the program starts, before its
 // first window, and only in a program that shows windows.
@@ -37,6 +41,8 @@ func Prewarm() {
 		warm.done = make(chan struct{})
 		r := &Renderer{}
 		warm.making = r // before the goroutine: takeWarm reads it
+		take := (*Renderer).takeWarm
+		takePrewarmed.Store(&take)
 		go func() {
 			defer close(warm.done)
 			// Metal and the runtime load first: pool calls objc_autoreleasePoolPush, which load looks up.
@@ -100,7 +106,7 @@ func Prewarm() {
 // library Prewarm made, retained, waiting for them; false when there are
 // none to take (no Prewarm, another device or format, already taken).
 func (r *Renderer) takeWarm(f *formatState) bool {
-	if warm.done == nil || r == warm.making || r.source != "" || f.format != pixelFormatBGRA8Unorm {
+	if r == warm.making || r.source != "" || f.format != pixelFormatBGRA8Unorm {
 		return false
 	}
 	<-warm.done

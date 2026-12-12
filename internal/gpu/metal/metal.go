@@ -676,7 +676,7 @@ func (r *Renderer) initGPU() error {
 
 // makePipelines makes the pipelines of f's format, or none.
 func (r *Renderer) makePipelines(f *formatState) (err error) {
-	if r.takeWarm(f) {
+	if take := takePrewarmed.Load(); take != nil && (*take)(r, f) {
 		r.startPipelines(f)
 		return nil
 	}
