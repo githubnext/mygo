@@ -698,6 +698,9 @@ type SurfaceEvent struct {
 	// platform says so (macOS's NSEventPhaseBegan); elsewhere a pause
 	// between scrolls starts one.
 	ScrollBegan bool
+	// SplitScroll means the two axes arrive in separate events.
+	// A single delta cannot tell the direction of the gesture.
+	SplitScroll bool
 	// Scale is PointerZoom's, and Rotation the radians clockwise two fingers
 	// turned since the last, on touch screens.
 	Scale, Rotation float64

@@ -425,7 +425,7 @@ func (e *engine) event(ev platform.SurfaceEvent) bool {
 		e.setMods(Modifiers(ev.Mods))
 		// Locked to the axis its touchpad gesture started on, before any
 		// handler sees it (scrollLock).
-		dx, dy := e.lock.scroll(e.clock(), float32(ev.DX), float32(ev.DY), ev.Precise, ev.Momentum, ev.ScrollBegan)
+		dx, dy := e.lock.scroll(e.clock(), float32(ev.DX), float32(ev.DY), ev.Precise && !ev.SplitScroll, ev.Momentum, ev.ScrollBegan)
 		if dx == 0 && dy == 0 && (ev.DX != 0 || ev.DY != 0) {
 			return false
 		}

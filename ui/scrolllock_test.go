@@ -84,3 +84,26 @@ func TestScrollLocksToTheAxisAGestureStartsOn(t *testing.T) {
 		t.Fatal("Shift and the wheel didn't scroll sideways")
 	}
 }
+
+// Windows delivers horizontal and vertical wheel messages separately.
+// Either may arrive first even for a diagonal gesture.
+func TestSplitScrollPreservesBothAxes(t *testing.T) {
+	for _, horizontalFirst := range []bool{false, true} {
+		s := NewScrollState()
+		tt := scrollLockTester(s)
+		for i := range 20 {
+			ev := platform.SurfaceEvent{Kind: platform.PointerScroll, X: 100, Y: 100, Precise: true, SplitScroll: true}
+			if (i%2 == 0) == horizontalFirst {
+				ev.DX = 6
+			} else {
+				ev.DY = 6
+			}
+			tt.send(ev)
+			tt.Advance(16 * time.Millisecond)
+		}
+		if s.X() != 60 || s.Y() != 60 {
+			t.Errorf("horizontal first %v: got (%v, %v), want (60, 60)", horizontalFirst, s.X(), s.Y())
+		}
+		tt.Close()
+	}
+}

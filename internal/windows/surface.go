@@ -1027,7 +1027,7 @@ func (s *surface) message(hwnd uintptr, m uint32, wp, lp uintptr) (uintptr, bool
 		// browsers scroll about 100 pixels a notch at the default 3;
 		// the terminal plugin scrolls a row a line (wheelRows).
 		dist := float64(delta) / 120 * float64(wheelLines()) * 33
-		ev := platform.SurfaceEvent{Kind: platform.PointerScroll, X: s.toDIP(pt.X), Y: s.toDIP(pt.Y), Mods: mods(), Precise: precise}
+		ev := platform.SurfaceEvent{Kind: platform.PointerScroll, X: s.toDIP(pt.X), Y: s.toDIP(pt.Y), Mods: mods(), Precise: precise, SplitScroll: true}
 		if m == wmMouseWheel {
 			ev.DY = -dist
 		} else {

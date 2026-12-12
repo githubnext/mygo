@@ -17,11 +17,7 @@ import (
 // as containers are.
 type scrollLock struct {
 	axis scrollAxis
-	// at is when the last touchpad scroll came; held is what a gesture
-	// moved before its direction was clear, given once it is.
-	at    time.Time
-	heldX float32
-	heldY float32
+	at   time.Time // the last touchpad scroll
 }
 
 type scrollAxis uint8
@@ -44,8 +40,8 @@ const (
 
 // scroll returns what of a scroll of dx, dy at now moves, locked to its
 // gesture's axis.
-func (l *scrollLock) scroll(now time.Time, dx, dy float32, precise, momentum, began bool) (float32, float32) {
-	if !precise {
+func (l *scrollLock) scroll(now time.Time, dx, dy float32, lockable, momentum, began bool) (float32, float32) {
+	if !lockable {
 		*l = scrollLock{}
 		return dx, dy
 	}
