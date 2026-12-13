@@ -589,6 +589,45 @@ func unhandledKey(clip, ev id) bool {
 	return true
 }
 
+// correctionPresses is the monitor of the app's events that takes down the
+// autocorrection indicator of a web view (the bubble under a word WebKit
+// would correct as it is typed) before a press reaches the window: while it
+// shows, AppKit spends the window's next press on it, and the page under the
+// pointer never gets the press. In another web view the press still makes that
+// view the first responder, with nothing focused in its page, so what is
+// typed next goes nowhere (Hive's #578). Taking it down first, as typing on
+// would, accepts its correction, as clicking away from an NSTextView does.
+// A press on the bubble itself, in its own panel, is the bubble's. It is made
+// once, with the first web view.
+var correctionPresses id
+
+func (b *Backend) watchCorrectionPresses() {
+	if correctionPresses != 0 {
+		return
+	}
+	const mask = 1<<1 | 1<<3 | 1<<25 // NSEventMaskLeftMouseDown, RightMouseDown, OtherMouseDown
+	blk := newBlock(func(_ objc.Block, ev id) id {
+		dismissCorrection(send(ev, "window"))
+		return ev
+	})
+	correctionPresses = retain(send(class("NSEvent"), "addLocalMonitorForEventsMatchingMask:handler:", mask, uintptr(blk)))
+}
+
+// dismissCorrection takes down the autocorrection indicator of the web view
+// that has the keyboard of the window win, and reports whether there was
+// such a web view. Without a spell checker there is no indicator.
+func dismissCorrection(win id) bool {
+	if win == 0 || !sendBool(class("NSSpellChecker"), "sharedSpellCheckerExists") {
+		return false
+	}
+	r := send(win, "firstResponder")
+	if r == 0 || !sendBool(r, "isKindOfClass:", uintptr(class("NSView"))) || webViewOf(r) == nil {
+		return false
+	}
+	send(send(class("NSSpellChecker"), "sharedSpellChecker"), "dismissCorrectionIndicatorForView:", uintptr(r))
+	return true
+}
+
 // unhandledCommand gives the content the key k of a command the page of
 // the web view in the clip view clip left, and reports whether it did.
 func unhandledCommand(clip id, k platform.Key) bool {

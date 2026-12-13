@@ -544,6 +544,7 @@ func (w *window) PlaceFlyout(f platform.Flyout, size platform.Size) {
 }
 
 func (w *window) createWebView(content NSRect) {
+	w.b.watchCorrectionPresses()
 	o := w.opts
 	var cfg id
 	if o.Native != 0 {
