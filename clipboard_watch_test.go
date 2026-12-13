@@ -93,10 +93,13 @@ func TestClipboardChangesCanReadAndWriteWithoutReentry(t *testing.T) {
 			loop.drain() // a nested native modal loop must not reenter fn
 		}
 	})
-	// In one call: the callback's nested loop runs what is posted meanwhile.
 	onMain(func() {
 		Clipboard.WriteText("first")
 		loop.drain()
+		if calls != 1 {
+			t.Errorf("want one change in the first dispatch, got %d", calls)
+		}
+		loop.drain() // the first callback scheduled the second change as it returned
 		if calls != 2 {
 			t.Errorf("want two settled changes, got %d", calls)
 		}

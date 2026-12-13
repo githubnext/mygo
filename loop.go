@@ -31,14 +31,19 @@ func (l *mainLoop) post(fn func()) bool {
 	return true
 }
 
-// drain runs queued functions, one at a time, until the queue is empty.
+// drain gives native events a turn even if callbacks keep posting more.
+// Limit a dispatch to the number waiting on entry, capped at 64 so even
+// a large backlog of cheap callbacks yields without checking a clock.
+//
 // Main thread only. A function running a loop of its own, as a context
 // menu, a modal dialog or await does, runs those queued behind it, which
 // it may be waiting for: the backend is signaled again while some wait.
 func (l *mainLoop) drain() {
-	for {
+	for left := 64; left > 0; left-- {
 		l.mu.Lock()
-		if len(l.queue) == 0 {
+		// A nested dispatch may have taken some or all of the queue.
+		left = min(left, len(l.queue))
+		if left == 0 {
 			l.mu.Unlock()
 			return
 		}
