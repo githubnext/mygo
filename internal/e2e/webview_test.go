@@ -248,12 +248,16 @@ func TestContentWindowWebViewEditMenu(t *testing.T) {
 	defer mygo.Clipboard.WriteText(clipboard)
 	v.Page().LoadHTML(`<body style="margin:0;height:100vh;background:#f00">
 <div id=e contenteditable style="height:100px">hello</div><script>window.ready = true</script></body>`, "")
-	waitForPage(t, v.Page(), "window.ready")
+	// The page can run its script before the first frame places the web
+	// view. On macOS, Focus then queues the request until placement,
+	// while Select All goes to the current first responder immediately.
+	waitForPage(t, v.Page(), "window.ready && innerWidth > 0 && innerHeight > 0")
 	w.Focus()
 	v.Focus()
 	if _, err := v.Page().Eval("document.getElementById('e').focus()"); err != nil {
 		t.Fatal(err)
 	}
+	waitForPage(t, v.Page(), "document.hasFocus() && document.activeElement.id === 'e'")
 	text := func() string {
 		s, _ := mygo.EvalAs[string](v.Page(), "document.getElementById('e').textContent")
 		return s
