@@ -144,6 +144,7 @@ type virtual[T any, K comparable] struct {
 	// The place: the anchor row, of anchorKey when keyed, and how far its
 	// top is above the view's.
 	anchor    int
+	anchorN   int // row count at the last sync, before any pending changes
 	off       float64
 	anchorKey K
 	keyed     bool
@@ -385,6 +386,15 @@ func (v *virtual[T, K]) setRowPlace(i int, off float64) {
 	v.e.mark(v.id, dirtyWindow|dirtyPaint|dirtyAccess)
 }
 
+// rememberAnchor records the item at the current index while the items
+// and the anchor agree. A scroll can do this before the next layout.
+func (v *virtual[T, K]) rememberAnchor() {
+	v.keyed = v.anchor < v.n
+	if v.keyed {
+		v.anchorKey = v.keyOf(v.at(v.anchor))
+	}
+}
+
 // scrollBy moves the view by dy, as far as the content goes as known.
 func (v *virtual[T, K]) scrollBy(dy float64) bool {
 	if dy > 0 && v.following && v.lagFrom > 0 {
@@ -437,7 +447,10 @@ func (v *virtual[T, K]) scrollBy(dy float64) bool {
 		// Up past the anchor, v.off is left below 0: the rows placed
 		// next measure the rows above as they come to them, which may be
 		// far from their estimate.
-		v.keyed = false
+	}
+	if !v.stale {
+		// Another change can arrive after an early sync and before layout.
+		v.rememberAnchor()
 	}
 	v.userMoved = true
 	v.e.mark(v.id, dirtyWindow|dirtyPaint|dirtyAccess)
@@ -910,12 +923,17 @@ func (v *virtual[T, K]) sync() {
 		v.shownH = live
 	}
 	if v.keyed && !v.keepOffset && v.n > 0 {
-		// Near where it was: rows came or went above, as older messages
-		// load. Sorted far away, the view stays where it was.
-		if i, ok := v.find(v.anchorKey, v.anchor, false); ok {
+		// When rows came or went at the start, the anchor is the same
+		// distance from the end. Verify the key there before looking near
+		// the old index. Sorted far away, the view stays where it was.
+		i := v.anchor + (v.n - v.anchorN)
+		if i != v.anchor && i >= 0 && i < v.n && v.keyOf(v.at(i)) == v.anchorKey {
+			v.anchor = i
+		} else if i, ok := v.find(v.anchorKey, v.anchor, false); ok {
 			v.anchor = i
 		}
 	}
+	v.anchorN = v.n
 	if v.land != nil {
 		// A ScrollTo on its way lands on its item, wherever it went.
 		if i, ok := v.find(v.landKey, v.landRow, true); ok {
@@ -1226,9 +1244,7 @@ func (v *virtual[T, K]) layout(full bool) {
 		}
 		next = id
 	}
-	if v.n > 0 {
-		v.anchorKey, v.keyed = v.keyOf(v.at(v.anchor)), true
-	}
+	v.rememberAnchor()
 	if v.hold != nil {
 		v.noteHeld(t)
 	}

@@ -582,3 +582,126 @@ func TestListEndReachedNotByResizing(t *testing.T) {
 		t.Errorf("five rows: called with %v", short)
 	}
 }
+
+// Loading older rows leaves the same item partially visible at the same
+// window coordinate, even beyond the distance we search for a moved row.
+func TestListLargePrepend(t *testing.T) {
+	const loaded, start = 3000, 1500
+	for _, tc := range []struct {
+		name           string
+		add, remaining int
+		fixed          bool
+		wheel          float32
+	}{
+		{"measured", 1024, 0, false, 0},
+		{"fixed", 1024, 0, true, 0},
+		{"resume", 5000, 0, false, 0},
+		{"fixedResume", 5000, 0, true, 0},
+		{"twoUpdates", 5000, 5000 - 1024, false, 0},
+		{"wheelBetweenUpdates", 5000, 5000 - 1024, true, 42.5},
+		{"wheelBeforeLayout", 1024, 0, false, 3.5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ids := ints(loaded + tc.add)
+			items := NewSignalFunc(ids[tc.add:], nil)
+			var l *ListElement[int, int]
+			tt := NewTester(func() {
+				l = List(items, self, laBoxRow(laVaried)).Style(laFlat).RowStyle(laFlat).FollowEnd()
+				if tc.fixed {
+					l.RowHeight(40)
+				}
+			}, 300, 200)
+			l.ScrollTo(start, style.Start)
+			tt.Frame()
+			p := Point{50, 50}
+			tt.Scroll(p, 0, 11.25)
+			key, y := tc.add+start, float32(-11.25)
+			check := func(phase string, index int) {
+				t.Helper()
+				first, _ := l.Visible()
+				row := l.v.rows[key]
+				if first != index || row == nil || row.i != first {
+					t.Fatalf("%s: first %d key %d, want %d key %d", phase, first, items.Peek()[first], index, key)
+				}
+				if got := row.element().Bounds().Y; got != y || l.AtEnd() {
+					t.Fatalf("%s: key %d at %v, want %v away from end", phase, key, got, y)
+				}
+			}
+			check("before", start)
+			items.Set(ids[tc.remaining:])
+			Flush()
+			l.v.contentSize() // measurement can update the height cache before layout
+			if tc.wheel != 0 {
+				tt.scrollAt(p, 0, tc.wheel, true)
+				y -= tc.wheel
+				if tc.fixed { // the wheel crossed one row and forced an early sync
+					key++
+					y += 40
+				}
+			}
+			if tc.remaining != 0 {
+				items.Set(ids)
+			}
+			tt.Frame()
+			check("prepend", key)
+			settle(tt)
+			check("settled", key)
+			items.Set(ids[tc.add:])
+			tt.Frame()
+			check("prefix removed", key-tc.add)
+		})
+	}
+}
+
+// The count change alone never moves the view. Nearby moves still follow
+// the key, distant sorts and missing keys leave the index alone.
+func TestListPrependLookup(t *testing.T) {
+	const n, start, add = 1_000_000, 500_000, 5000
+	ids := ints(n + add)
+	items := NewSignalFunc(ids[:n], nil)
+	keep := NewSignal(false)
+	reads := 0
+	var l *ListElement[int, int]
+	tt := NewTester(func() {
+		l = List(items, func(id int) int {
+			reads++
+			return id
+		}, textRow).RowHeight(40).Style(laFlat).RowStyle(laFlat).KeepOffset(keep).FollowEnd()
+	}, 300, 200)
+	l.ScrollTo(start, style.Start)
+	tt.Frame()
+	tt.Scroll(Point{50, 50}, 0, 11.25)
+	update := func(name string, rows []int, want, limit int) {
+		t.Helper()
+		reads = 0
+		items.Set(rows)
+		tt.Frame()
+		first, _ := l.Visible()
+		box, ok := rowBox(l, first)
+		t.Logf("%s: %d key reads", name, reads)
+		if !ok || first != want || box.Y != -11.25 || reads > limit {
+			t.Fatalf("%s: row %d at %v, want %d at -11.25 with at most %d key reads", name, first, box.Y, want, limit)
+		}
+	}
+	update("append", ids, start, 100)
+	ids[start], ids[start+10] = ids[start+10], ids[start]
+	update("near move", ids, start+10, 100)
+	ids[start+10], ids[n-1] = ids[n-1], ids[start+10]
+	update("far move", ids, start+10, 2100)
+	ids[start+10] = -1
+	update("removed", ids[add:], start+10, 2100)
+	update("prepend", ids, start+10+add, 100)
+	update("remove prefix", ids[add:], start+10, 100)
+	keep.Set(true)
+	update("keep offset", ids, start+10, 100)
+	keep.Set(false)
+	l.ScrollToEnd()
+	tt.Frame()
+	items.Set(ids[add:])
+	tt.Frame()
+	items.Set(ids)
+	tt.Frame()
+	if r, ok := rowBox(l, len(ids)-1); !ok || !l.AtEnd() || r.Y+r.H != 200 {
+		t.Fatalf("following: last row %v, at end %v", r, l.AtEnd())
+	}
+}
