@@ -584,7 +584,7 @@ type Terminal struct {
 	held      bool
 	heldSince time.Time
 
-	draw     atomic.Pointer[func()] // asks for a frame of the view
+	draw     atomic.Pointer[viewMount] // the one view accepting redraws
 	done     chan struct{}
 	doneOnce sync.Once
 	code     atomic.Int64
@@ -1390,8 +1390,8 @@ func (t *Terminal) renderHold(held bool) {
 
 // redraw asks the view for a frame.
 func (t *Terminal) redraw() {
-	if f := t.draw.Load(); f != nil {
-		(*f)()
+	if m := t.draw.Load(); m != nil {
+		m.invalidate()
 	}
 }
 

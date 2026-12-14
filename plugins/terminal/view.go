@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 	"unicode/utf8"
@@ -49,15 +50,16 @@ import (
 func View(t *Terminal) ui.Element {
 	c := ui.Current()
 	v := t.viewOf(c)
-	// What this view asks frames with. A view made again, as its place in
-	// the layout changes, takes the same state (viewOf) before the old one
-	// is cleaned up: the old one's cleanup must not stop the new one.
-	draw := t.draw.Load()
+	m := v.viewMount
 	// A terminal's grid is left to right in a right-to-left interface too:
 	// the view places its cells itself.
 	root := ui.Box().BaseStyle(style.Overflow(style.Clip)).Label("Terminal")
 	v.root = root
-	root.Draw(v.paintRoot)
+	root.Draw(func(p *ui.Painter, r ui.Rect) {
+		if v.viewMount == m {
+			v.paintRoot(p, r)
+		}
+	})
 	root.TextClient(v)
 	root.OnKey(v.keyDown)
 	root.OnFocus(v.focus)
@@ -79,16 +81,18 @@ func View(t *Terminal) ui.Element {
 		ui.For(v.rowList, func(y int) int { return y }, func(y int) {
 			el := ui.Box().BaseStyle(cover).Draw(func(p *ui.Painter, r ui.Rect) { v.drawRow(p, y, r) })
 			v.setRow(y, el)
-			ui.OnCleanup(func() { v.setRow(y, ui.Element{}) })
+			ui.OnCleanup(func() {
+				if v.viewMount == m {
+					v.setRow(y, ui.Element{})
+				}
+			})
 		})
 		v.overlay = ui.Box().BaseStyle(cover).Draw(v.drawOverlay)
 		ui.Dynamic(v.prompt)
 	})
 	ui.OnCleanup(func() {
-		if v.root == root {
+		if m.detach() {
 			v.resetPointer()
-		}
-		if t.draw.CompareAndSwap(draw, nil) {
 			v.stopTimers()
 		}
 	})
@@ -188,21 +192,23 @@ func cursorOf(shape int) style.CursorShape {
 func (t *Terminal) viewOf(c *ui.Context) *view {
 	v := t.v
 	if v == nil {
-		v = &view{t: t}
+		v = &view{}
 		v.shaped.init(4096)
 		t.v = v
+	} else {
+		// The new view can be made before the old one's cleanup.
+		v.viewMount.detach()
 	}
 	v.stopTimers()
 	v.resetPointer()
-	v.c = c
+	v.viewMount = &viewMount{t: t, c: c}
 	v.rows0 = ui.NewSignal(0)
 	v.rowEls = v.rowEls[:0]
 	v.prompting = ui.NewSignal[*clipboardRequest](nil)
 	v.blinkStart = c.Now()
 	v.box, v.pscale = ui.Rect{}, 0
 	v.lines = v.lines[:0]
-	draw := v.invalidate
-	t.draw.Store(&draw)
+	t.draw.Store(v.viewMount)
 	return v
 }
 
@@ -227,17 +233,13 @@ func (v *view) setRow(y int, el ui.Element) {
 // view is what the view of a terminal keeps: its elements, and what its
 // rows paint. Main thread only.
 type view struct {
-	t *Terminal
-	c *ui.Context
+	*viewMount
 	// root is the view's element, rowEls the elements of its rows, which
 	// rows0 counts, and overlay the element painting over them.
 	root, overlay ui.Element
 	rowEls        []ui.Element
 	rows0         *ui.Signal[int]
 	indices       []int
-	// queued tells that a refresh is posted (invalidate), from any
-	// goroutine.
-	queued atomic.Bool
 	// box and pscale are the view's box and the display's scale as last
 	// painted, dark whether the window's theme was dark then.
 	box    ui.Rect
@@ -397,14 +399,42 @@ func (v *view) now() time.Time {
 	return v.c.Now()
 }
 
-// invalidate has the view refresh before its next frame, from any
-// goroutine: what the program wrote, a key or the pointer changed the
-// terminal.
-func (v *view) invalidate() {
-	if v.c == nil || !v.queued.CompareAndSwap(false, true) {
+// A reader may keep a draw across a remount. Give it a fixed context and
+// its own pending post: a window that closes may never run that post.
+// Only the main thread follows t.v to the reusable view and its caches.
+type viewMount struct {
+	t      *Terminal
+	c      *ui.Context
+	queued atomic.Bool
+	mu     sync.Mutex // pairs the active check and Post with detach
+}
+
+// invalidate asks for one refresh from any goroutine. Post only enqueues
+// work. Never hold mu while refreshing or calling application code.
+func (m *viewMount) invalidate() {
+	if m.queued.Load() {
 		return
 	}
-	v.c.Post(v.refresh)
+	m.mu.Lock()
+	if m.t.draw.Load() == m && !m.queued.Swap(true) {
+		m.c.Post(m.run)
+	}
+	m.mu.Unlock()
+}
+
+func (m *viewMount) run() {
+	if m.t.draw.Load() == m {
+		m.queued.Store(false)
+		m.t.v.refresh()
+	}
+}
+
+// detach retires this mount only. Once it returns even a reader that
+// loaded m before cleanup cannot post to this context.
+func (m *viewMount) detach() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.t.draw.CompareAndSwap(m, nil)
 }
 
 // resetPointer drops pointer and hover state tied to a single mounted view,
@@ -511,7 +541,6 @@ func (v *view) grid(r ui.Rect) (ox, oy, cw, ch, base float32) {
 // traffic; it reads the rows that changed and has their elements paint
 // again.
 func (v *view) refresh() {
-	v.queued.Store(false)
 	t := v.t
 	if v.c == nil || !v.root.Valid() {
 		return
@@ -645,13 +674,16 @@ func (v *view) update(now time.Time, all bool) {
 	if !t.held {
 		v.heldAt = time.Time{}
 		v.cancel(&v.holdTimer)
-	} else if v.heldAt.IsZero() {
+	} else if v.heldAt.IsZero() || now.Before(v.heldAt) {
 		v.heldAt = now
 		v.after(&v.holdTimer, time.Second)
 	} else if now.Sub(v.heldAt) >= time.Second {
 		t.term.SetMode(vt.ModeSyncOutput, false)
 		t.held = false
 		v.heldAt = time.Time{}
+	} else if v.holdTimer == nil {
+		// Remounting cancelled the old window's timer during the hold.
+		v.after(&v.holdTimer, time.Second-now.Sub(v.heldAt))
 	}
 	held := t.held
 	if !held {
