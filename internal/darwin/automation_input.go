@@ -151,12 +151,12 @@ func (w *window) automationScroll(hit id, at NSPoint, ev platform.SurfaceEvent) 
 	wheelField(cg, 91, number) // kCGMouseEventWindowUnderMousePointer
 	wheelField(cg, 92, number) // kCGMouseEventWindowUnderMousePointerThatCanHandleThisEvent
 	wheelFlags(cg, uint64(ev.Mods)<<17)
-	// Convert window points to Core Graphics' top-left screen coordinates.
-	loadAccess()
-	screen := msgPointToPoint(w.win, sel("convertPointToScreen:"), at)
-	screens := send(class("NSScreen"), "screens")
-	height := msgRect(send(screens, "objectAtIndex:", 0), sel("frame")).Size.Height
-	wheelLocation(cg, NSPoint{screen.X, height - screen.Y})
+	// eventWithCGEvent: leaves this wheel windowless. The fields above
+	// describe the window under the pointer but don't bind the NSEvent
+	// to it. WebKit reads locationInWindow directly on scrollWheel:.
+	// Encode the same window point as the click, undoing only AppKit's
+	// flip of the Quartz Y axis. A screen conversion adds the window origin.
+	wheelLocation(cg, NSPoint{at.X, primaryScreenHeight() - at.Y})
 	e := send(class("NSEvent"), "eventWithCGEvent:", cg)
 	if e == 0 {
 		return fmt.Errorf("web preview input: could not translate wheel event")
