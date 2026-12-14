@@ -4,8 +4,9 @@ anchor: func scrollBy
 created: 2026-12-12T18:34:23Z
 norm: '1'
 sig: aa9c136b154e7a8b
-body_hash: 94807bf355f41302
-raw_hash: 97d6577e9cd8c97b
+body_hash: 2eebce5c51caf498
+raw_hash: 816afd9245e5876b
+vouched: 2026-12-14T22:55:02Z
 lines: 389-445
 ---
 
