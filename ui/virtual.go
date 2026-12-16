@@ -59,9 +59,10 @@ type vrow[T any, K comparable] struct {
 	i    int
 	// of is how many rows there were as the row was placed (placed):
 	// assistive technology reads it with its index.
-	of    int
-	node  nodeID
-	owner *reactive.Owner
+	of        int
+	node      nodeID
+	widthHook bool // an OnWidth inside can change the row's measured height
+	owner     *reactive.Owner
 	// idx is the row's index for those reading it, made as one does.
 	idx *reactive.Signal[int]
 	// pass is the layout that last placed it, made the generation of the
@@ -684,28 +685,38 @@ func (v *virtual[T, K]) make(i int, k K, it T) *vrow[T, K] {
 	x.owner = r.owner
 	x.key = k
 	x.role = v.role
+	v.rows[k] = r // OnWidth can find the row as it mounts.
 	r.owner.Run(func() { v.c.in(id, 0, func() { v.mount(r) }) })
 	if v.placed != nil {
 		v.placed(r)
 	}
 	e.mark(id, e.n(id).dirty)
-	v.rows[k] = r
 	return r
 }
 
-// isRow reports whether c is one of the rows the list made, rather than
-// a child given it besides.
-func (v *virtual[T, K]) isRow(c nodeID) bool {
+// childRow finds the row of a direct child, nil for the children given
+// to the list besides its rows.
+func (v *virtual[T, K]) childRow(c nodeID) *vrow[T, K] {
 	x := v.e.ext[c]
 	if x == nil {
-		return false
+		return nil
 	}
 	k, ok := x.key.(K)
-	if !ok {
-		return false
+	if !ok && x.key != nil {
+		return nil
 	}
-	r := v.rows[k]
-	return r != nil && r.node == c
+	if r := v.rows[k]; r != nil && r.node == c {
+		return r
+	}
+	return nil
+}
+
+func (v *virtual[T, K]) isRow(c nodeID) bool { return v.childRow(c) != nil }
+
+func (v *virtual[T, K]) noteRowWidthHook(c nodeID) {
+	if r := v.childRow(c); r != nil {
+		r.widthHook = true
+	}
 }
 
 // empty reports whether the list has no rows to show.
@@ -735,6 +746,19 @@ func (v *virtual[T, K]) drop(r *vrow[T, K]) {
 // as the row collapses (s.Collapse).
 func (v *virtual[T, K]) size(r *vrow[T, K]) float32 {
 	h := v.full(r)
+	if v.fixed == 0 && r.widthHook {
+		// OnWidth runs during arrangement. Give it the row's width
+		// before using the height for the anchor or the next row. A
+		// change inside the row invalidates its measurement, but does
+		// not schedule another window while we are placing rows.
+		e, w := v.e, v.rowWidth()
+		if n := e.n(r.node); !n.laid || n.w != w || layoutDirty(n) {
+			e.arrange(r.node, w, h)
+			if layoutDirty(e.n(r.node)) {
+				h = v.full(r)
+			}
+		}
+	}
 	if f := v.e.collapsed(r.node); f < 1 {
 		h *= f
 	}

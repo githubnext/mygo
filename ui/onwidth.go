@@ -108,6 +108,18 @@ func (el Element) sizeHook(both bool, fn func(Size), name string) Element {
 		return el
 	}
 	e := el.c.e
+	if !both {
+		// Only OnWidth lets its content determine its height. Remember
+		// that on the row, even for hooks added later by a Dynamic.
+		for child, p := id, e.n(id).parent; p != 0; child, p = p, e.n(p).parent {
+			if e.n(p).flags&flagVirtual != 0 {
+				if v, ok := e.ext[p].virt.(interface{ noteRowWidthHook(nodeID) }); ok {
+					v.noteRowWidthHook(child)
+				}
+				break
+			}
+		}
+	}
 	x := e.x(id)
 	switch w := x.widget.(type) {
 	case nil:

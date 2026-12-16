@@ -324,3 +324,129 @@ func TestPanesShareARowWithoutAWidth(t *testing.T) {
 		}
 	}
 }
+
+// The height of a measured row includes what OnWidth builds during
+// arrangement. Check the next row too: on a narrower resize the content
+// can fit while the list still leaves room for the old height.
+func TestOnWidthInMeasuredListRow(t *testing.T) {
+	for _, mode := range []string{"list", "follow"} {
+		t.Run(mode, func(t *testing.T) {
+			var list *ListElement[int, int]
+			items := NewSignalFunc(ints(2), nil)
+			tt := NewTester(func() {
+				list = List(items, self, func(i int, _ ListRow) {
+					if i == 1 {
+						Box().Style(sty.Height(24))
+						return
+					}
+					width := NewSignal[float32](0)
+					Column().Style(sty.Padding(5, 15), sty.Align(sty.Center)).Children(func() {
+						Column().Style(sty.Width(sty.Fill), sty.MaxWidth(640)).Children(func() {
+							Box().Style(sty.Height(20))
+							Column().Style(sty.Padding(3, 0)).OnWidth(width.Set).Children(func() {
+								Dynamic(func() {
+									if w := width.Get(); w > 0 {
+										Column().Key("sheet").Style(sty.Padding(10), sty.Overflow(sty.Clip)).Children(func() {
+											Box().Style(sty.Height(w/5), sty.NoShrink(true))
+										})
+									}
+								})
+							})
+						})
+					})
+				}).Style(sty.Grow(1), sty.MinHeight(0))
+				if mode == "follow" {
+					list.FollowEnd()
+				}
+			}, 577, 480)
+			defer tt.Close()
+
+			check := func(when string, height, nextY float32) {
+				t.Helper()
+				sheet, ok := tt.FindKey("sheet")
+				next, made := rowBox(list, 1)
+				if !ok || !made || abs32(sheet.H-height) > 0.01 || abs32(next.Y-nextY) > 0.01 ||
+					abs32(list.ContentHeight()-nextY-24) > 0.01 {
+					t.Errorf("%s: sheet height %v, next Y %v, content %v, want %v, %v, %v",
+						when, sheet.H, next.Y, list.ContentHeight(), height, nextY, nextY+24)
+				}
+			}
+			check("mount", 129.4, 165.4)
+			tt.Resize(340, 480)
+			check("narrow", 82, 118)
+			tt.Resize(720, 480)
+			check("wide", 148, 184)
+			items.Set(nil)
+			tt.Frame()
+			if _, ok := tt.FindKey("sheet"); ok {
+				t.Fatal("sheet still mounted")
+			}
+			items.Set(ints(2))
+			tt.Frame()
+			check("remount", 148, 184)
+			before := tt.Stats()
+			tt.Frame()
+			check("settled", 148, 184)
+			if after := tt.Stats(); after.Measured != before.Measured || after.Arranged != before.Arranged || tt.FrameRequested() {
+				t.Errorf("list did not settle: %+v", diff(after, before))
+			}
+		})
+	}
+}
+
+// Measure before choosing the anchor, even when every row starts empty.
+// Rows outside the viewport and overscan need never be made.
+func TestOnWidthListAnchor(t *testing.T) {
+	for _, mode := range []string{"measured", "fixed"} {
+		t.Run(mode, func(t *testing.T) {
+			var list *ListElement[int, int]
+			made := 0
+			tt := NewTester(func() {
+				list = List(ints(32), self, func(i int, _ ListRow) {
+					made++
+					width := NewSignal[float32](0)
+					Box().OnWidth(width.Set).Children(func() {
+						Dynamic(func() {
+							Box().Style(sty.Height(width.Get() / 5))
+						})
+					})
+				}).Style(sty.Height(180)).FollowEnd()
+				if mode == "fixed" {
+					list.RowHeight(60)
+				}
+			}, 300, 180)
+			defer tt.Close()
+			if made != 3+virtualOverscan {
+				t.Errorf("mounted %d rows, want three plus overscan", made)
+			}
+			if end, bottom, ok := lastRowEnd(list); !ok || end != bottom || !list.AtEnd() {
+				t.Errorf("last row ends at %v, want %v at end", end, bottom)
+			}
+			tt.Resize(350, 180)
+			if end, bottom, ok := lastRowEnd(list); !ok || end != bottom || !list.AtEnd() {
+				t.Errorf("resized: last row ends at %v, want %v at end", end, bottom)
+			}
+			list.ScrollTo(10, sty.Start)
+			tt.Frame()
+			tt.Scroll(Point{50, 50}, 0, 7.5)
+			tt.Resize(400, 180)
+			h := float32(80)
+			if mode == "fixed" {
+				h = 60
+			}
+			if r, ok := rowBox(list, 10); !ok || r.Y != -7.5 || r.H != h || list.AtEnd() {
+				t.Errorf("scrolled away: row 10 %v, want Y -7.5 and height %v", r, h)
+			}
+			list.ScrollTo(24, sty.End)
+			tt.Frame()
+			if r, ok := rowBox(list, 24); !ok || r.Y+r.H != 180 || r.H != h {
+				t.Errorf("scroll to unmounted row: got %v, want height %v ending at 180", r, h)
+			}
+			list.ScrollToEnd()
+			tt.Frame()
+			if r, ok := rowBox(list, 31); !ok || r.Y+r.H != 180 || r.H != h || !list.AtEnd() {
+				t.Errorf("remounted last row: got %v, want height %v ending at 180", r, h)
+			}
+		})
+	}
+}
