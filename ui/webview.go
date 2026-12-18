@@ -454,6 +454,15 @@ func (w *webViews) place() {
 	h.placeWebViews(list)
 }
 
+// coversChanged makes the web views' placements again in the next frame,
+// though no box moved: what takes the pointer over one went, or came,
+// and their covers say where the pointer is not the page's.
+func (e *engine) coversChanged() {
+	if w, ok := e.web.(*webViews); ok {
+		w.dirty = true
+	}
+}
+
 // samePlacement reports whether a and b place a web view alike.
 func samePlacement(a, b platform.WebViewPlacement) bool {
 	return a.WebView == b.WebView && a.Frame == b.Frame && a.Clip == b.Clip && a.Width == b.Width &&
