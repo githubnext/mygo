@@ -414,3 +414,28 @@ func TestNativeButtonMenuClearsButton(t *testing.T) {
 		t.Errorf("menu shows at %v, want at the button's start (%v) and at least %v below its bottom (%v)", at, btn.X, nativeMenuLift, btn.Y+btn.H)
 	}
 }
+
+// TestSubmenuItemContentOwnsItsArrow draws no › after an item whose Content makes its row: the app draws the arrow
+// in its own size and inset, and a second would sit tiny at the row's edge.
+func TestSubmenuItemContentOwnsItsArrow(t *testing.T) {
+	tt := NewTester(func() {
+		PopoverMenuButton("Edit", func(m *Menu) {
+			m.Submenu("More", func(m *Menu) { m.Item("Inner") }).Content(func(MenuItemContent) { Text("More row") })
+			m.Submenu("Plain", func(m *Menu) { m.Item("Inner") })
+		})
+	}, 400, 400)
+	tt.Click("Edit")
+	if got := countText(tt.Texts(), "›"); got != 1 {
+		t.Errorf("%d › shown, want one: the plain submenu's, none for the row with its own content", got)
+	}
+}
+
+func countText(texts []string, s string) int {
+	n := 0
+	for _, t := range texts {
+		if t == s {
+			n++
+		}
+	}
+	return n
+}

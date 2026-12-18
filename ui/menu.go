@@ -1287,7 +1287,7 @@ func (dm *drawnMenu) rowIn(i int, it *MenuItem) nodeID {
 		if s := shortcutText(it.mods, it.key); s != "" {
 			Text(s).Style(style.Dynamic(muted))
 		}
-		if it.sub != nil {
+		if it.sub != nil && it.content == nil {
 			Text("›").Style(style.Dynamic(muted))
 		}
 	})
