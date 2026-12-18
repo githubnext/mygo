@@ -394,3 +394,23 @@ func TestPopoverMenuMakesOnlyItsNodes(t *testing.T) {
 		t.Errorf("opening a menu laid out or painted the view: %+v", d)
 	}
 }
+
+// TestNativeButtonMenuClearsButton opens a menu button's system menu below the button: AppKit draws a menu's panel
+// about 5 points above the point it is shown at, so the point is lower than the button's bottom by that and a gap
+// (as a popover's), and the panel does not cover the button.
+func TestNativeButtonMenuClearsButton(t *testing.T) {
+	tt := NewTester(func() {
+		Row().Style(style.Padding(40), style.Justify(style.End)).Children(func() {
+			MenuButton("New", func(m *Menu) { m.Item("Thread") }).Label("New button")
+		})
+	}, 400, 300)
+	tt.SetSystemMenus(true)
+	btn := boxNamed(t, tt, "New button")
+	tt.Click("New button")
+	if tt.h.menu == nil {
+		t.Fatal("no system menu showed")
+	}
+	if at := tt.h.menuAt; at.X != btn.X || at.Y < btn.Y+btn.H+nativeMenuLift {
+		t.Errorf("menu shows at %v, want at the button's start (%v) and at least %v below its bottom (%v)", at, btn.X, nativeMenuLift, btn.Y+btn.H)
+	}
+}

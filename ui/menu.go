@@ -450,6 +450,10 @@ func (el Element) PopoverMenu(build func(m *Menu)) Element {
 	return el.menuTrigger(build, true, false)
 }
 
+// nativeMenuLift is how far below a menu button's bottom its system menu is shown: AppKit draws a menu's panel
+// about 5 points above the point it is shown at, and a popover's 4 of gap follow it.
+const nativeMenuLift = 9
+
 // Menu makes the element a menu button: a click, or Enter, Space, Up or
 // Down while it has the focus, opens a menu below it that build fills.
 // The system shows it, unless the window draws its menus.
@@ -751,6 +755,9 @@ func (t *menuTrigger) show(p Point, keys bool) {
 		var byID []*MenuItem
 		pm := m.platformMenu(&byID)
 		pm.RightToLeft = rtl
+		if t.button {
+			p.Y += nativeMenuLift
+		}
 		at := e.windowPoint(p)
 		if e.host.popupMenu(pm, at.X, at.Y, func(n int) {
 			if n >= 1 && n <= len(byID) && byID[n-1].onClick != nil && !byID[n-1].disabled {
