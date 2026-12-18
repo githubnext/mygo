@@ -609,6 +609,10 @@ func (e *engine) retire(id nodeID) {
 		c = next
 	}
 	n := e.n(id)
+	if e.takesPointer(id) {
+		// It may have covered a web view, which no box moving says.
+		e.coversChanged()
+	}
 	n.flags |= flagRemoved
 	if e.groups != nil {
 		e.groups.retired(e, id)
@@ -1047,6 +1051,10 @@ func (e *engine) restyle(id nodeID) {
 	if a.ZIndex != b.ZIndex {
 		// What paints over the web views changed: they look again.
 		e.moved++
+	}
+	if a.Invisible != b.Invisible && e.takesPointer(id) {
+		// It covers a web view, or no more, where no box moved.
+		e.coversChanged()
 	}
 	if reposes(a, b) {
 		// What is inside it paints faded or posed anew, and what follows
