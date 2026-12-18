@@ -36,6 +36,19 @@ func RegisterFont(data []byte, family string) error {
 	return text.RegisterAppFont(data, family)
 }
 
+// SetFontFeatures gives every text in family the OpenType features of
+// list, as s.FontFeatures takes them ("cv11"): an app's house alternates.
+// A style's own FontFeatures apply after them. Call it at start, before
+// text in the family is drawn. macOS only; elsewhere it changes nothing.
+func SetFontFeatures(family, list string) { text.SetFamilyFeatures(family, list) }
+
+// SetFontSmoothing turns font smoothing off for the app's text when on is
+// false: glyphs draw at their outlines, thinner and lighter, as a
+// browser's -webkit-font-smoothing: antialiased. True leaves it to the
+// user's setting. Call it at start, before text is drawn. macOS only;
+// elsewhere it changes nothing.
+func SetFontSmoothing(on bool) { text.SetSmoothing(on) }
+
 // A FontFamily is a font family text can use, as FontFamilies lists it.
 type FontFamily struct {
 	// Name is the family as s.Font and Theme.Font take it.

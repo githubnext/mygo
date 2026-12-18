@@ -726,11 +726,19 @@ func (e *coreText) ctFont(style Style) uintptr {
 		e.forgetPrimary()
 	}
 	if key.Features != "" {
-		// The font without the features, with them.
+		// The font without the features, with them, after its family's
+		// (SetFamilyFeatures): a copy with features takes only those given.
 		base := key
 		base.Features = ""
 		font := e.ctFont(base)
-		if with := withFeatures(font, features(key.Features)); with != 0 {
+		list := key.Features
+		for _, family := range familyList(key.Family) {
+			if d := familyFeaturesOf(family); d != "" {
+				list = d + "," + list
+				break
+			}
+		}
+		if with := withFeatures(font, features(list)); with != 0 {
 			font = with
 		} else {
 			ct.retain(font)
@@ -756,6 +764,12 @@ func (e *coreText) ctFont(style Style) uintptr {
 		default:
 			if faces, ok := e.registered[strings.ToLower(family)]; ok {
 				font = registeredFont(faces, key)
+				if d := familyFeaturesOf(family); d != "" && font != 0 {
+					if with := withFeatures(font, features(d)); with != 0 {
+						ct.release(font)
+						font = with
+					}
+				}
 			} else {
 				font = e.named(family, key.Size, key.Weight, key.Italic)
 			}
@@ -1049,7 +1063,7 @@ func (e *coreText) fontOf(font uintptr) *Font {
 		Descent: float32(ct.fontGetDescent(font)),
 		LineGap: float32(ct.fontGetLeading(font)),
 		native:  font,
-		shaded:  e.smooth && !color,
+		shaded:  e.smooth && !noSmoothing.Load() && !color,
 		// Smoothing thickens glyphs, whatever the user's setting.
 		thickens: !color,
 		color:    color,
