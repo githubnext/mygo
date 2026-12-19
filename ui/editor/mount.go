@@ -942,12 +942,19 @@ func (ed *editor) onFocus(on bool) {
 		ed.caretsOn = false
 		// A press on a completion takes the focus as it chooses it: the
 		// list closes after, if the editor has not the keyboard again.
-		ed.c.Post(func() {
-			if !ed.focused && ed.complete.open() {
-				ed.complete.close()
-				ed.update()
-			}
-		})
+		// An editor whose root leaves with an Exit hears the focus go
+		// after its cleanup let go of its Context (detach): its list goes
+		// with it now.
+		if c := ed.c; c != nil {
+			c.Post(func() {
+				if !ed.focused && ed.complete.open() {
+					ed.complete.close()
+					ed.update()
+				}
+			})
+		} else {
+			ed.complete.close()
+		}
 		ed.gesture.active = false
 		if ed.markedActive {
 			ed.UnmarkText()

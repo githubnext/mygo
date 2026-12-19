@@ -3,6 +3,7 @@ package editor
 import (
 	"image"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -139,4 +140,35 @@ func TestFindSelectsQuery(t *testing.T) {
 		}
 		tt.Close()
 	}
+}
+
+// A focused editor a Dynamic takes away inside a box with an Exit hears
+// the focus go as the box starts to leave, after its cleanup let go of its
+// Context: it stops blinking and does not post through the Context it no
+// longer has.
+func TestFocusedViewLeavesWithAnExit(t *testing.T) {
+	st := &State{Buffer: NewBuffer("hello\n")}
+	gen := ui.NewSignal(0)
+	tt := ui.NewTester(func() {
+		ui.DynamicOn(gen.Get, func(n int) {
+			if n > 0 {
+				ui.Text("gone")
+				return
+			}
+			ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Exit(style.Opacity(0)),
+				ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.Linear}})).
+				Children(func() { focus(View(st).Style(fillStyle)) })
+		})
+	}, 400, 300)
+	defer tt.Close()
+	tt.Frame()
+	if !st.Focused() {
+		t.Fatal("the editor has not the focus")
+	}
+	gen.Set(1)
+	tt.Frame()
+	if st.Focused() {
+		t.Error("the editor keeps the focus as it leaves")
+	}
+	tt.Advance(300 * time.Millisecond)
 }
