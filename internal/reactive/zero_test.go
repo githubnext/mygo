@@ -4,7 +4,7 @@ import "testing"
 
 // Reads of a zero Store or Signal write nothing to it, so that a model's
 // zero values read before the UI's first write race with nothing: only
-// the first write (or Field) readies them, on the UI's goroutine.
+// the first write (or Field) readies a store, on the UI's goroutine.
 func TestZeroValuesReadWriteNothing(t *testing.T) {
 	var st Store[[]int]
 	var sig Signal[int]
@@ -15,13 +15,13 @@ func TestZeroValuesReadWriteNothing(t *testing.T) {
 		NewEffect(func() { _ = st.Get(); _ = sig.Get(); _ = m.Get() })
 		_, _ = st.Peek(), sig.Peek()
 	})
-	if st.kind != nil || sig.equal != nil {
-		t.Fatalf("reads readied the zero values: kind %v, equal set %v", st.kind, sig.equal != nil)
+	if st.core.kind != nil || st.core.value != nil {
+		t.Fatalf("reads readied the zero store: kind %v", st.core.kind)
 	}
 	st.Update(func(l *[]int) { *l = append(*l, 1) })
 	sig.Set(1)
-	if st.kind == nil || sig.equal == nil {
-		t.Fatal("the first writes did not ready the zero values")
+	if st.core.kind == nil || st.core.value == nil {
+		t.Fatal("the first write did not ready the zero store")
 	}
 }
 

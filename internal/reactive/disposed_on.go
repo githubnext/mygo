@@ -9,12 +9,10 @@ const memoReadFlags = dirty | disposed
 
 type runner interface{ runs() any }
 
-func (m *Memo[T]) runs() any    { return m.fn }
-func (e *Effect) runs() any     { return e.fn }
-func (b *Binding[T]) runs() any { return b.read }
-func (c watchComputer[T]) runs() any {
-	return c.w.compute
-}
+func (e *Effect) runs() any        { return e.fn }
+func (m *memoRun[T]) runs() any    { return m.fn }
+func (b *bindingRun[T]) runs() any { return b.read }
+func (w *watchRun[T]) runs() any   { return w.fn }
 
 // NodeFunc returns the function n runs so reports can say where it was written.
 func NodeFunc(n Node) any {

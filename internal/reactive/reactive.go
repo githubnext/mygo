@@ -72,6 +72,10 @@ const (
 	// blocking says a computation's loading boundary was told it waits
 	// for it (see hold).
 	blocking
+	// compares and differs say how a zero Signal written to tells its
+	// values equal: with ==, or never (see zeroSignal).
+	compares
+	differs
 )
 
 // unsettled are the statuses of a computation that waited or failed,
@@ -566,16 +570,19 @@ func changed(src *node) {
 // several signals at once.
 func Batch(fn func()) {
 	rt.batch++
-	defer func() {
-		rt.batch--
-		if rt.batch == 0 && rt.computing == 0 {
-			flush()
-		}
-		if DisposedMemoDiagnostics && (gone.memos != nil || gone.revived != nil) {
-			settleGone()
-		}
-	}()
+	defer endBatch()
 	fn()
+}
+
+// endBatch ends a batch, whether what it held ran through or panicked.
+func endBatch() {
+	rt.batch--
+	if rt.batch == 0 && rt.computing == 0 {
+		flush()
+	}
+	if DisposedMemoDiagnostics && (gone.memos != nil || gone.revived != nil) {
+		settleGone()
+	}
 }
 
 // Handle runs fn as an event handler: untracked, outside any owned scope,

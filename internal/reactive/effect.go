@@ -113,14 +113,18 @@ type Binding[T comparable] struct {
 // binding of a constant is better not made at all.
 func Bind[T comparable](read func() T, write func(T)) *Binding[T] {
 	b := &Binding[T]{read: read, write: write}
-	b.n = node{kind: kindEffect, self: b}
+	b.n = node{kind: kindEffect, self: (*bindingRun[T])(b)}
 	if adopt(&b.n) {
-		b.compute()
+		b.n.self.compute()
 	}
 	return b
 }
 
-func (b *Binding[T]) compute() bool {
+// bindingRun is a Binding as its node's self, which runs it, as memoRun is
+// a Memo's.
+type bindingRun[T comparable] Binding[T]
+
+func (b *bindingRun[T]) compute() bool {
 	if DisposedMemoDiagnostics && DisposedDepended != nil {
 		defer DeferDisposedReports()()
 	}
@@ -144,7 +148,7 @@ func (b *Binding[T]) compute() bool {
 // ranThrough ends a run of a binding that waited or failed before: off
 // the path of one that never does. One that failed writes again, as what
 // it wrote may be what failed.
-func (b *Binding[T]) ranThrough(v T) bool {
+func (b *bindingRun[T]) ranThrough(v T) bool {
 	if b.n.flags&disposed != 0 {
 		return true
 	}
@@ -157,7 +161,7 @@ func (b *Binding[T]) ranThrough(v T) bool {
 }
 
 // get reads, tracked.
-func (b *Binding[T]) get() T {
+func (b *bindingRun[T]) get() T {
 	s := begin(&b.n)
 	ok := false
 	defer func() { end(&b.n, s, ok) }()

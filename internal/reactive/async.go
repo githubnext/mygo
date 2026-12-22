@@ -49,9 +49,15 @@ type asyncNode interface {
 // as it stands. SetPending says a newer value is on its way, which
 // IsPending reports.
 type Async[T any] struct {
-	n     node
-	pend  node
+	core  asyncCore
 	value T
+}
+
+// asyncCore is an Async without its type, and its node's self (see Store on
+// why an Async has no methods but the public ones).
+type asyncCore struct {
+	n    node
+	pend node
 	// waiting is whether a newer value is on its way (SetPending).
 	waiting bool
 	again   func()
@@ -61,22 +67,19 @@ type Async[T any] struct {
 // owner: as it goes, the Async holds no error.
 func NewAsync[T any]() *Async[T] {
 	a := &Async[T]{}
-	a.n = node{kind: kindAsync, status: notReady}
-	a.n.self = asyncSelf[T]{a}
-	a.pend = node{kind: kindSignal}
-	adopt(&a.n)
+	a.core.n = node{kind: kindAsync, status: notReady}
+	a.core.n.self = &a.core
+	a.core.pend = node{kind: kindSignal}
+	adopt(&a.core.n)
 	return a
 }
 
-// asyncSelf is an Async as its node's self, without allocating.
-type asyncSelf[T any] struct{ a *Async[T] }
-
-func (s asyncSelf[T]) compute() bool   { return false }
-func (s asyncSelf[T]) pending() bool   { return s.a.waiting }
-func (s asyncSelf[T]) pendNode() *node { return &s.a.pend }
-func (s asyncSelf[T]) retry() {
-	if s.a.again != nil {
-		s.a.again()
+func (a *asyncCore) compute() bool   { return false }
+func (a *asyncCore) pending() bool   { return a.waiting }
+func (a *asyncCore) pendNode() *node { return &a.pend }
+func (a *asyncCore) retry() {
+	if a.again != nil {
+		a.again()
 	}
 }
 
@@ -84,9 +87,9 @@ func (s asyncSelf[T]) retry() {
 // Read there before the first value, or after a failure, it stops that
 // memo or effect (see Async).
 func (a *Async[T]) Get() T {
-	track(&a.n)
-	if a.n.status&(notReady|errored) != 0 {
-		throwStatus(&a.n)
+	track(&a.core.n)
+	if a.core.n.status&(notReady|errored) != 0 {
+		throwStatus(&a.core.n)
 	}
 	return a.value
 }
@@ -96,11 +99,11 @@ func (a *Async[T]) Get() T {
 func (a *Async[T]) Peek() T { return a.value }
 
 // Ready reports, untracked, whether a value or an error landed.
-func (a *Async[T]) Ready() bool { return a.n.status&notReady == 0 }
+func (a *Async[T]) Ready() bool { return a.core.n.status&notReady == 0 }
 
 // Err returns, untracked, the error it holds, nil when none.
 func (a *Async[T]) Err() error {
-	if e := rt.errs[&a.n]; e != nil {
+	if e := rt.errs[&a.core.n]; e != nil {
 		return e.Err
 	}
 	return nil
@@ -111,16 +114,16 @@ func (a *Async[T]) Err() error {
 // before.
 func (a *Async[T]) Resolve(v T) {
 	a.value = v
-	a.settle(0, nil)
+	a.core.settle(0, nil)
 }
 
 // Reject lands err in place of a value: what reads it fails with it until
 // a value lands. The value before stays, for Peek.
 func (a *Async[T]) Reject(err error) {
-	a.settle(errored, &AsyncError{Err: err})
+	a.core.settle(errored, &AsyncError{Err: err})
 }
 
-func (a *Async[T]) settle(st status, err *AsyncError) {
+func (a *asyncCore) settle(st status, err *AsyncError) {
 	if a.n.flags&disposed != 0 {
 		return
 	}
@@ -131,7 +134,7 @@ func (a *Async[T]) settle(st status, err *AsyncError) {
 			flush()
 		}
 	}()
-	a.SetPending(false)
+	a.setPending(false)
 	if a.n.status&errored != 0 {
 		delete(rt.errs, &a.n)
 	}
@@ -145,32 +148,35 @@ func (a *Async[T]) settle(st status, err *AsyncError) {
 	changed(&a.n)
 }
 
-// Retrying says that the Async, which failed, asks again: what reads it
-// waits for the answer, as before a first value, rather than failing on
-// the error before, as Solid 2's async memo is pending again as it runs
-// again after an error. The value before stays, for Peek. It does nothing
-// to an Async that holds no error.
-func (a *Async[T]) Retrying() {
-	if a.n.status&errored == 0 || a.n.flags&disposed != 0 {
-		return
-	}
-	delete(rt.errs, &a.n)
-	a.n.status = a.n.status&^errored | notReady
-	changed(&a.n)
-}
-
-// SetPending says whether a newer value is on its way: IsPending reports
-// it, and wakes what asked as it changes.
-func (a *Async[T]) SetPending(on bool) {
+// setPending is Async.SetPending.
+func (a *asyncCore) setPending(on bool) {
 	if a.waiting != on {
 		a.waiting = on
 		changed(&a.pend)
 	}
 }
 
+// Retrying says that the Async, which failed, asks again: what reads it
+// waits for the answer, as before a first value, rather than failing on
+// the error before, as Solid 2's async memo is pending again as it runs
+// again after an error. The value before stays, for Peek. It does nothing
+// to an Async that holds no error.
+func (a *Async[T]) Retrying() {
+	if a.core.n.status&errored == 0 || a.core.n.flags&disposed != 0 {
+		return
+	}
+	delete(rt.errs, &a.core.n)
+	a.core.n.status = a.core.n.status&^errored | notReady
+	changed(&a.core.n)
+}
+
+// SetPending says whether a newer value is on its way: IsPending reports
+// it, and wakes what asked as it changes.
+func (a *Async[T]) SetPending(on bool) { a.core.setPending(on) }
+
 // OnRetry sets what asks again for the value, for an error boundary's
 // reset (Node.Retry).
-func (a *Async[T]) OnRetry(fn func()) { a.again = fn }
+func (a *Async[T]) OnRetry(fn func()) { a.core.again = fn }
 
 // Any returns the value as an any, read as Get reads it.
 func (a *Async[T]) Any() any { return a.Get() }

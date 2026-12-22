@@ -274,8 +274,8 @@ func TestStoreFieldsGoWithOwners(t *testing.T) {
 	for i := 0; i < len(owners); i += 2 {
 		owners[i].Dispose()
 	}
-	if len(st.kids) != 1 {
-		t.Fatalf("%d kids, want 1", len(st.kids))
+	if len(st.core.kids) != 1 {
+		t.Fatalf("%d kids, want 1", len(st.core.kids))
 	}
 	st.Update(func(m *storeModel) { m.Name = "x" })
 }

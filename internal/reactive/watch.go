@@ -17,10 +17,11 @@ package reactive
 // with, apply does not run. An apply that panics runs again on the next
 // run, with the same prev, as it did not run through.
 type Watch[T any] struct {
-	n       node
-	compute func() T
-	apply   func(v, prev T)
-	equal   func(a, b T) bool
+	n node
+	// fn is NewWatch's compute.
+	fn    func() T
+	apply func(v, prev T)
+	equal func(a, b T) bool
 	// last is the value apply last ran through with, and applied says
 	// apply ran through with it (and has not started since).
 	last    T
@@ -30,17 +31,20 @@ type Watch[T any] struct {
 // NewWatch runs compute and apply now, and again whenever what compute
 // read changes. It belongs to the current owner.
 func NewWatch[T any](compute func() T, apply func(v, prev T), equal func(a, b T) bool) *Watch[T] {
-	w := &Watch[T]{compute: compute, apply: apply, equal: equal}
+	w := &Watch[T]{fn: compute, apply: apply, equal: equal}
 	w.n = node{kind: kindEffect}
-	w.n.self = watchComputer[T]{w}
+	w.n.self = (*watchRun[T])(w)
 	if adopt(&w.n) {
-		w.computeNode()
+		w.n.self.compute()
 	}
 	return w
 }
 
-// computeNode is compute, which computer calls.
-func (w *Watch[T]) computeNode() bool {
+// watchRun is a Watch as its node's self, which runs it, as memoRun is a
+// Memo's.
+type watchRun[T any] Watch[T]
+
+func (w *watchRun[T]) compute() bool {
 	if DisposedMemoDiagnostics && DisposedDepended != nil {
 		defer DeferDisposedReports()()
 	}
@@ -83,11 +87,11 @@ func (w *Watch[T]) computeNode() bool {
 	return true
 }
 
-func (w *Watch[T]) read() T {
+func (w *watchRun[T]) read() T {
 	s := begin(&w.n)
 	ok := false
 	defer func() { end(&w.n, s, ok) }()
-	v := w.compute()
+	v := w.fn()
 	ok = true
 	return v
 }
@@ -100,8 +104,3 @@ func (w *Watch[T]) Static() bool { return w.applied && static(&w.n) }
 
 // Dispose stops the watch, and disposes what apply made.
 func (w *Watch[T]) Dispose() { disposeNode(&w.n) }
-
-// watchComputer adapts a Watch to computer, whose method is compute.
-type watchComputer[T any] struct{ w *Watch[T] }
-
-func (c watchComputer[T]) compute() bool { return c.w.computeNode() }

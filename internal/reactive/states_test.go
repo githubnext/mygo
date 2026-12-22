@@ -22,15 +22,15 @@ func TestAsyncGoneLeavesNoError(t *testing.T) {
 	var a *Async[int]
 	o.Run(func() { a = NewAsync[int]() })
 	a.Reject(errors.New("boom"))
-	if rt.errs[&a.n] == nil {
+	if rt.errs[&a.core.n] == nil {
 		t.Fatal("the failed Async holds no error")
 	}
 	o.Dispose()
-	if _, ok := rt.errs[&a.n]; ok {
+	if _, ok := rt.errs[&a.core.n]; ok {
 		t.Error("the graph keeps the error of an Async that went")
 	}
 	a.Reject(errors.New("late"))
-	if _, ok := rt.errs[&a.n]; ok {
+	if _, ok := rt.errs[&a.core.n]; ok {
 		t.Error("a result landing after the Async went keeps its error")
 	}
 }

@@ -3,6 +3,7 @@ package reactive
 import (
 	"reflect"
 	"sync"
+	"time"
 	"unsafe"
 )
 
@@ -29,23 +30,36 @@ import (
 // nothing, and its first Update or Field, on the UI's goroutine as every
 // write is, finds how its type compares. Readers and parts link to its
 // address, so it must not be copied once used (go vet reports a copy).
+//
+// A package that only mentions a Store[T], as in a struct it uses, compiles
+// every method of it, so its methods are the public ones and no more, and
+// what they do is in core, which knows no T.
 type Store[T any] struct {
-	_ noCopy
-	n node
+	_    noCopy
+	core storeCore
 	// value is a root's value, or the item of a row of ui.ForStore over a
 	// plain list, or a part that went (detach), frozen.
 	value T
-	// at returns where a part of another store's value is now; nil for
-	// what holds its value.
-	at func() *T
-	// snap is the value last told, for flat types and pointers to them;
-	// buf holds a copy of what a pointer pointed to.
+	// snap is the value last told, for flat types, pointers to them and
+	// types with an Equal method.
 	snap T
-	buf  unsafe.Pointer
-	// kind is nil only in a zero Store not yet written (ready).
-	kind *StoreKind
 	// same tells an item from the last, for items of a deep type.
 	same func(a, b T) bool
+}
+
+// storeCore is a Store without its type: a node of the tree, which reads,
+// compares and copies the value by its address, as its kind says.
+type storeCore struct {
+	n node
+	// kind, value and snap are nil only in a zero Store not yet written
+	// (ready); value and snap are where the Store's own are.
+	kind        *StoreKind
+	value, snap unsafe.Pointer
+	// at returns where a part of another store's value is now; nil for
+	// what holds its value.
+	at func() unsafe.Pointer
+	// buf holds a copy of what a pointer pointed to when last told.
+	buf unsafe.Pointer
 
 	parent storeParent
 	kids   []storeKid
@@ -103,9 +117,8 @@ var StoreWrittenOutside func()
 
 // NewStore returns a store holding v. A zero Store holds the zero value.
 func NewStore[T any](v T) *Store[T] {
-	s := &Store[T]{value: v, kind: kindOf[T]()}
-	s.n.kind = kindSignal
-	s.remember()
+	s := &Store[T]{value: v}
+	s.core.init(KindOf[T](), unsafe.Pointer(&s.value), unsafe.Pointer(&s.snap))
 	return s
 }
 
@@ -113,9 +126,9 @@ func NewStore[T any](v T) *Store[T] {
 // store: read-only, changed by SetItem as the list changes. same tells
 // an item from the last when its type is deep.
 func NewItem[T any](v T, kind *StoreKind, same func(a, b T) bool) *Store[T] {
-	s := &Store[T]{value: v, kind: kind, same: same, flags: storeReadOnly}
-	s.n.kind = kindSignal
-	s.remember()
+	s := &Store[T]{value: v, same: same}
+	s.core.flags = storeReadOnly
+	s.core.init(kind, unsafe.Pointer(&s.value), unsafe.Pointer(&s.snap))
 	return s
 }
 
@@ -124,17 +137,17 @@ func NewItem[T any](v T, kind *StoreKind, same func(a, b T) bool) *Store[T] {
 // nothing: reads give the item as it is.
 func SetItem[T any](s *Store[T], v T) {
 	defer settle()
-	if s.kind.deep() {
+	if s.core.kind.deep() {
 		if s.same(s.value, v) {
 			return
 		}
 		s.value = v
-		s.bump()
-		s.diffKids()
+		s.core.bump()
+		s.core.diffKids()
 		return
 	}
 	s.value = v
-	s.diff()
+	s.core.diff()
 }
 
 // settle runs what writes outside a batch, a flush or a computation woke,
@@ -146,53 +159,63 @@ func settle() {
 }
 
 // NewElement returns the node of a row of ui.ForStore over a store of a slice:
-// at returns where its item is, moved is told when its own Update changed
-// it, and view, which AddView returned, is its parent.
-func NewElement[T any](view *View, at func() *T, kind *StoreKind, moved func()) *Store[T] {
-	s := &Store[T]{at: at, kind: kind, parent: view, moved: moved}
-	s.n.kind = kindSignal
-	s.remember()
+// at returns where its item, a T, is, moved is told when its own Update
+// changed it, and view, which AddView returned, is its parent.
+func NewElement[T any](view *View, at func() unsafe.Pointer, kind *StoreKind, moved func()) *Store[T] {
+	s := &Store[T]{}
+	s.core.at, s.core.parent, s.core.moved = at, view, moved
+	s.core.init(kind, unsafe.Pointer(&s.value), unsafe.Pointer(&s.snap))
 	return s
 }
 
 // Diff diffs s, a row's node, against its item now, and reports whether
 // it changed. What it wakes runs as the Update or flush it is called in
 // ends.
-func Diff[T any](s *Store[T]) bool { return s.diff() }
+func Diff[T any](s *Store[T]) bool { return s.core.diff() }
 
 // DiffAt is Diff with p, where the item is now: for ui.ForStore, which has
 // it at hand.
-func DiffAt[T any](s *Store[T], p *T) bool { return s.diffAt(p) }
+func DiffAt[T any](s *Store[T], p *T) bool { return s.core.diffAt(unsafe.Pointer(p)) }
 
 // Stale reports whether s, a row's node, changed with no Update.
-func Stale[T any](s *Store[T]) bool { return s.stale() }
+func Stale[T any](s *Store[T]) bool { return s.core.stale() }
 
 // Detach freezes s, a row's node whose row went, with last as its value:
 // reads give it, and Update does nothing.
 func Detach[T any](s *Store[T], last T) {
 	s.value = last
-	s.at = nil
-	s.flags |= storeGone
+	s.core.at = nil
+	s.core.flags |= storeGone
 }
 
 // Attach brings back s, a row's node detached as its row went, which
 // came back: at returns where its item is again.
-func Attach[T any](s *Store[T], at func() *T) {
-	s.at = at
-	s.flags &^= storeGone
-	s.diff()
+func Attach[T any](s *Store[T], at func() unsafe.Pointer) {
+	s.core.at = at
+	s.core.flags &^= storeGone
+	s.core.diff()
 	settle()
 }
 
 // Get returns the value, and subscribes the memo or effect running to the
 // node: it runs again as the part changes.
 func (s *Store[T]) Get() T {
-	track(&s.n)
-	return *s.ptr()
+	track(&s.core.n)
+	p := unsafe.Pointer(&s.value)
+	if s.core.at != nil {
+		p = s.core.part()
+	}
+	return *(*T)(p)
 }
 
 // Peek returns the value without subscribing anything.
-func (s *Store[T]) Peek() T { return *s.ptr() }
+func (s *Store[T]) Peek() T {
+	p := unsafe.Pointer(&s.value)
+	if s.core.at != nil {
+		p = s.core.part()
+	}
+	return *(*T)(p)
+}
 
 // Update changes the value with fn, which edits it in place as a draft,
 // and then wakes the readers of the parts that changed, once, as a
@@ -200,38 +223,21 @@ func (s *Store[T]) Peek() T { return *s.ptr() }
 // as a signal's; one in a view's body, a memo or an effect is reported.
 // An Update of a row whose row went does nothing.
 func (s *Store[T]) Update(fn func(v *T)) {
-	if inOwned() {
-		checkWrite(&s.n)
+	if p := s.core.begin(&s.value, unsafe.Pointer(&s.snap)); p != nil {
+		defer endBatch()
+		fn((*T)(p))
+		s.core.wrote()
 	}
-	if s.flags&storeGone != 0 {
-		return
-	}
-	if s.flags&storeReadOnly != 0 {
-		panic("ui: Update of the item of a ForStore over a list that is not a store: change the list")
-	}
-	s.ready()
-	if StoreWrittenOutside != nil && s.stale() {
-		StoreWrittenOutside()
-	}
-	Batch(func() {
-		fn(s.ptr())
-		// Equal can ignore a change visible to a parent, another
-		// field or the key of a row. Let each compare for itself.
-		if !s.diff() && s.kind.eq == nil {
-			return
-		}
-		if s.moved != nil {
-			s.moved()
-		}
-		if s.parent != nil {
-			lo, hi := s.span()
-			s.parent.touched(s, lo, hi, s.kind.wide())
-		}
-	})
 }
 
 // Set replaces the value, as an Update assigning it.
-func (s *Store[T]) Set(v T) { s.Update(func(p *T) { *p = v }) }
+func (s *Store[T]) Set(v T) {
+	if p := s.core.begin(&s.value, unsafe.Pointer(&s.snap)); p != nil {
+		defer endBatch()
+		*(*T)(p) = v
+		s.core.wrote()
+	}
+}
 
 // Field returns the node of a part of the value, where fn finds it: a
 // field, an element, or what a pointer in it points to. Readers of the
@@ -240,13 +246,12 @@ func (s *Store[T]) Set(v T) { s.Update(func(p *T) { *p = v }) }
 // it must only find it. The node lasts as long as the component, branch
 // or row making it.
 func (s *Store[T]) Field[E any](fn func(v *T) *E) *Store[E] {
-	s.ready()
-	f := &Store[E]{kind: kindOf[E](), parent: s}
-	f.n.kind = kindSignal
-	f.at = func() *E { return fn(s.ptr()) }
-	f.remember()
-	s.addKid(f)
-	OnCleanup(func() { s.removeKid(f) })
+	s.core.ready(&s.value, unsafe.Pointer(&s.snap))
+	f := &Store[E]{}
+	f.core.at = func() unsafe.Pointer { return unsafe.Pointer(fn((*T)(s.core.ptr(s.core.value)))) }
+	f.core.parent = &s.core
+	f.core.init(KindOf[E](), unsafe.Pointer(&f.value), unsafe.Pointer(&f.snap))
+	s.core.keep(&f.core)
 	return f
 }
 
@@ -256,8 +261,8 @@ func (s *Store[T]) Field[E any](fn func(v *T) *E) *Store[E] {
 // component, branch or row making it.
 func (s *Store[T]) Select[V comparable](fn func(v *T) V) *Memo[V] {
 	return NewMemo(func() V {
-		track(&s.n)
-		return fn(s.ptr())
+		track(&s.core.n)
+		return fn((*T)(s.core.ptr(unsafe.Pointer(&s.value))))
 	})
 }
 
@@ -265,36 +270,91 @@ func (s *Store[T]) Select[V comparable](fn func(v *T) V) *Memo[V] {
 // unchanged, and with a nil equal every change wakes the readers.
 func (s *Store[T]) SelectFunc[V any](fn func(v *T) V, equal func(a, b V) bool) *Memo[V] {
 	return NewMemoFunc(func() V {
-		track(&s.n)
-		return fn(s.ptr())
+		track(&s.core.n)
+		return fn((*T)(s.core.ptr(unsafe.Pointer(&s.value))))
 	}, equal)
+}
+
+// init readies a node of a type of kind kind, whose Store has its own
+// value and snap at the addresses given.
+func (s *storeCore) init(kind *StoreKind, value, snap unsafe.Pointer) {
+	s.n.kind = kindSignal
+	s.kind, s.value, s.snap = kind, value, snap
+	s.remember()
 }
 
 // ready readies a zero Store for a write or a part: it finds how its
 // type compares, and takes its value, the zero value, as told. Reads
-// need nothing of it, and write nothing.
-func (s *Store[T]) ready() {
+// need nothing of it, and write nothing. value is a pointer to the
+// Store's own value, and tells its type.
+func (s *storeCore) ready(value any, snap unsafe.Pointer) {
 	if s.kind == nil {
-		s.kind = kindOf[T]()
-		s.remember()
+		s.readyZero(value, snap)
 	}
 }
 
-// ptr returns where the value is now. A part not there, a nil pointer
-// a Field found, reads as the zero value.
-func (s *Store[T]) ptr() *T {
+func (s *storeCore) readyZero(value any, snap unsafe.Pointer) {
+	v := reflect.ValueOf(value)
+	s.kind, s.value, s.snap = kindOf(v.Type().Elem(), nil), v.UnsafePointer(), snap
+	s.remember()
+}
+
+// ptr returns where the value is now, own for what holds its value.
+func (s *storeCore) ptr(own unsafe.Pointer) unsafe.Pointer {
 	if s.at == nil {
-		return &s.value
+		return own
 	}
+	return s.part()
+}
+
+// part returns where the value of a part is now. A part not there, a nil
+// pointer a Field found, reads as the zero value.
+func (s *storeCore) part() unsafe.Pointer {
 	if p := s.at(); p != nil {
 		return p
 	}
-	var zero T
-	return &zero
+	return reflect.New(s.kind.typ).UnsafePointer()
+}
+
+// begin starts an Update, a batch that endBatch ends, and returns where the
+// value is now; nil, with no batch, for a row whose row went.
+func (s *storeCore) begin(value any, snap unsafe.Pointer) unsafe.Pointer {
+	if inOwned() {
+		checkWrite(&s.n)
+	}
+	if s.flags&storeGone != 0 {
+		return nil
+	}
+	if s.flags&storeReadOnly != 0 {
+		panic("ui: Update of the item of a ForStore over a list that is not a store: change the list")
+	}
+	s.ready(value, snap)
+	if StoreWrittenOutside != nil && s.stale() {
+		StoreWrittenOutside()
+	}
+	p := s.ptr(s.value)
+	rt.batch++
+	return p
+}
+
+// wrote tells of what an Update wrote.
+func (s *storeCore) wrote() {
+	// Equal can ignore a change visible to a parent, another
+	// field or the key of a row. Let each compare for itself.
+	if !s.diff() && s.kind.eq == nil {
+		return
+	}
+	if s.moved != nil {
+		s.moved()
+	}
+	if s.parent != nil {
+		lo, hi := s.span()
+		s.parent.touched(s, lo, hi, s.kind.wide())
+	}
 }
 
 // bump wakes the node's readers.
-func (s *Store[T]) bump() {
+func (s *storeCore) bump() {
 	s.n.version++
 	rt.epoch++
 	for l := s.n.subs; l != nil; l = l.nextSub {
@@ -303,19 +363,19 @@ func (s *Store[T]) bump() {
 }
 
 // remember records the value as told.
-func (s *Store[T]) remember() { s.rememberAt(s.ptr()) }
+func (s *storeCore) remember() { s.rememberAt(s.ptr(s.value)) }
 
 // rememberAt records *p, the value now, as told.
-func (s *Store[T]) rememberAt(p *T) {
+func (s *storeCore) rememberAt(p unsafe.Pointer) {
 	if s.kind.eq != nil {
-		s.snap = *p
+		s.kind.copyTo(s.snap, p)
 		s.flags |= storeTold
 		return
 	}
 	if s.kind.deep() {
 		return
 	}
-	s.snap = *p
+	s.kind.copyTo(s.snap, p)
 	if s.kind.elem != nil {
 		s.copyElem(p)
 	}
@@ -323,25 +383,25 @@ func (s *Store[T]) rememberAt(p *T) {
 }
 
 // differs reports whether the value differs from what was told last.
-func (s *Store[T]) differs() bool { return s.differsAt(s.ptr()) }
+func (s *storeCore) differs() bool { return s.differsAt(s.ptr(s.value)) }
 
 // differsAt reports whether *p, the value now, differs from what was told
 // last.
-func (s *Store[T]) differsAt(p *T) bool {
+func (s *storeCore) differsAt(p unsafe.Pointer) bool {
 	if s.kind.deep() || s.flags&storeTold == 0 {
 		return true
 	}
 	if s.kind.eq != nil {
-		return !s.kind.eq(unsafe.Pointer(p), unsafe.Pointer(&s.snap))
+		return !s.kind.eq(p, s.snap)
 	}
 	if s.kind.elem == nil {
-		return any(*p) != any(s.snap)
+		return !s.kind.same(p, s.snap)
 	}
 	// A pointer to a flat value: the pointer, or what it points to.
-	if any(*p) != any(s.snap) {
+	q := *(*unsafe.Pointer)(p)
+	if q != *(*unsafe.Pointer)(s.snap) {
 		return true
 	}
-	q := *(*unsafe.Pointer)(unsafe.Pointer(p))
 	if q == nil {
 		return false
 	}
@@ -349,23 +409,23 @@ func (s *Store[T]) differsAt(p *T) bool {
 }
 
 // copyElem copies what *p, a pointer, points to into buf.
-func (s *Store[T]) copyElem(p *T) {
-	q := *(*unsafe.Pointer)(unsafe.Pointer(p))
+func (s *storeCore) copyElem(p unsafe.Pointer) {
+	q := *(*unsafe.Pointer)(p)
 	if q == nil {
 		return
 	}
 	if s.buf == nil {
 		s.buf = reflect.New(s.kind.elem).UnsafePointer()
 	}
-	reflect.NewAt(s.kind.elem, s.buf).Elem().Set(reflect.NewAt(s.kind.elem, q).Elem())
+	s.kind.elemCopy(s.buf, q)
 }
 
 // diff tells the node's readers if its value changed, and diffs its kids:
 // those of a flat value only when it changed, as they are parts of it.
-func (s *Store[T]) diff() bool { return s.diffAt(s.ptr()) }
+func (s *storeCore) diff() bool { return s.diffAt(s.ptr(s.value)) }
 
 // diffAt is diff with p, where the value is now.
-func (s *Store[T]) diffAt(p *T) bool {
+func (s *storeCore) diffAt(p unsafe.Pointer) bool {
 	if s.flags&storeGone != 0 {
 		return false
 	}
@@ -383,7 +443,7 @@ func (s *Store[T]) diffAt(p *T) bool {
 	return true
 }
 
-func (s *Store[T]) diffKids() {
+func (s *storeCore) diffKids() {
 	for i := 0; i < len(s.kids); i++ {
 		s.kids[i].diff()
 	}
@@ -391,7 +451,7 @@ func (s *Store[T]) diffKids() {
 
 // stale reports whether a part under the node changed with no Update:
 // what development builds check as an Update starts.
-func (s *Store[T]) stale() bool {
+func (s *storeCore) stale() bool {
 	if s.flags&storeGone != 0 {
 		return false
 	}
@@ -410,19 +470,19 @@ func (s *Store[T]) stale() bool {
 }
 
 // span returns where the value is now.
-func (s *Store[T]) span() (lo, hi uintptr) {
-	lo = uintptr(unsafe.Pointer(s.ptr()))
+func (s *storeCore) span() (lo, hi uintptr) {
+	lo = uintptr(s.ptr(s.value))
 	return lo, lo + s.kind.size
 }
 
-func (s *Store[T]) slotOf() int   { return s.slot }
-func (s *Store[T]) setSlot(i int) { s.slot = i }
-func (s *Store[T]) reaches() bool { return !s.kind.flat }
+func (s *storeCore) slotOf() int   { return s.slot }
+func (s *storeCore) setSlot(i int) { s.slot = i }
+func (s *storeCore) reaches() bool { return !s.kind.flat }
 
 // touched is told that from, a kid, changed with an Update of its own,
 // at lo to hi: the kids it may have changed too are diffed, and the node
 // tells its readers and its parent in turn.
-func (s *Store[T]) touched(from storeKid, lo, hi uintptr, deep bool) {
+func (s *storeCore) touched(from storeKid, lo, hi uintptr, deep bool) {
 	for i := 0; i < len(s.kids); i++ {
 		k := s.kids[i]
 		if k == from {
@@ -458,13 +518,19 @@ func (s *Store[T]) touched(from storeKid, lo, hi uintptr, deep bool) {
 	}
 }
 
-func (s *Store[T]) addKid(k storeKid) {
+// keep adds k to the kids until the current owner goes.
+func (s *storeCore) keep(k storeKid) {
+	s.addKid(k)
+	OnCleanup(func() { s.removeKid(k) })
+}
+
+func (s *storeCore) addKid(k storeKid) {
 	k.setSlot(len(s.kids))
 	s.kids = append(s.kids, k)
 }
 
 // removeKid takes k out of the kids, putting the last in its place.
-func (s *Store[T]) removeKid(k storeKid) {
+func (s *storeCore) removeKid(k storeKid) {
 	i, last := k.slotOf(), len(s.kids)-1
 	if i > last || s.kids[i] != k {
 		return
@@ -498,10 +564,9 @@ type View struct {
 // AddView registers v under s, a store of a slice, until the current owner
 // goes, and returns what its rows' nodes are under.
 func AddView[T any](s *Store[T], v StoreView) *View {
-	s.ready()
-	w := &View{v: v, parent: s}
-	s.addKid(w)
-	OnCleanup(func() { s.removeKid(w) })
+	s.core.ready(&s.value, unsafe.Pointer(&s.snap))
+	w := &View{v: v, parent: &s.core}
+	s.core.keep(w)
 	return w
 }
 
@@ -521,18 +586,45 @@ func (w *View) touched(from storeKid, lo, hi uintptr, deep bool) {
 
 // StoreKind is how a store tells that a value of a type changed.
 type StoreKind struct {
+	typ  reflect.Type
 	size uintptr
+	// copies are the spans copyTo copies a value by, for a flat type, or
+	// copier copies it whole; equals and equaler are the same for ==.
+	copies, equals spans
+	copier         func(dst, src unsafe.Pointer)
+	equaler        func(a, b unsafe.Pointer) bool
 	// flat says == compares the whole value, and that nothing in it is
 	// shared with other values: it holds no pointer, slice, map,
 	// interface, channel or func.
 	flat bool
 	// elem, for a pointer to a flat type, is that type: the value
-	// pointed to is compared, with elemEqual.
+	// pointed to is compared, with elemEqual, against a copy.
 	elem      reflect.Type
 	elemEqual func(a, b unsafe.Pointer) bool
+	elemCopy  func(dst, src unsafe.Pointer)
 	// eq is the type's Equal method, func (T) Equal(T) bool, at two
 	// addresses: what the store compares with, against a shallow copy.
 	eq func(a, b unsafe.Pointer) bool
+	// reflected says eq calls the method by reflection: a store made with
+	// its type known takes a kind of its own.
+	reflected bool
+}
+
+// copyTo copies a value from src to dst.
+func (k *StoreKind) copyTo(dst, src unsafe.Pointer) {
+	if k.copier != nil {
+		k.copier(dst, src)
+		return
+	}
+	k.copies.copy(dst, src)
+}
+
+// same is == for a flat type.
+func (k *StoreKind) same(a, b unsafe.Pointer) bool {
+	if k.equaler != nil {
+		return k.equaler(a, b)
+	}
+	return k.equals.equal(a, b)
 }
 
 // deep says the value holds what may change without == or its Equal
@@ -560,6 +652,35 @@ func equalMethod[T any]() func(a, b unsafe.Pointer) bool {
 	return nil
 }
 
+// timeEqual is time.Time's Equal.
+func timeEqual(a, b unsafe.Pointer) bool { return (*time.Time)(a).Equal(*(*time.Time)(b)) }
+
+// equalMethodOf is equalMethod for a type known only as t, calling the
+// method by reflection: for a zero Store of a type with an Equal, whose
+// methods must not name what compares T (see Store).
+func equalMethodOf(t reflect.Type) func(a, b unsafe.Pointer) bool {
+	if t == reflect.TypeFor[time.Time]() {
+		return timeEqual
+	}
+	r := t
+	if t.Kind() == reflect.Interface {
+		return nil
+	} else if t.Kind() != reflect.Pointer {
+		r = reflect.PointerTo(t)
+	}
+	m, ok := r.MethodByName("Equal")
+	if !ok || m.Type.NumIn() != 2 || m.Type.In(1) != t || m.Type.IsVariadic() || m.Type.NumOut() != 1 || m.Type.Out(0) != reflect.TypeFor[bool]() {
+		return nil
+	}
+	return func(a, b unsafe.Pointer) bool {
+		x := reflect.NewAt(t, a)
+		if r == t {
+			x = x.Elem()
+		}
+		return m.Func.Call([]reflect.Value{x, reflect.NewAt(t, b).Elem()})[0].Bool()
+	}
+}
+
 // kinds are the kinds of the types stores were made for, by type: an
 // app may make its stores on any goroutine, before it hands them to the
 // UI's.
@@ -568,27 +689,54 @@ var (
 	kinds   map[reflect.Type]*StoreKind
 )
 
-// kindOf is KindOf.
-func kindOf[T any]() *StoreKind { return KindOf[T]() }
-
 // KindOf returns how stores tell values of T changed.
-func KindOf[T any]() *StoreKind {
-	t := reflect.TypeFor[T]()
+func KindOf[T any]() *StoreKind { return kindOf(reflect.TypeFor[T](), equalMethod[T]) }
+
+// kindOf is KindOf for type t, whose Equal method equal returns; nil for
+// what knows t only by reflection.
+func kindOf(t reflect.Type, equal func() func(a, b unsafe.Pointer) bool) *StoreKind {
 	kindsMu.Lock()
 	defer kindsMu.Unlock()
-	if k := kinds[t]; k != nil {
+	k := kinds[t]
+	if k != nil && (k.eq == nil || !k.reflected || equal == nil) {
 		return k
 	}
-	k := &StoreKind{size: t.Size(), flat: flatType(t), eq: equalMethod[T]()}
-	if !k.flat && t.Kind() == reflect.Pointer && flatType(t.Elem()) {
+	k = &StoreKind{typ: t, size: t.Size(), flat: flatType(t)}
+	var ok bool
+	if k.copies, ok = spansOf(t, true); !ok {
+		k.copier = copyFunc(t)
+	}
+	if equal != nil {
+		k.eq = equal()
+	} else {
+		k.eq = equalMethodOf(t)
+		k.reflected = true
+	}
+	if k.flat {
+		if k.equals, ok = spansOf(t, false); !ok {
+			k.equaler = equalFunc(t)
+		}
+	} else if t.Kind() == reflect.Pointer && flatType(t.Elem()) {
 		k.elem = t.Elem()
-		k.elemEqual = equalFunc(t.Elem())
+		k.elemEqual, k.elemCopy = equalFunc(t.Elem()), copyFunc(t.Elem())
 	}
 	if kinds == nil {
 		kinds = map[reflect.Type]*StoreKind{}
 	}
 	kinds[t] = k
 	return k
+}
+
+// copyFunc returns what copies a value of type t from src to dst.
+func copyFunc(t reflect.Type) func(dst, src unsafe.Pointer) {
+	switch t.Kind() {
+	case reflect.Pointer, reflect.Map, reflect.Chan, reflect.Func, reflect.UnsafePointer:
+		return func(dst, src unsafe.Pointer) { *(*unsafe.Pointer)(dst) = *(*unsafe.Pointer)(src) }
+	}
+	if spans, ok := spansOf(t, true); ok {
+		return spans.copy
+	}
+	return func(dst, src unsafe.Pointer) { reflect.NewAt(t, dst).Elem().Set(reflect.NewAt(t, src).Elem()) }
 }
 
 // flatType reports whether == compares values of t whole: they hold no
@@ -612,66 +760,126 @@ func flatType(t reflect.Type) bool {
 	return false
 }
 
-// equalFunc returns == for values of t, a flat type, at two addresses:
-// for what a pointer points to, which generic code cannot name.
+// equalFunc returns == for values of t, a flat type, at two addresses.
 func equalFunc(t reflect.Type) func(a, b unsafe.Pointer) bool {
-	switch t.Kind() {
-	case reflect.Bool, reflect.Int8, reflect.Uint8:
-		return func(a, b unsafe.Pointer) bool { return *(*uint8)(a) == *(*uint8)(b) }
-	case reflect.Int16, reflect.Uint16:
-		return func(a, b unsafe.Pointer) bool { return *(*uint16)(a) == *(*uint16)(b) }
-	case reflect.Int32, reflect.Uint32:
-		return func(a, b unsafe.Pointer) bool { return *(*uint32)(a) == *(*uint32)(b) }
-	case reflect.Int, reflect.Uint, reflect.Int64, reflect.Uint64, reflect.Uintptr:
-		if t.Size() == 4 {
-			return func(a, b unsafe.Pointer) bool { return *(*uint32)(a) == *(*uint32)(b) }
-		}
-		return func(a, b unsafe.Pointer) bool { return *(*uint64)(a) == *(*uint64)(b) }
-	case reflect.Float32:
-		return func(a, b unsafe.Pointer) bool { return *(*float32)(a) == *(*float32)(b) }
-	case reflect.Float64:
-		return func(a, b unsafe.Pointer) bool { return *(*float64)(a) == *(*float64)(b) }
-	case reflect.Complex64:
-		return func(a, b unsafe.Pointer) bool { return *(*complex64)(a) == *(*complex64)(b) }
-	case reflect.Complex128:
-		return func(a, b unsafe.Pointer) bool { return *(*complex128)(a) == *(*complex128)(b) }
-	case reflect.String:
-		return func(a, b unsafe.Pointer) bool { return *(*string)(a) == *(*string)(b) }
-	case reflect.Array:
-		n, size := t.Len(), t.Elem().Size()
-		if n == 0 {
-			return func(a, b unsafe.Pointer) bool { return true }
-		}
-		eq := equalFunc(t.Elem())
-		return func(a, b unsafe.Pointer) bool {
-			for i := range n {
-				if !eq(unsafe.Add(a, uintptr(i)*size), unsafe.Add(b, uintptr(i)*size)) {
-					return false
-				}
+	if spans, ok := spansOf(t, false); ok {
+		return spans.equal
+	}
+	// An array too long to spell out.
+	n, size, eq := t.Len(), t.Elem().Size(), equalFunc(t.Elem())
+	return func(a, b unsafe.Pointer) bool {
+		for i := range n {
+			if !eq(unsafe.Add(a, uintptr(i)*size), unsafe.Add(b, uintptr(i)*size)) {
+				return false
 			}
-			return true
 		}
-	case reflect.Struct:
-		type field struct {
-			off uintptr
-			eq  func(a, b unsafe.Pointer) bool
-		}
-		var fields []field
-		for i := range t.NumField() {
-			f := t.Field(i)
-			if f.Name == "_" {
-				continue // == skips blank fields
+		return true
+	}
+}
+
+// span is a part of a flat value that compares or copies in one go: size
+// bytes at off, a string, or one that eq compares.
+type span struct {
+	off, size uintptr
+	eq        func(a, b unsafe.Pointer) bool
+}
+
+// text is the size of a span that is a string.
+const text = ^uintptr(0)
+
+type spans []span
+
+func (s spans) equal(a, b unsafe.Pointer) bool {
+	for i := range s {
+		s := &s[i]
+		a, b := unsafe.Add(a, s.off), unsafe.Add(b, s.off)
+		switch {
+		case s.size == 8:
+			if *(*uint64)(a) != *(*uint64)(b) {
+				return false
 			}
-			fields = append(fields, field{f.Offset, equalFunc(f.Type)})
-		}
-		return func(a, b unsafe.Pointer) bool {
-			for _, f := range fields {
-				if !f.eq(unsafe.Add(a, f.off), unsafe.Add(b, f.off)) {
-					return false
-				}
+		case s.size == text:
+			if *(*string)(a) != *(*string)(b) {
+				return false
 			}
-			return true
+		case s.eq != nil:
+			if !s.eq(a, b) {
+				return false
+			}
+		case unsafe.String((*byte)(a), s.size) != unsafe.String((*byte)(b), s.size):
+			return false
 		}
 	}
-	panic("reactive: equalFunc of a type that is not flat")
+	return true
 }
+
+func (s spans) copy(dst, src unsafe.Pointer) {
+	for i := range s {
+		s := &s[i]
+		dst, src := unsafe.Add(dst, s.off), unsafe.Add(src, s.off)
+		if s.size == text {
+			*(*string)(dst) = *(*string)(src)
+		} else {
+			copy(unsafe.Slice((*byte)(dst), s.size), unsafe.Slice((*byte)(src), s.size))
+		}
+	}
+}
+
+// spansOf returns the spans that compare the values of t as == does or,
+// for copying, that copy them: none for a type that is not flat, or that
+// takes too many.
+func spansOf(t reflect.Type, copying bool) (s spans, ok bool) {
+	const most = 64
+	var add func(t reflect.Type, off uintptr) bool
+	add = func(t reflect.Type, off uintptr) bool {
+		if len(s) > most {
+			return false
+		}
+		n := t.Size()
+		var eq func(a, b unsafe.Pointer) bool
+		switch t.Kind() {
+		case reflect.Bool, reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+			reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		case reflect.Float32:
+			eq = equalAt[float32]
+		case reflect.Float64:
+			eq = equalAt[float64]
+		case reflect.Complex64:
+			eq = equalAt[complex64]
+		case reflect.Complex128:
+			eq = equalAt[complex128]
+		case reflect.String:
+			s = append(s, span{off: off, size: text})
+			return true
+		case reflect.Array:
+			for i := range t.Len() {
+				if !add(t.Elem(), off+uintptr(i)*t.Elem().Size()) {
+					return false
+				}
+			}
+			return true
+		case reflect.Struct:
+			for i := range t.NumField() {
+				// == skips blank fields.
+				if f := t.Field(i); (copying || f.Name != "_") && !add(f.Type, off+f.Offset) {
+					return false
+				}
+			}
+			return true
+		default:
+			return false
+		}
+		if eq != nil && !copying {
+			s = append(s, span{off, 0, eq})
+		} else if l := len(s) - 1; l >= 0 && s[l].size != text && s[l].eq == nil && s[l].off+s[l].size == off {
+			s[l].size += n // It follows on the last.
+		} else {
+			s = append(s, span{off: off, size: n})
+		}
+		return true
+	}
+	ok = add(t, 0)
+	return s, ok
+}
+
+func equalAt[T comparable](a, b unsafe.Pointer) bool { return *(*T)(a) == *(*T)(b) }

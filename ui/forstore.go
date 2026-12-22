@@ -121,7 +121,7 @@ type forStoreRow[T any, K comparable] struct {
 	key   K
 	node  *Store[T]
 	index int
-	at    func() *T
+	at    func() unsafe.Pointer
 }
 
 // forStoreList is what a ForStore keeps: its rows by key, and how it makes them.
@@ -376,8 +376,8 @@ func (f *forStoreList[T, K]) newRow(k K, item T, i int) *forStoreRow[T, K] {
 	e.insert(f.id, r.group, 0)
 	e.x(r.group).key = k
 	if f.src != nil {
-		r.at = func() *T { return f.at(r) }
-		r.node = reactive.NewElement(f.view, r.at, f.kind, func() { f.moved(r) })
+		r.at = func() unsafe.Pointer { return unsafe.Pointer(f.at(r)) }
+		r.node = reactive.NewElement[T](f.view, r.at, f.kind, func() { f.moved(r) })
 	} else {
 		r.node = reactive.NewItem(item, f.kind, f.same)
 	}

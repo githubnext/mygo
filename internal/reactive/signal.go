@@ -16,8 +16,7 @@ type Signal[T any] struct {
 	_     noCopy
 	n     node
 	value T
-	// equal is nil only in a zero Signal not yet written, which takes
-	// zeroEqual as it first is.
+	// equal is nil in a zero Signal (see zeroSignal).
 	equal func(a, b T) bool
 }
 
@@ -48,14 +47,17 @@ func NewSignalFunc[T any](v T, equal func(a, b T) bool) *Signal[T] {
 // differ is the equal of a signal every write wakes the readers of.
 func differ[T any](a, b T) bool { return false }
 
-// zeroEqual is how a zero Signal compares its values: with == where T
-// compares, as NewSignal's, else not at all, as NewSignalFunc's with a nil
-// equal.
-func zeroEqual[T any]() func(a, b T) bool {
-	if reflect.TypeFor[T]().Comparable() {
-		return func(a, b T) bool { return any(a) == any(b) }
+// zeroSignal finds how a zero Signal, n, compares its values, as it is first
+// written to: with == where their type compares, as NewSignal's, else not at
+// all, as NewSignalFunc's with a nil equal. ptr is a pointer of their type:
+// Set calls nothing generic, as a package that only mentions a Signal[T]
+// compiles its methods and all that they call.
+func zeroSignal(n *node, ptr any) {
+	if reflect.TypeOf(ptr).Elem().Comparable() {
+		n.status |= compares
+	} else {
+		n.status |= differs
 	}
-	return differ[T]
 }
 
 // Get returns the value, and subscribes the memo or effect running to it.
@@ -73,10 +75,13 @@ func (s *Signal[T]) Set(v T) {
 		checkWrite(&s.n)
 	}
 	if s.equal == nil {
-		// A zero Signal, written for the first time.
-		s.equal = zeroEqual[T]()
-	}
-	if s.equal(s.value, v) {
+		if s.n.status&(compares|differs) == 0 {
+			zeroSignal(&s.n, &s.value)
+		}
+		if s.n.status&compares != 0 && any(s.value) == any(v) {
+			return
+		}
+	} else if s.equal(s.value, v) {
 		return
 	}
 	s.value = v
@@ -138,12 +143,18 @@ func NewMemoFunc[T any](fn func() T, equal func(a, b T) bool) *Memo[T] {
 func newMemo[T any](fn func() T, equal func(a, b T) bool) *Memo[T] {
 	m := &Memo[T]{fn: fn, equal: equal}
 	m.n = node{kind: kindMemo, flags: dirty}
-	m.n.self = m
+	m.n.self = (*memoRun[T])(m)
 	adopt(&m.n)
 	return m
 }
 
-func (m *Memo[T]) compute() bool {
+// memoRun is a Memo as its node's self, which computes it. It is a type of
+// its own for a Memo to have no methods but the public ones: a package that
+// only mentions a Memo[T] compiles every method it has, and one that makes
+// memos of T compiles memoRun's.
+type memoRun[T any] Memo[T]
+
+func (m *memoRun[T]) compute() bool {
 	rt.stats.Memos++
 	if m.n.inner != nil {
 		m.n.inner.disposeOwned()
@@ -163,7 +174,7 @@ func (m *Memo[T]) compute() bool {
 // computed ends a run of compute that read a value not ready or failed,
 // or that ran through after one did: off the path of a memo that never
 // waits.
-func (m *Memo[T]) computed(v T, st status, first bool) bool {
+func (m *memoRun[T]) computed(v T, st status, first bool) bool {
 	if st != 0 {
 		// It read a value not ready, or failed: that is its value now,
 		// which its readers take, and a failure of its own is over.
@@ -194,7 +205,7 @@ func (m *Memo[T]) computed(v T, st status, first bool) bool {
 // that read a value not ready, or failed, stops there and reports its
 // status: the memo keeps what it read, clean, to compute again when that
 // changes.
-func (m *Memo[T]) get() (v T, st status) {
+func (m *memoRun[T]) get() (v T, st status) {
 	s := begin(&m.n)
 	ok := false
 	defer func() {
