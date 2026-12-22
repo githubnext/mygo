@@ -5,6 +5,7 @@ examples/*/dist/
 examples/*/build/
 /mygo
 /cmd/mygo/mygo
+*.test
 packages/cli/npm/*/bin/
 .DS_Store
 mygo.ts
