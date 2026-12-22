@@ -55,6 +55,10 @@ var Plugin = New(Options{})
 
 // New returns the plugin with options.
 func New(opts Options) mygo.Plugin {
+	return mygo.Plugin{Name: "websocket", Service: mygo.NewService(newService(opts))}
+}
+
+func newService(opts Options) *service {
 	if opts.Client == nil {
 		opts.Client = &http.Client{Transport: netproxy.Transport()}
 	}
@@ -64,7 +68,7 @@ func New(opts Options) mygo.Plugin {
 	if opts.CloseTimeout <= 0 {
 		opts.CloseTimeout = 5 * time.Second
 	}
-	return mygo.Plugin{Name: "websocket", Service: &service{opts: opts, conns: map[key]*conn{}}}
+	return &service{opts: opts, conns: map[key]*conn{}}
 }
 
 type service struct {

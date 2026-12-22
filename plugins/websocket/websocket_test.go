@@ -112,7 +112,7 @@ func next(t *testing.T, events <-chan event) event {
 func TestWebSocket(t *testing.T) {
 	srv := testServer(t, echo)
 	url := "ws" + strings.TrimPrefix(srv.URL, "http")
-	s := New(Options{}).Service.(*service)
+	s := newService(Options{})
 
 	events, _ := open(t, s, connectOptions{ID: "a", URL: url, Protocols: []string{"chat", "v2"}, Headers: [][2]string{{"origin", "https://example.com"}}})
 	if e := next(t, events); e.Type != "open" || e.Protocol != "chat" {
@@ -171,7 +171,7 @@ func TestWebSocket(t *testing.T) {
 	if e := next(t, events); e.Type != "close" || e.Code != 1006 || !strings.Contains(e.Error, "400") {
 		t.Errorf("rejected handshake: %+v", e)
 	}
-	deny := New(Options{Allow: func(*http.Request) bool { return false }}).Service.(*service)
+	deny := newService(Options{Allow: func(*http.Request) bool { return false }})
 	events, _ = open(t, deny, connectOptions{ID: "d", URL: url})
 	if e := next(t, events); !strings.Contains(e.Error, "does not allow") {
 		t.Errorf("Allow: %+v", e)
@@ -185,7 +185,7 @@ func TestWebSocketPageGoesAway(t *testing.T) {
 		code, _, _ := parseClose(data)
 		closed <- code
 	})
-	s := New(Options{}).Service.(*service)
+	s := newService(Options{})
 	events, cancel := open(t, s, connectOptions{ID: "a", URL: "ws" + strings.TrimPrefix(srv.URL, "http")})
 	next(t, events)
 	cancel()
@@ -210,7 +210,7 @@ func TestWebSocketCloseTimeout(t *testing.T) {
 	srv := testServer(t, func(r *http.Request, c *conn) {
 		time.Sleep(2 * time.Second) // never answers the close
 	})
-	s := New(Options{CloseTimeout: 100 * time.Millisecond}).Service.(*service)
+	s := newService(Options{CloseTimeout: 100 * time.Millisecond})
 	events, _ := open(t, s, connectOptions{ID: "a", URL: "ws" + strings.TrimPrefix(srv.URL, "http")})
 	next(t, events)
 	s.send(1, "a", 1, message{Type: "close", Code: 1000})
@@ -280,7 +280,7 @@ func TestWebSocketBlockedWrite(t *testing.T) {
 				sc.Conn = nc
 				return sc, err
 			}}
-			s := New(Options{Client: &http.Client{Transport: tr}, CloseTimeout: time.Millisecond}).Service.(*service)
+			s := newService(Options{Client: &http.Client{Transport: tr}, CloseTimeout: time.Millisecond})
 			events, _ := open(t, s, connectOptions{ID: "a", URL: "ws" + strings.TrimPrefix(srv.URL, "http")})
 			if e := next(t, events); e.Type != "open" {
 				t.Fatalf("open: %+v", e)

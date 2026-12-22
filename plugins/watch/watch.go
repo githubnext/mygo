@@ -97,6 +97,11 @@ type service struct {
 // New returns the plugin with opts. mygo.Use panics when a root is not an
 // absolute path to a directory or a file, after resolving its symlinks.
 func New(opts Options) mygo.Plugin {
+	s := newService(opts)
+	return mygo.Plugin{Name: "watch", Service: mygo.NewService(s), Setup: s.setup}
+}
+
+func newService(opts Options) *service {
 	roots := make(map[string]Root, len(opts.Roots))
 	for k, v := range opts.Roots {
 		roots[k] = v
@@ -108,10 +113,9 @@ func New(opts Options) mygo.Plugin {
 	if opts.MaxWatches == 0 {
 		opts.MaxWatches = 128
 	}
-	s := &service{opts: opts, identities: make(map[string]os.FileInfo), active: make(map[*active]bool), factory: func(ctx context.Context, path string, o mygo.FileWatchOptions) (watcher, error) {
+	return &service{opts: opts, identities: make(map[string]os.FileInfo), active: make(map[*active]bool), factory: func(ctx context.Context, path string, o mygo.FileWatchOptions) (watcher, error) {
 		return mygo.WatchFiles(ctx, path, o)
 	}}
-	return mygo.Plugin{Name: "watch", Service: s, Setup: s.setup}
 }
 
 var alias = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)

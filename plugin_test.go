@@ -14,7 +14,7 @@ func (pluginService) Ping(s string) string { return "pong " + s }
 
 func TestUse(t *testing.T) {
 	setups := 0
-	useForTest(t, Plugin{Name: "test-ping", Service: pluginService{}, Setup: func() error { setups++; return nil }})
+	useForTest(t, Plugin{Name: "test-ping", Service: NewService(pluginService{}), Setup: func() error { setups++; return nil }})
 	if setups != 1 {
 		t.Errorf("Setup ran %d times", setups)
 	}
@@ -42,7 +42,7 @@ func TestUse(t *testing.T) {
 		"empty name": {},
 		"upper case": {Name: "Fetch"},
 		"reserved":   {Name: "mygo"},
-		"bad":        {Name: "test-bad", Service: badService{}},
+		"bad":        {Name: "test-bad", Service: NewService(badService{})},
 		"setup":      {Name: "test-setup", Setup: func() error { return errors.New("no") }},
 	} {
 		func() {

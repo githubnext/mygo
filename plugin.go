@@ -22,11 +22,26 @@ type Plugin struct {
 	// Name identifies the plugin: lowercase letters, digits and hyphens,
 	// starting with a letter, e.g. "fetch". "mygo" is reserved.
 	Name string
-	// Service is bound as "plugin:<Name>", when not nil.
-	Service any
+	// Service is bound as "plugin:<Name>", when not nil: NewService makes
+	// it of a value with the plugin's methods.
+	Service *Service
 	// Setup runs once, when Use is called with the plugin, to add
 	// listeners, protocols and the like. An error makes Use panic.
 	Setup func() error
+}
+
+// Service is what a plugin binds for its JavaScript package to call.
+type Service struct{ bind func(name string) error }
+
+// NewService returns the service whose methods are svc's exported ones, as
+// Bind has them.
+//
+// It is a function so that only apps that use a plugin with a service link
+// bind: listing methods with reflect makes the linker keep every exported
+// method of the program, and Use must not cost that to an app whose
+// plugins have none.
+func NewService(svc any) *Service {
+	return &Service{bind: func(name string) error { return bind(name, svc, true) }}
 }
 
 var plugins struct {
@@ -57,7 +72,7 @@ func use(p Plugin) error {
 		return fmt.Errorf("mygo: plugin %s is already used", p.Name)
 	}
 	if p.Service != nil {
-		if err := bind(pluginPrefix+p.Name, p.Service, true); err != nil {
+		if err := p.Service.bind(pluginPrefix + p.Name); err != nil {
 			plugins.Unlock()
 			return fmt.Errorf("mygo: plugin %s: %s", p.Name, strings.TrimPrefix(err.Error(), "mygo: "))
 		}

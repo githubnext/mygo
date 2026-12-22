@@ -51,10 +51,14 @@ var Plugin = New(Options{})
 
 // New returns the plugin with options.
 func New(opts Options) mygo.Plugin {
+	return mygo.Plugin{Name: "fetch", Service: mygo.NewService(newService(opts))}
+}
+
+func newService(opts Options) *service {
 	if opts.Client == nil {
 		opts.Client = &http.Client{Transport: netproxy.Transport()}
 	}
-	return mygo.Plugin{Name: "fetch", Service: &service{opts}}
+	return &service{opts}
 }
 
 type service struct{ opts Options }

@@ -58,7 +58,7 @@ func TestFetch(t *testing.T) {
 	})
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
-	s := New(Options{}).Service.(*service)
+	s := newService(Options{})
 
 	parts, err := run(t, s, request{
 		URL:     srv.URL + "/echo",
@@ -114,7 +114,7 @@ func TestFetch(t *testing.T) {
 		t.Error("fetched a file URL")
 	}
 
-	deny := New(Options{Allow: func(r *http.Request) bool { return r.URL.Path != "/echo" }}).Service.(*service)
+	deny := newService(Options{Allow: func(r *http.Request) bool { return r.URL.Path != "/echo" }})
 	if _, err = run(t, deny, request{URL: srv.URL + "/echo", Method: "GET"}); err == nil || !strings.Contains(err.Error(), "does not allow") {
 		t.Errorf("Allow: %v", err)
 	}
@@ -132,9 +132,9 @@ func TestFetchAllowRedirect(t *testing.T) {
 	mux.HandleFunc("/denied", func(w http.ResponseWriter, r *http.Request) { deniedHits++ })
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
-	s := New(Options{Client: srv.Client(), Allow: func(r *http.Request) bool {
+	s := newService(Options{Client: srv.Client(), Allow: func(r *http.Request) bool {
 		return r.URL.Path != "/denied"
-	}}).Service.(*service)
+	}})
 
 	parts, err := run(t, s, request{URL: srv.URL + "/start", Method: "GET"})
 	if err == nil || !strings.Contains(err.Error(), "does not allow") || len(parts) != 0 || deniedHits != 0 {
@@ -152,7 +152,7 @@ func TestFetchEmptyBody(t *testing.T) {
 		fmt.Fprintf(w, "%s %v %q %q", r.Method, r.TransferEncoding, r.Header.Get("Content-Length"), b)
 	}))
 	defer srv.Close()
-	s := New(Options{}).Service.(*service)
+	s := newService(Options{})
 	for _, method := range []string{"POST", "PUT", "PATCH"} {
 		parts, err := run(t, s, request{URL: srv.URL, Method: method, Body: []byte{}})
 		if err != nil {
@@ -178,7 +178,7 @@ func TestFetchFiltersCookieHeaders(t *testing.T) {
 	}
 	client := srv.Client()
 	client.Jar = jar
-	s := New(Options{Client: client}).Service.(*service)
+	s := newService(Options{Client: client})
 	parts, err := run(t, s, request{URL: srv.URL, Method: "GET"})
 	if err != nil {
 		t.Fatal(err)
@@ -212,7 +212,7 @@ func TestFetchStops(t *testing.T) {
 	}))
 	defer srv.Close()
 	defer close(release)
-	s := New(Options{}).Service.(*service)
+	s := newService(Options{})
 
 	// A streamed body arrives as it is written, and the request stops
 	// when the page stops taking it.

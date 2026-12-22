@@ -95,7 +95,7 @@ and an optional `Setup` that runs when the app uses it:
 package clock
 
 // Plugin gives pages the time of the Go side.
-var Plugin = mygo.Plugin{Name: "clock", Service: service{}}
+var Plugin = mygo.Plugin{Name: "clock", Service: mygo.NewService(service{})}
 
 type service struct{}
 

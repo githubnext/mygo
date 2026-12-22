@@ -44,11 +44,15 @@ var Plugin = New(Options{})
 // New returns a plugin with options. Connections belong to their page,
 // close when it navigates away or its window closes, and close on app quit.
 func New(opts Options) mygo.Plugin {
-	s := &service{opts: opts, dbs: map[key]*connection{}}
-	return mygo.Plugin{Name: "sqlite", Service: s, Setup: func() error {
+	s := newService(opts)
+	return mygo.Plugin{Name: "sqlite", Service: mygo.NewService(s), Setup: func() error {
 		mygo.App.OnQuit(s.shutdown)
 		return nil
 	}}
+}
+
+func newService(opts Options) *service {
+	return &service{opts: opts, dbs: map[key]*connection{}}
 }
 
 // key identifies a connection: by its page (a *mygo.Page), as a window

@@ -29,7 +29,7 @@ func TestPluginBindings(t *testing.T) {
 
 func TestPageOwnershipAndCleanup(t *testing.T) {
 	needSQLite(t)
-	s := New(Options{Directory: t.TempDir()}).Service.(*service)
+	s := newService(Options{Directory: t.TempDir()})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	id, err := s.open(ctx, 1, ":memory:", openOptions{})
@@ -87,7 +87,7 @@ func TestPageDatabaseNames(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "link.db")
 	if err := os.Symlink(filepath.Join(t.TempDir(), "outside.db"), path); err == nil {
-		s := New(Options{Directory: dir}).Service.(*service)
+		s := newService(Options{Directory: dir})
 		if _, err := s.open(context.Background(), 1, "link.db", openOptions{}); err == nil || !strings.Contains(err.Error(), "symbolic link") {
 			t.Fatal(err)
 		}

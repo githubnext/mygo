@@ -55,11 +55,11 @@ func pluginFixture(t *testing.T, opts Options) (*service, string, any) {
 	if opts.Roots == nil {
 		opts.Roots = map[string]Root{"project": {Path: dir}}
 	}
-	p := New(opts)
-	if err = p.Setup(); err != nil {
+	s := newService(opts)
+	if err = s.setup(); err != nil {
 		t.Fatal(err)
 	}
-	return p.Service.(*service), dir, new(int)
+	return s, dir, new(int)
 }
 
 // collect runs req for page and returns the parts sent, and as the last
@@ -271,12 +271,12 @@ func TestReplacedRoot(t *testing.T) {
 }
 
 func TestDenyUnknownRoot(t *testing.T) {
-	p := New(Options{})
-	if err := p.Setup(); err != nil {
+	s := newService(Options{})
+	if err := s.setup(); err != nil {
 		t.Fatal(err)
 	}
 	for _, root := range []string{"project", "../", "/tmp", `C:\secret`, "a:b"} {
-		parts := collect(p.Service.(*service), context.Background(), new(int), request{Root: root})
+		parts := collect(s, context.Background(), new(int), request{Root: root})
 		if len(parts) != 1 || parts[0].Code != "denied" {
 			t.Fatalf("%q: %+v", root, parts)
 		}
@@ -293,15 +293,14 @@ func TestCanonicalRoot(t *testing.T) {
 	if err := os.Symlink(dir, link); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
-	p := New(Options{Roots: map[string]Root{"project": {Path: link}}})
-	if err := p.Setup(); err != nil {
+	s := newService(Options{Roots: map[string]Root{"project": {Path: link}}})
+	if err := s.setup(); err != nil {
 		t.Fatal(err)
 	}
 	want, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := p.Service.(*service)
 	if got := s.opts.Roots["project"].Path; got != want {
 		t.Fatalf("root = %q, want %q", got, want)
 	}

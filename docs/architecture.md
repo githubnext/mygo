@@ -1615,8 +1615,9 @@ so that only the page that made the call may cancel it. `Bind` validates every p
 `Bind` lists a service's methods with `reflect.Type.Method`, and a program
 that does that keeps every exported method of every type in an interface,
 since the linker cannot tell which it calls: about 2.5 MB of a native UI
-app. So only apps that call `Bind` (or `Use` a plugin with a service) link
-it. MyGo's own service, `mygo:window` behind `window.mygo.window`, is bound
+app. So only apps that call `Bind`, or use a plugin with a service, link it:
+a plugin gives its service with `NewService`, a function, so that `Use`
+itself doesn't reach `bind`. `TestPluginSize` holds this. MyGo's own service, `mygo:window` behind `window.mygo.window`, is bound
 by `bindFuncs`, from funcs, without it; `go build -ldflags=-dumpdep`
 prints `<ReflectMethod>` on what does it. Its title bar's controls are
 linked into every app, as the window's first page binds them; those that

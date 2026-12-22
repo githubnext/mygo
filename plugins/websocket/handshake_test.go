@@ -29,7 +29,7 @@ func TestHandshakeRequiresRequestedSubprotocol(t *testing.T) {
 				rw.Flush()
 			}))
 			defer srv.Close()
-			s := New(Options{}).Service.(*service)
+			s := newService(Options{})
 			events, _ := open(t, s, connectOptions{ID: "test", URL: srv.URL, Protocols: tc.protocols})
 			ev := next(t, events)
 			if tc.wantOpen {
