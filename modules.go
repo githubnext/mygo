@@ -383,7 +383,9 @@ func (s *ScreenModule) DisplayMatching(r Rectangle) Display {
 
 // OnDisplaysChanged is called when displays are added, removed or change
 // resolution.
-func (s *ScreenModule) OnDisplaysChanged(fn func()) (off func()) { return s.onChanged.add(fn, false) }
+func (s *ScreenModule) OnDisplaysChanged(fn func()) (off func()) {
+	return listen(&s.onChanged, fn, false)
+}
 
 func (s *ScreenModule) changed() { fire(&s.onChanged) }
 
@@ -680,7 +682,7 @@ func defaultWindowButtons(goos string) WindowButtons {
 
 // OnUpdated is called when the effective appearance, or the desktop's
 // preferences (Preferences), change.
-func (t *ThemeModule) OnUpdated(fn func()) (off func()) { return t.onUpdated.add(fn, false) }
+func (t *ThemeModule) OnUpdated(fn func()) (off func()) { return listen(&t.onUpdated, fn, false) }
 
 // changed forgets the preferences read before and tells the listeners that
 // the system appearance changed. Main thread only.
@@ -1044,7 +1046,7 @@ func (t *Tray) Destroy() {
 // the double click time. While nothing listens the icon answers no
 // activation, so its menu still opens on the first click.
 func (t *Tray) OnClick(fn func()) func() {
-	off := t.onClick.add(fn, false)
+	off := listen(&t.onClick, fn, false)
 	t.activatable()
 	return func() {
 		off()
@@ -1056,12 +1058,12 @@ func (t *Tray) OnClick(fn func()) func() {
 // reads the listeners on the main thread, so that the last call wins
 // whichever goroutines add and remove them.
 func (t *Tray) activatable() {
-	t.do(func(n platform.Tray) { n.SetActivatable(t.onClick.len() > 0) })
+	t.do(func(n platform.Tray) { n.SetActivatable(t.onClick.list.len() > 0) })
 }
 
 // OnRightClick is called when the icon is right-clicked, or Control-clicked
 // on macOS.
-func (t *Tray) OnRightClick(fn func()) (off func()) { return t.onRight.add(fn, false) }
+func (t *Tray) OnRightClick(fn func()) (off func()) { return listen(&t.onRight, fn, false) }
 
 // Dark reports whether the bar the icon shows on is dark: the macOS menu
 // bar, as AppKit tints its items (by the system's appearance, or the
@@ -1081,7 +1083,7 @@ func (t *Tray) Dark() bool {
 // OnAppearanceChange is called when the bar the icon shows on turns dark
 // or light (see Dark), on the main thread: set the icon drawn for it
 // again.
-func (t *Tray) OnAppearanceChange(fn func()) (off func()) { return t.onAppearance.add(fn, false) }
+func (t *Tray) OnAppearanceChange(fn func()) (off func()) { return listen(&t.onAppearance, fn, false) }
 
 // NotificationOptions configures a desktop notification.
 type NotificationOptions struct {
@@ -1331,7 +1333,7 @@ func ClearNotifications() {
 }
 
 // OnClick is called when the user clicks the notification.
-func (n *Notification) OnClick(fn func()) (off func()) { return n.onClick.add(fn, false) }
+func (n *Notification) OnClick(fn func()) (off func()) { return listen(&n.onClick, fn, false) }
 
 func notificationClicked(id string) {
 	notifications.Lock()

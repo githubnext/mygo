@@ -2021,7 +2021,7 @@ func (w *Window) CapturePage() ([]byte, error) {
 			deliver(ch, result{err: errLoopStopped})
 			return
 		}
-		off = w.onClosed.add(func() { deliver(ch, result{err: errDestroyed}) }, false)
+		off = listen(&w.onClosed, func() { deliver(ch, result{err: errDestroyed}) }, false)
 		n.CapturePage(func(png []byte, err error) { deliver(ch, result{png, err}) })
 	})
 	if !ran {
@@ -2332,22 +2332,22 @@ func (w *Window) flush() {
 // OnClose is called when the window is about to close. Call
 // e.PreventDefault to keep it open, except when the OS ends the session
 // (see Application.OnBeforeQuit): the window closes then all the same.
-func (w *Window) OnClose(fn func(e *CloseEvent)) (off func()) { return w.onClose.add(fn, false) }
+func (w *Window) OnClose(fn func(e *CloseEvent)) (off func()) { return listen(&w.onClose, fn, false) }
 
 // OnClosed is called after the window has been closed.
-func (w *Window) OnClosed(fn func()) (off func()) { return w.onClosed.add(fn, false) }
+func (w *Window) OnClosed(fn func()) (off func()) { return listen(&w.onClosed, fn, false) }
 
 // OnFocus is called when the window gains focus.
-func (w *Window) OnFocus(fn func()) (off func()) { return w.onFocus.add(fn, false) }
+func (w *Window) OnFocus(fn func()) (off func()) { return listen(&w.onFocus, fn, false) }
 
 // OnBlur is called when the window loses focus.
-func (w *Window) OnBlur(fn func()) (off func()) { return w.onBlur.add(fn, false) }
+func (w *Window) OnBlur(fn func()) (off func()) { return listen(&w.onBlur, fn, false) }
 
 // OnShow is called when the window is shown.
-func (w *Window) OnShow(fn func()) (off func()) { return w.onShow.add(fn, false) }
+func (w *Window) OnShow(fn func()) (off func()) { return listen(&w.onShow, fn, false) }
 
 // OnHide is called when the window is hidden.
-func (w *Window) OnHide(fn func()) (off func()) { return w.onHide.add(fn, false) }
+func (w *Window) OnHide(fn func()) (off func()) { return listen(&w.onHide, fn, false) }
 
 // OnReadyToShow is called once, when the first page is ready to be
 // displayed. Create the window with Hidden and call Show here to avoid a
@@ -2355,10 +2355,10 @@ func (w *Window) OnHide(fn func()) (off func()) { return w.onHide.add(fn, false)
 // unless an OnDidFailLoad listener loaded another, which the window then
 // waits for. A window showing Content is ready once it drew its first
 // frame, which a hidden window draws while hidden.
-func (w *Window) OnReadyToShow(fn func()) (off func()) { return w.onReadyToShow.add(fn, false) }
+func (w *Window) OnReadyToShow(fn func()) (off func()) { return listen(&w.onReadyToShow, fn, false) }
 
 // OnResize is called after the window was resized.
-func (w *Window) OnResize(fn func()) (off func()) { return w.onResize.add(fn, false) }
+func (w *Window) OnResize(fn func()) (off func()) { return listen(&w.onResize, fn, false) }
 
 // OnFileDrop is called when files, for example from Finder or Explorer, are
 // dropped on the page, with their paths. The app's own pages also get them,
@@ -2372,68 +2372,70 @@ func (w *Window) OnResize(fn func()) (off func()) { return w.onResize.add(fn, fa
 // that dropping them there reaches OnFileDrop instead of replacing the page
 // with the file.
 func (w *Window) OnFileDrop(fn func(e *FileDropEvent)) (off func()) {
-	return w.onFileDrop.add(fn, false)
+	return listen(&w.onFileDrop, fn, false)
 }
 
 // OnMove is called after the window was moved.
-func (w *Window) OnMove(fn func()) (off func()) { return w.onMove.add(fn, false) }
+func (w *Window) OnMove(fn func()) (off func()) { return listen(&w.onMove, fn, false) }
 
 // OnMaximize is called when the window is maximized.
-func (w *Window) OnMaximize(fn func()) (off func()) { return w.onMaximize.add(fn, false) }
+func (w *Window) OnMaximize(fn func()) (off func()) { return listen(&w.onMaximize, fn, false) }
 
 // OnUnmaximize is called when the window leaves the maximized state.
-func (w *Window) OnUnmaximize(fn func()) (off func()) { return w.onUnmaximize.add(fn, false) }
+func (w *Window) OnUnmaximize(fn func()) (off func()) { return listen(&w.onUnmaximize, fn, false) }
 
 // OnMinimize is called when the window is minimized.
-func (w *Window) OnMinimize(fn func()) (off func()) { return w.onMinimize.add(fn, false) }
+func (w *Window) OnMinimize(fn func()) (off func()) { return listen(&w.onMinimize, fn, false) }
 
 // OnRestore is called when the window is restored from minimized.
-func (w *Window) OnRestore(fn func()) (off func()) { return w.onRestore.add(fn, false) }
+func (w *Window) OnRestore(fn func()) (off func()) { return listen(&w.onRestore, fn, false) }
 
 // OnEnterFullScreen is called when the window entered full screen.
 func (w *Window) OnEnterFullScreen(fn func()) (off func()) {
-	return w.onEnterFullScreen.add(fn, false)
+	return listen(&w.onEnterFullScreen, fn, false)
 }
 
 // OnLeaveFullScreen is called when the window left full screen.
 func (w *Window) OnLeaveFullScreen(fn func()) (off func()) {
-	return w.onLeaveFullScreen.add(fn, false)
+	return listen(&w.onLeaveFullScreen, fn, false)
 }
 
 // OnPageTitleUpdated is called when the page's <title> changes. Preventing
 // the event keeps the native window title.
 func (p *Page) OnPageTitleUpdated(fn func(e *TitleEvent)) (off func()) {
-	return p.w.onPageTitleUpdated.add(fn, false)
+	return listen(&p.w.onPageTitleUpdated, fn, false)
 }
 
 // OnWillNavigate is called before the page navigates to another URL, for
 // example after a link click. Preventing the event cancels the navigation.
 // It is not called for LoadURL and friends.
 func (p *Page) OnWillNavigate(fn func(e *NavigateEvent)) (off func()) {
-	return p.w.onWillNavigate.add(fn, false)
+	return listen(&p.w.onWillNavigate, fn, false)
 }
 
 // OnDidNavigate is called when a navigation committed and a new page
 // started.
 func (p *Page) OnDidNavigate(fn func(url string)) (off func()) {
-	return p.w.onDidNavigate.add(fn, false)
+	return listen(&p.w.onDidNavigate, fn, false)
 }
 
 // OnDOMReady is called when the page's DOM is ready (DOMContentLoaded).
-func (p *Page) OnDOMReady(fn func()) (off func()) { return p.w.onDOMReady.add(fn, false) }
+func (p *Page) OnDOMReady(fn func()) (off func()) { return listen(&p.w.onDOMReady, fn, false) }
 
 // OnDidFinishLoad is called when the page finished loading.
-func (p *Page) OnDidFinishLoad(fn func()) (off func()) { return p.w.onDidFinishLoad.add(fn, false) }
+func (p *Page) OnDidFinishLoad(fn func()) (off func()) {
+	return listen(&p.w.onDidFinishLoad, fn, false)
+}
 
 // OnDidFailLoad is called when the page failed to load.
 func (p *Page) OnDidFailLoad(fn func(err *LoadError)) (off func()) {
-	return p.w.onDidFailLoad.add(fn, false)
+	return listen(&p.w.onDidFailLoad, fn, false)
 }
 
 // OnRenderProcessGone is called when the web content process crashed or
 // was killed. Call Reload to recover.
 func (p *Page) OnRenderProcessGone(fn func(reason string)) (off func()) {
-	return p.w.onRenderGone.add(fn, false)
+	return listen(&p.w.onRenderGone, fn, false)
 }
 
 func (w *Window) readyToShow() {
@@ -2579,7 +2581,7 @@ func (h *windowHandler) WillNavigate(nav platform.Navigation) bool {
 	if !nav.IsMainFrame || nav.Unasked {
 		return true
 	}
-	if h.w.untrusted && h.w.onWillNavigate.len() == 0 {
+	if h.w.untrusted && h.w.onWillNavigate.list.len() == 0 {
 		return pageOrigin(nav.URL) == h.w.origin
 	}
 	e := &NavigateEvent{URL: nav.URL, UserInitiated: nav.UserInitiated}
@@ -2721,7 +2723,7 @@ func (h *windowHandler) CaptureStateChanged(kind platform.CaptureKind, state pla
 		return
 	}
 	h.w.capture[k] = state
-	for _, fn := range h.w.onCaptureStateChanged.snapshot() {
+	for _, fn := range listening(&h.w.onCaptureStateChanged) {
 		fn(k, CaptureState(state))
 	}
 }

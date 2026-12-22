@@ -48,12 +48,12 @@ type Download struct {
 // Downloads directory, and those of an untrusted page
 // (PageOptions.Untrusted) are canceled.
 func (p *Page) OnWillDownload(fn func(e *DownloadEvent)) (off func()) {
-	return p.w.onWillDownload.add(fn, false)
+	return listen(&p.w.onWillDownload, fn, false)
 }
 
 // OnDownloadDone is called when a download ended.
 func (p *Page) OnDownloadDone(fn func(d *Download)) (off func()) {
-	return p.w.onDownloadDone.add(fn, false)
+	return listen(&p.w.onDownloadDone, fn, false)
 }
 
 // DownloadStarted asks the listeners where to save a download, and
@@ -64,7 +64,7 @@ func (h *windowHandler) DownloadStarted(url, suggested string) string {
 	served := servingScheme
 	servingScheme = false
 	w := h.w
-	if w.untrusted && w.onWillDownload.len() == 0 {
+	if w.untrusted && w.onWillDownload.list.len() == 0 {
 		return ""
 	}
 	name := filepath.Base(filepath.Clean("/" + strings.ReplaceAll(suggested, `\`, "/")))
@@ -331,7 +331,7 @@ func downloadProgressed(h platform.WindowHandler, url, path string, received, to
 // unknown. It runs on the main thread. The returned function removes the
 // listener.
 func (c *DownloadControl) OnProgress(fn func(received, total int64)) (off func()) {
-	off = c.onProgress.add(func() { fn(c.received, c.total) }, false)
+	off = listen(&c.onProgress, func() { fn(c.received, c.total) }, false)
 	c.watch.Store(true)
 	c.watchEngine()
 	return off

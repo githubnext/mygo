@@ -34,7 +34,7 @@ var clipboardChanges clipboardChangeWatch
 // during a call are delivered after it returns.
 func (ClipboardModule) OnChanged(fn func()) (off func()) {
 	w := &clipboardChanges
-	remove := w.listeners.add(fn, false)
+	remove := listen(&w.listeners, fn, false)
 	w.update()
 	return func() {
 		remove()
@@ -65,7 +65,7 @@ func (w *clipboardChangeWatch) sync() {
 		afterClipboardOperations = w.schedule
 		App.OnQuit(w.close)
 	}
-	switch n := w.listeners.len(); {
+	switch n := w.listeners.list.len(); {
 	case n == 0 && w.stop != nil:
 		w.halt()
 	case n != 0 && w.stop == nil:
@@ -101,7 +101,7 @@ func (w *clipboardChangeWatch) schedule() {
 		}
 		w.dirty, w.firing = false, true
 		defer func() { w.firing = false; w.schedule() }()
-		for _, fn := range w.listeners.snapshot() {
+		for _, fn := range listening(&w.listeners) {
 			if generation != w.generation {
 				return // a listener removed the last ones, or the app quit
 			}
@@ -123,6 +123,6 @@ func (w *clipboardChangeWatch) halt() {
 
 // close ends the observation when the app quits.
 func (w *clipboardChangeWatch) close() {
-	w.listeners.clear()
+	w.listeners.list.clear()
 	w.halt()
 }

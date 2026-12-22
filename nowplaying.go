@@ -167,7 +167,7 @@ func (n *NowPlayingModule) Info() (NowPlayingInfo, bool) {
 // pauses or moves as it asks, and says so with SetPlayback (or Set, for
 // another track).
 func (n *NowPlayingModule) OnCommand(fn func(cmd MediaCommand, position time.Duration)) (off func()) {
-	return n.onCommand.add(fn, false)
+	return listen(&n.onCommand, fn, false)
 }
 
 // Control lets the media keys and the system's controls drive p, as an
@@ -367,7 +367,7 @@ func (n *NowPlayingModule) command(cmd platform.MediaCommand, position time.Dura
 	}
 	position = max(position, 0)
 	n.mu.Unlock()
-	for _, fn := range n.onCommand.snapshot() {
+	for _, fn := range listening(&n.onCommand) {
 		fn(c, position)
 	}
 }

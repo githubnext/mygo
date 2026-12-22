@@ -34,7 +34,7 @@ func (p *PowerModule) OnUnlockScreen(fn func()) (off func()) { return p.add(&p.o
 
 // add registers a listener and starts watching the system once.
 func (p *PowerModule) add(l *listeners[func()], fn func()) func() {
-	off := l.add(fn, false)
+	off := listen(l, fn, false)
 	p.mu.Lock()
 	start := !p.watching
 	p.watching = true

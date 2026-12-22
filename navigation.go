@@ -142,7 +142,7 @@ func (t *Tabs) SetTitle(i int, title string) {
 
 // OnSelect calls fn on the main thread when the user chooses another tab,
 // with its index.
-func (t *Tabs) OnSelect(fn func(i int)) (off func()) { return t.onSelect.add(fn, false) }
+func (t *Tabs) OnSelect(fn func(i int)) (off func()) { return listen(&t.onSelect, fn, false) }
 
 // Push shows child over w, as phones go deeper into an app: the system's
 // stack of screens, with a bar at the top holding child's title and a

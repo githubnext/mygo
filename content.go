@@ -308,9 +308,9 @@ func (h *windowHandler) SurfaceEvent(ev platform.SurfaceEvent) bool {
 	}
 	switch ev.Kind {
 	case platform.FileDragOver:
-		return h.w.onFileDrop.len() > 0
+		return h.w.onFileDrop.list.len() > 0
 	case platform.FileDrop:
-		if h.w.onFileDrop.len() == 0 {
+		if h.w.onFileDrop.list.len() == 0 {
 			return false
 		}
 		fire1(&h.w.onFileDrop, &FileDropEvent{Paths: ev.Files, X: int(ev.X), Y: int(ev.Y)})

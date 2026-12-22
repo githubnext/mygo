@@ -240,7 +240,7 @@ func chosenLocale() string {
 // is written in changed, or the user's languages changed while the app
 // follows them. It returns a function that stops the listener.
 func (a *Application) OnLocaleChanged(fn func(locale string)) (off func()) {
-	return locales.onLocaleChanged.add(fn, false)
+	return listen(&locales.onLocaleChanged, fn, false)
 }
 
 // Region returns the user's regional formats, as the system's settings
@@ -258,7 +258,7 @@ func (a *Application) Region() Region {
 // formats when they change. It returns a function that stops the
 // listener.
 func (a *Application) OnRegionChanged(fn func(Region)) (off func()) {
-	return locales.onRegionChanged.add(fn, false)
+	return listen(&locales.onRegionChanged, fn, false)
 }
 
 // The accessors of catalogs (package i18n), the app's and MyGo's own, say

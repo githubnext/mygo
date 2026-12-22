@@ -237,7 +237,7 @@ func (w *Window) eval(ctx context.Context, code string) (jsontext.Value, error) 
 			return
 		}
 		// The page of a closed window never answers.
-		off = w.onClosed.add(func() { deliver(ch, result{err: errDestroyed}) }, false)
+		off = listen(&w.onClosed, func() { deliver(ch, result{err: errDestroyed}) }, false)
 		expr := strings.TrimRight(code, " \t\r\n;")
 		n.CallAsyncFunction(fmt.Sprintf(evalExpr, expr), func(res string, err error) {
 			if err == nil {
@@ -426,7 +426,7 @@ func (w *Window) handleMessage(msg string) {
 		// backend may not tell (context_menu.go). An untrusted page's
 		// record over maxUntrustedMessage, as of a long selection, is
 		// dropped with the rest.
-		if w.onContextMenu.len() > 0 {
+		if w.onContextMenu.list.len() > 0 {
 			w.contextTarget = &contextTarget{platform.ContextMenuTarget{
 				LinkURL: m.L, LinkText: m.LT, ImageURL: m.I, MediaURL: m.M, SelectionText: m.S, Editable: m.E,
 			}, m.X, m.Y}

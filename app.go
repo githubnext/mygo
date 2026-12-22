@@ -356,7 +356,7 @@ func (a *Application) lastWindowClosed() {
 	if a.quitting {
 		return
 	}
-	if a.onWindowAllClosed.len() > 0 {
+	if a.onWindowAllClosed.list.len() > 0 {
 		fire(&a.onWindowAllClosed)
 		return
 	}
@@ -569,13 +569,13 @@ func (a *Application) ShowAboutPanel(opts AboutPanelOptions) {
 }
 
 // OnReady is called once the application has finished launching.
-func (a *Application) OnReady(fn func()) (off func()) { return a.onReady.add(fn, false) }
+func (a *Application) OnReady(fn func()) (off func()) { return listen(&a.onReady, fn, false) }
 
 // OnWindowAllClosed is called when the last window has been closed, unless
 // the application is quitting. Without listeners the application quits;
 // registering one keeps it running (the common choice on macOS).
 func (a *Application) OnWindowAllClosed(fn func()) (off func()) {
-	return a.onWindowAllClosed.add(fn, false)
+	return listen(&a.onWindowAllClosed, fn, false)
 }
 
 // OnBeforeQuit is called when a quit starts, before windows are closed.
@@ -592,14 +592,14 @@ func (a *Application) OnWindowAllClosed(fn func()) (off func()) {
 // at shutdown, and at a logout that stops the user's processes, the app
 // gets SIGTERM, which quits like Quit, cancelable.
 func (a *Application) OnBeforeQuit(fn func(e *QuitEvent)) (off func()) {
-	return a.onBeforeQuit.add(fn, false)
+	return listen(&a.onBeforeQuit, fn, false)
 }
 
 // OnWillQuit is called after all windows have been closed, right before the
 // event loop stops. e.PreventDefault cancels the quit, unless the OS ends
 // the session (e.SessionEnding; see OnBeforeQuit).
 func (a *Application) OnWillQuit(fn func(e *QuitEvent)) (off func()) {
-	return a.onWillQuit.add(fn, false)
+	return listen(&a.onWillQuit, fn, false)
 }
 
 // OnQuitCanceled is called when a quit that started was canceled: a
@@ -609,7 +609,7 @@ func (a *Application) OnWillQuit(fn func(e *QuitEvent)) (off func()) {
 // OnBeforeQuit clear it here; without this event that state would stay set
 // although the app goes on running.
 func (a *Application) OnQuitCanceled(fn func()) (off func()) {
-	return a.onQuitCanceled.add(fn, false)
+	return listen(&a.onQuitCanceled, fn, false)
 }
 
 // OnQuit is called after the event loop has stopped, and after the
@@ -617,7 +617,7 @@ func (a *Application) OnQuitCanceled(fn func()) (off func()) {
 // the session, it is called after OnBeforeQuit and OnWillQuit (see
 // OnBeforeQuit), and the process may end as soon as it returns: it is the
 // last hook, and must finish its work synchronously.
-func (a *Application) OnQuit(fn func()) (off func()) { return a.onQuit.add(fn, false) }
+func (a *Application) OnQuit(fn func()) (off func()) { return listen(&a.onQuit, fn, false) }
 
 // OnSaveState has fn give what the app needs to come back as it was, called on
 // the main thread as a phone's app goes to the background, where the system may
@@ -642,24 +642,24 @@ func (a *Application) RestoredState() []byte { return restoredState() }
 // keep too much; desktops do not report it. Native UI drops its own caches
 // after these listeners ran, and the garbage collector returns what it can.
 func (a *Application) OnMemoryWarning(fn func()) (off func()) {
-	return a.onMemoryWarning.add(fn, false)
+	return listen(&a.onMemoryWarning, fn, false)
 }
 
 // OnActivate is called when the application is re-activated, for example by
 // clicking its Dock icon (macOS). Apps usually open a window when
 // hasVisibleWindows is false.
 func (a *Application) OnActivate(fn func(hasVisibleWindows bool)) (off func()) {
-	return a.onActivate.add(fn, false)
+	return listen(&a.onActivate, fn, false)
 }
 
 // OnDidBecomeActive is called when the application becomes the active one.
 func (a *Application) OnDidBecomeActive(fn func()) (off func()) {
-	return a.onDidBecomeActive.add(fn, false)
+	return listen(&a.onDidBecomeActive, fn, false)
 }
 
 // OnDidResignActive is called when the application stops being active.
 func (a *Application) OnDidResignActive(fn func()) (off func()) {
-	return a.onDidResignActive.add(fn, false)
+	return listen(&a.onDidResignActive, fn, false)
 }
 
 // OnOpenURL is called when the application is asked to open a URL of a
@@ -669,7 +669,7 @@ func (a *Application) OnDidResignActive(fn func()) (off func()) {
 // instance of the app, use RequestSingleInstanceLock so that the first
 // instance gets the URLs of later ones.
 func (a *Application) OnOpenURL(fn func(url string)) (off func()) {
-	return a.onOpenURL.add(fn, false)
+	return listen(&a.onOpenURL, fn, false)
 }
 
 // OnOpenFile is called when a file is opened with the application: one of
@@ -680,7 +680,7 @@ func (a *Application) OnOpenURL(fn func(url string)) (off func()) {
 // On Windows and Linux, RequestSingleInstanceLock makes the first instance
 // get those of later ones.
 func (a *Application) OnOpenFile(fn func(path string)) (off func()) {
-	return a.onOpenFile.add(fn, false)
+	return listen(&a.onOpenFile, fn, false)
 }
 
 // OnNotificationClick is called with the ID of every notification of the
@@ -690,12 +690,12 @@ func (a *Application) OnOpenFile(fn func(path string)) (off func()) {
 // that one. Give notifications IDs of the app's own, such as the
 // conversation they are about, to know what to open.
 func (a *Application) OnNotificationClick(fn func(id string)) (off func()) {
-	return a.onNotificationClick.add(fn, false)
+	return listen(&a.onNotificationClick, fn, false)
 }
 
 // OnWindowCreated is called for every new window.
 func (a *Application) OnWindowCreated(fn func(w *Window)) (off func()) {
-	return a.onWindowCreated.add(fn, false)
+	return listen(&a.onWindowCreated, fn, false)
 }
 
 // ClearBrowsingData deletes what the app's pages stored in the default

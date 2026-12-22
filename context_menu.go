@@ -126,7 +126,7 @@ func (p *Page) OnContextMenu(fn func(e *ContextMenuEvent)) (off func()) {
 		contextMenus = contextMenu
 		linkContextMenus()
 	})
-	return p.w.onContextMenu.add(fn, false)
+	return listen(&p.w.onContextMenu, fn, false)
 }
 
 var (
@@ -138,10 +138,10 @@ var (
 	contextMenus func(w *Window, m *platform.ContextMenu) platform.ContextMenuResponse
 )
 
-func (h *windowHandler) HandlesContextMenu() bool { return h.w.onContextMenu.len() > 0 }
+func (h *windowHandler) HandlesContextMenu() bool { return h.w.onContextMenu.list.len() > 0 }
 
 func (h *windowHandler) ContextMenu(m *platform.ContextMenu) platform.ContextMenuResponse {
-	if h.w.onContextMenu.len() == 0 {
+	if h.w.onContextMenu.list.len() == 0 {
 		h.w.contextTarget = nil
 		return platform.ContextMenuResponse{Default: true}
 	}

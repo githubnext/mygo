@@ -1,6 +1,7 @@
 package mygo
 
 import (
+	"slices"
 	"sync"
 )
 
@@ -74,30 +75,52 @@ type FileDropEvent struct {
 // starting with "mygo:" are MyGo's own.
 const fileDropEvent = "mygo:file-drop"
 
-// listeners is a goroutine safe list of event listeners of type F.
-type listeners[F any] struct {
-	mu   sync.Mutex
-	next uint64
-	list []listener[F]
+// listeners is a goroutine safe list of event listeners of type F, which
+// listen adds to and listening returns. It has no methods, and holds them
+// without their type: a package that only mentions a Window or the App would
+// compile the methods of every type of listener they have.
+type listeners[F any] struct{ list listenerList }
+
+// listen registers fn and returns a function that removes it again.
+func listen[F any](l *listeners[F], fn F, once bool) func() { return l.list.add(fn, once) }
+
+// listening returns the current listeners, dropping once-listeners from the
+// list, so they can be called without holding the lock.
+func listening[F any](l *listeners[F]) []F {
+	all := l.list.snapshot()
+	if len(all) == 0 {
+		return nil
+	}
+	fns := make([]F, len(all))
+	for i, e := range all {
+		fns[i] = e.fn.(F)
+	}
+	return fns
 }
 
-type listener[F any] struct {
+// listenerList is a listeners without its type.
+type listenerList struct {
+	mu   sync.Mutex
+	next uint64
+	list []listener
+}
+
+type listener struct {
 	id   uint64
-	fn   F
+	fn   any
 	once bool
 }
 
-// add registers fn and returns a function that removes it again.
-func (l *listeners[F]) add(fn F, once bool) func() {
+func (l *listenerList) add(fn any, once bool) func() {
 	l.mu.Lock()
 	l.next++
 	id := l.next
-	l.list = append(l.list, listener[F]{id: id, fn: fn, once: once})
+	l.list = append(l.list, listener{id: id, fn: fn, once: once})
 	l.mu.Unlock()
 	return func() { l.remove(id) }
 }
 
-func (l *listeners[F]) remove(id uint64) {
+func (l *listenerList) remove(id uint64) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for i, e := range l.list {
@@ -108,33 +131,30 @@ func (l *listeners[F]) remove(id uint64) {
 	}
 }
 
-// snapshot returns the current listeners, dropping once-listeners from the
-// list, so they can be called without holding the lock.
-func (l *listeners[F]) snapshot() []F {
+// snapshot returns the listeners, dropping once-listeners from the list.
+// What it returns is not changed after.
+func (l *listenerList) snapshot() []listener {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if len(l.list) == 0 {
-		return nil
-	}
-	fns := make([]F, len(l.list))
-	kept := l.list[:0:0]
-	for i, e := range l.list {
-		fns[i] = e.fn
-		if !e.once {
-			kept = append(kept, e)
+	all := l.list[:len(l.list):len(l.list)]
+	if slices.ContainsFunc(all, func(e listener) bool { return e.once }) {
+		l.list = nil
+		for _, e := range all {
+			if !e.once {
+				l.list = append(l.list, e)
+			}
 		}
 	}
-	l.list = kept
-	return fns
+	return all
 }
 
-func (l *listeners[F]) len() int {
+func (l *listenerList) len() int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return len(l.list)
 }
 
-func (l *listeners[F]) clear() {
+func (l *listenerList) clear() {
 	l.mu.Lock()
 	l.list = nil
 	l.mu.Unlock()
@@ -142,14 +162,14 @@ func (l *listeners[F]) clear() {
 
 // fire calls listeners of an event without arguments.
 func fire(l *listeners[func()]) {
-	for _, fn := range l.snapshot() {
+	for _, fn := range listening(l) {
 		fn()
 	}
 }
 
 // fire1 calls listeners of an event with one argument.
 func fire1[A any](l *listeners[func(A)], a A) {
-	for _, fn := range l.snapshot() {
+	for _, fn := range listening(l) {
 		fn(a)
 	}
 }

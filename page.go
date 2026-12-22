@@ -72,7 +72,7 @@ func (p *Page) ThemeColor() (c color.NRGBA, ok bool) {
 //		}
 //	})
 func (p *Page) OnThemeColorChanged(fn func(c color.NRGBA, ok bool)) (off func()) {
-	return p.w.onThemeColorChanged.add(fn, false)
+	return listen(&p.w.onThemeColorChanged, fn, false)
 }
 
 // setThemeColor sets the page's theme color, as its bridge told it, and
@@ -86,7 +86,7 @@ func (w *Window) setThemeColor(c platform.Color, ok bool) {
 		return
 	}
 	w.themeColor, w.hasThemeColor = c, ok
-	for _, fn := range w.onThemeColorChanged.snapshot() {
+	for _, fn := range listening(&w.onThemeColorChanged) {
 		fn(nrgba(c), ok)
 	}
 }
@@ -124,7 +124,7 @@ func (p *Page) IsAudible() bool { return pageGet(p.w, platform.Window.IsAudible)
 //		tab.SetSpeakerVisible(audible)
 //	})
 func (p *Page) OnAudibleChanged(fn func(audible bool)) (off func()) {
-	return p.w.onAudibleChanged.add(fn, false)
+	return listen(&p.w.onAudibleChanged, fn, false)
 }
 
 // SetAudioMuted mutes all the page's sound, or lets it play again, as a
@@ -210,7 +210,7 @@ func (p *Page) CaptureState(kind CaptureKind) CaptureState {
 //		}
 //	})
 func (p *Page) OnCaptureStateChanged(fn func(kind CaptureKind, state CaptureState)) (off func()) {
-	return p.w.onCaptureStateChanged.add(fn, false)
+	return listen(&p.w.onCaptureStateChanged, fn, false)
 }
 
 // SetCaptureState mutes the page's capture of a kind of device

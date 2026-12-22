@@ -56,7 +56,7 @@ func (n *NetworkModule) Status() NetworkStatus {
 // OnChanged is called on the main thread when the computer's network state
 // changes, with the new state.
 func (n *NetworkModule) OnChanged(fn func(status NetworkStatus)) (off func()) {
-	off = n.onChanged.add(fn, false)
+	off = listen(&n.onChanged, fn, false)
 	n.mu.Lock()
 	start := !n.watching
 	n.watching = true

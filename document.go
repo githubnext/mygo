@@ -500,13 +500,13 @@ func (b *docBase) stateLocked() DocumentState {
 // OnStateChange is called on the main thread when the document's state
 // changes: it is edited or saved, moved, renamed, or its file changed.
 func (b *docBase) OnStateChange(fn func(DocumentState)) (off func()) {
-	return b.onState.add(fn, false)
+	return listen(&b.onState, fn, false)
 }
 
 // OnReload is called on the main thread after the document's content was
 // read from its file again: reverted, or changed by another app. Views
 // that keep a copy of the content take it again.
-func (b *docBase) OnReload(fn func()) (off func()) { return b.onReload.add(fn, false) }
+func (b *docBase) OnReload(fn func()) (off func()) { return listen(&b.onReload, fn, false) }
 
 // changed follows an edit of the content: edited is the new edited state.
 func (b *docBase) changed(edited bool) { b.changedAt(edited, 0, 0) }

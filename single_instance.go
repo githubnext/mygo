@@ -219,7 +219,7 @@ func listenSecondInstances() {
 // was started and called RequestSingleInstanceLock. Apps usually focus
 // their main window here.
 func (a *Application) OnSecondInstance(fn func(args []string, workingDir string)) (off func()) {
-	return singleInstance.handlers.add(fn, false)
+	return listen(&singleInstance.handlers, fn, false)
 }
 
 func acceptSecondInstances(ln net.Listener) {
@@ -237,7 +237,7 @@ func acceptSecondInstances(ln net.Listener) {
 			}
 			App.WhenReady(func() {
 				backend().App().WithActivationToken(msg.ActivationToken, func() {
-					for _, fn := range singleInstance.handlers.snapshot() {
+					for _, fn := range listening(&singleInstance.handlers) {
 						fn(msg.Args, msg.WorkingDir)
 					}
 					deliverArgs(msg.Args, msg.WorkingDir)
