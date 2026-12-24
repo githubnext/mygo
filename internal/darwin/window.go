@@ -106,6 +106,9 @@ type window struct {
 	// Space empty; enteringFullScreen that it is on its way in, when
 	// AppKit ignores toggleFullScreen:.
 	hideAfterFullScreen, enteringFullScreen bool
+	// Show cancels the hide, but not the exit already in flight. A
+	// second Hide must wait for the same exit even if the style changed.
+	exitingFullScreen bool
 	// onTop is what AlwaysOnTop asked for, which the window's level
 	// follows, or its parent's when higher (applyLevel). attached tells
 	// that a child window is an AppKit child window of its parent, which
@@ -1423,6 +1426,7 @@ func (w *window) dismissFlyout() {
 }
 
 func (w *window) ShowInactive() {
+	w.hideAfterFullScreen = false
 	if inputRegionShown != nil {
 		defer inputRegionShown(w)
 	}
@@ -1463,17 +1467,23 @@ func (w *window) Hide() {
 		send(w.win, "orderOut:", 0)
 		return
 	}
-	if w.IsFullScreen() {
-		// Ordered out in full screen, the window would leave its Space
-		// empty and on screen: it leaves full screen first, and orders out
-		// once out (windowDidExitFullScreen:), as hiding the app does.
-		if !w.hideAfterFullScreen && !w.enteringFullScreen {
-			send(w.win, "toggleFullScreen:", 0)
-		}
+	if w.exitingFullScreen || w.enteringFullScreen || w.IsFullScreen() {
+		// Ordering out now would leave the full-screen Space empty.
 		w.hideAfterFullScreen = true
+		w.exitForHide()
 		return
 	}
 	w.orderOutHidden()
+}
+
+// exitForHide starts at most one exit, including when a Hide during
+// entry has posted a request and another Hide gets there first.
+func (w *window) exitForHide() {
+	if w.enteringFullScreen || w.exitingFullScreen {
+		return
+	}
+	w.exitingFullScreen = true
+	send(w.win, "toggleFullScreen:", 0)
 }
 
 // orderOutHidden orders out a window that Hide hides.
@@ -2933,6 +2943,10 @@ func registerWindowClasses() {
 			method("windowDidEnterFullScreen:", func(self id, _ objc.SEL, n id) {
 				if w := b().windowFor(self); w != nil {
 					w.applyWindowButtons([2]bool{})
+					w.h.EnteredFullScreen()
+					if w.hiddenTitleBar() {
+						w.h.TitleBarChanged() // the traffic lights hid
+					}
 					w.enteringFullScreen = false
 					if w.hideAfterFullScreen {
 						// Hidden on its way in: it goes out again, once
@@ -2940,18 +2954,20 @@ func registerWindowClasses() {
 						// toggleFullScreen: until then.
 						w.b.post(func() {
 							if w.hideAfterFullScreen && !w.closed && w.IsFullScreen() {
-								send(w.win, "toggleFullScreen:", 0)
+								w.exitForHide()
 							}
 						})
 					}
-					w.h.EnteredFullScreen()
-					if w.hiddenTitleBar() {
-						w.h.TitleBarChanged() // the traffic lights hid
-					}
+				}
+			}),
+			method("windowWillExitFullScreen:", func(self id, _ objc.SEL, n id) {
+				if w := b().windowFor(self); w != nil {
+					w.exitingFullScreen = true // also exits initiated by the user
 				}
 			}),
 			method("windowDidExitFullScreen:", func(self id, _ objc.SEL, n id) {
 				if w := b().windowFor(self); w != nil {
+					w.exitingFullScreen = false
 					w.leftFullScreen()
 					w.applyWindowButtons(w.hiddenButtons)
 					w.h.LeftFullScreen()
@@ -2963,7 +2979,11 @@ func registerWindowClasses() {
 			}),
 			method("windowDidFailToExitFullScreen:", func(self id, _ objc.SEL, win id) {
 				if w := b().windowFor(self); w != nil {
-					w.hideLeftFullScreen() // still in it, but hidden all the same
+					// Keep the exit pending through the callback. A listener
+					// can change its mind about hiding, or close the window.
+					w.h.FullScreenExitFailed()
+					w.exitingFullScreen = false
+					w.hideLeftFullScreen()
 				}
 			}),
 

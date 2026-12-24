@@ -104,3 +104,30 @@ func TestWindowFullScreen(t *testing.T) {
 		t.Errorf("the listeners turned off were told of %d entries and %d leaves", entered-1, left-1)
 	}
 }
+
+// A failed exit is neither a second logical hide nor a successful exit.
+// An app can save an edit made since OnHide, or show the window again.
+func TestWindowFullScreenExitFailed(t *testing.T) {
+	w, fw := testWindow(t, WindowOptions{})
+	w.SetFullScreen(true)
+	var hides, leaves, failures int
+	draft, saved := "first", ""
+	w.OnHide(func() { hides++; saved = draft })
+	w.OnLeaveFullScreen(func() { leaves++ })
+	off := w.OnFullScreenExitFailed(func() {
+		failures++
+		if w.IsVisible() || !w.IsFullScreen() || saved != "first" {
+			t.Error("expected a hidden window still in full screen with the original save")
+		}
+		saved = draft
+		w.Show()
+	})
+	w.Hide()
+	draft = "late"
+	onMain(func() { fw.H.FullScreenExitFailed() })
+	off()
+	onMain(func() { fw.H.FullScreenExitFailed() })
+	if hides != 1 || leaves != 0 || failures != 1 || saved != draft || !w.IsVisible() {
+		t.Fatalf("hides %d, leaves %d, failures %d, saved %q, visible %v", hides, leaves, failures, saved, w.IsVisible())
+	}
+}

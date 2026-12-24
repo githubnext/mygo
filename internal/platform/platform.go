@@ -1054,6 +1054,8 @@ type WindowHandler interface {
 	Unmaximized()
 	EnteredFullScreen()
 	LeftFullScreen()
+	// FullScreenExitFailed runs before a pending Hide orders the window out.
+	FullScreenExitFailed()
 	// TitleBarChanged is called when Window.TitleBar changes, e.g. when the
 	// window enters full screen or the desktop's button layout changes.
 	TitleBarChanged()

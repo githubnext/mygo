@@ -532,6 +532,7 @@ type Window struct {
 	onRestore          listeners[func()]
 	onEnterFullScreen  listeners[func()]
 	onLeaveFullScreen  listeners[func()]
+	onExitFailed       listeners[func()]
 	onPageTitleUpdated listeners[func(*TitleEvent)]
 	onWillNavigate     listeners[func(*NavigateEvent)]
 	onDidNavigate      listeners[func(string)]
@@ -2346,7 +2347,9 @@ func (w *Window) OnBlur(fn func()) (off func()) { return listen(&w.onBlur, fn, f
 // OnShow is called when the window is shown.
 func (w *Window) OnShow(fn func()) (off func()) { return listen(&w.onShow, fn, false) }
 
-// OnHide is called when the window is hidden.
+// OnHide is called when the window is hidden. On macOS this can be
+// before the window finishes leaving full screen. See OnLeaveFullScreen
+// and OnFullScreenExitFailed.
 func (w *Window) OnHide(fn func()) (off func()) { return listen(&w.onHide, fn, false) }
 
 // OnReadyToShow is called once, when the first page is ready to be
@@ -2398,6 +2401,15 @@ func (w *Window) OnEnterFullScreen(fn func()) (off func()) {
 // OnLeaveFullScreen is called when the window left full screen.
 func (w *Window) OnLeaveFullScreen(fn func()) (off func()) {
 	return listen(&w.onLeaveFullScreen, fn, false)
+}
+
+// OnFullScreenExitFailed is called on macOS when the window fails to
+// leave full screen, including exits unrelated to Hide. If Hide is waiting
+// for the exit, IsVisible already reports false. MyGo waits for listeners
+// to return before ordering the window out. Show or ShowInactive cancels
+// the pending hide.
+func (w *Window) OnFullScreenExitFailed(fn func()) (off func()) {
+	return listen(&w.onExitFailed, fn, false)
 }
 
 // OnPageTitleUpdated is called when the page's <title> changes. Preventing
@@ -2559,6 +2571,9 @@ func (h *windowHandler) Maximized()         { h.w.stateChanged(); fire(&h.w.onMa
 func (h *windowHandler) Unmaximized()       { h.w.stateChanged(); fire(&h.w.onUnmaximize) }
 func (h *windowHandler) EnteredFullScreen() { h.w.stateChanged(); fire(&h.w.onEnterFullScreen) }
 func (h *windowHandler) LeftFullScreen()    { h.w.stateChanged(); fire(&h.w.onLeaveFullScreen) }
+
+func (h *windowHandler) FullScreenExitFailed() { fire(&h.w.onExitFailed) }
+
 func (h *windowHandler) TitleBarChanged() {
 	h.w.sendTitleBar()
 	if c := h.w.conn; c != nil && c.TitleBarChanged != nil {
