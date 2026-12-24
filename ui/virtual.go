@@ -152,6 +152,9 @@ type virtual[T any, K comparable] struct {
 	// keepOffset keeps the anchor row's index, rather than its item, as
 	// the items change (ListElement.KeepOffset).
 	keepOffset bool
+	// afterLead finds a visible item displaced by a page inserted below
+	// the leading rows, and its distance below the previous anchor.
+	afterLead func() (int, float64, bool)
 	// want is a row to show, at align (0 for as little scrolling as
 	// shows it), -1 for none.
 	want      int
@@ -947,15 +950,7 @@ func (v *virtual[T, K]) sync() {
 		v.shownH = live
 	}
 	if v.keyed && !v.keepOffset && v.n > 0 {
-		// When rows came or went at the start, the anchor is the same
-		// distance from the end. Verify the key there before looking near
-		// the old index. Sorted far away, the view stays where it was.
-		i := v.anchor + (v.n - v.anchorN)
-		if i != v.anchor && i >= 0 && i < v.n && v.keyOf(v.at(i)) == v.anchorKey {
-			v.anchor = i
-		} else if i, ok := v.find(v.anchorKey, v.anchor, false); ok {
-			v.anchor = i
-		}
+		v.syncAnchor()
 	}
 	v.anchorN = v.n
 	if v.land != nil {
@@ -984,6 +979,25 @@ func (v *virtual[T, K]) sync() {
 	}
 }
 
+func (v *virtual[T, K]) syncAnchor() {
+	if v.afterLead != nil {
+		if i, distance, ok := v.afterLead(); ok {
+			v.anchor = i
+			v.off -= distance
+			return
+		}
+	}
+	// When rows came or went at the start, the anchor is the same
+	// distance from the end. Verify the key there before looking near
+	// the old index. Sorted far away, the view stays where it was.
+	i := v.anchor + (v.n - v.anchorN)
+	if i != v.anchor && i >= 0 && i < v.n && v.keyOf(v.at(i)) == v.anchorKey {
+		v.anchor = i
+	} else if i, ok := v.find(v.anchorKey, v.anchor, false); ok {
+		v.anchor = i
+	}
+}
+
 // current returns the index of row r's item among the items as they are
 // now, which may have changed since the rows were placed, as a click comes
 // between the app's change and the next frame; false if it went.
@@ -1000,11 +1014,12 @@ func (v *virtual[T, K]) find(k K, i int, all bool) (int, bool) {
 	return findKey(v.n, func(j int) K { return v.keyOf(v.at(j)) }, k, i, all)
 }
 
+const nearKey = 1000
+
 // findKey returns the index among n of the item of key k, by keyAt,
 // looking near i first, and then among all with all.
 func findKey[K comparable](n int, keyAt func(int) K, k K, i int, all bool) (int, bool) {
-	const near = 1000
-	for d := 0; d <= near; d++ {
+	for d := 0; d <= nearKey; d++ {
 		if j := i + d; j >= 0 && j < n && keyAt(j) == k {
 			return j, true
 		}

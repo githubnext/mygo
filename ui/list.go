@@ -677,6 +677,66 @@ func (l *ListElement[T, K]) KeepOffset[V BoolValue](v V) *ListElement[T, K] {
 	return l
 }
 
+// Lead treats the first n rows as a heading for scroll anchoring. When
+// the view starts in the heading and items come in below it, the first
+// surviving visible item after the heading keeps its place if its index
+// increased, as far as the content allows. For example, use Lead(1) for
+// a history button above a chat. As with ordinary anchors, a large
+// reordering can take an item beyond the bounded key search.
+// The heading scrolls like any other row. KeepOffset takes precedence.
+// By default, or with n <= 0, the top row itself anchors the view.
+func (l *ListElement[T, K]) Lead(n int) *ListElement[T, K] {
+	v := l.v
+	v.afterLead = nil
+	if n > 0 {
+		v.afterLead = func() (int, float64, bool) { return v.pastLead(n) }
+	}
+	return l
+}
+
+// pastLead uses the rows and positions retained from the last layout.
+// Search once for all surviving keys, even if a whole page disappeared.
+func (v *virtual[T, K]) pastLead(n int) (int, float64, bool) {
+	// A wheel event can move the anchor to a kept heading before
+	// layout updates the visible range. Never search across that gap.
+	if v.anchor >= n || v.first >= n || n >= v.last || n >= v.anchorN || n >= v.n {
+		return 0, 0, false
+	}
+	head := v.rows[v.anchorKey]
+	if head == nil || head.i != v.anchor {
+		return 0, 0, false
+	}
+	// A short list may have extra space above it from Justify. Include
+	// that space when a page makes the content tall enough to scroll.
+	origin := head.at
+	if v.atEnd && v.anchor == 0 && v.off == 0 {
+		_, origin, _, _ = v.e.style(v.id).edges()
+	}
+	best, index := v.last, 0
+	var distance float64
+	check := func(i int) {
+		if r := v.rows[v.keyOf(v.at(i))]; r != nil && r.i >= n && r.i < best {
+			best, index = r.i, i
+			distance = float64(r.at - origin)
+		}
+	}
+	// A plain append or prepend takes one or two probes. For a mixed
+	// change, check near both the old and predicted visible ranges.
+	check(n)
+	delta := v.n - v.anchorN
+	if best != n && delta > 0 {
+		check(n + delta)
+	}
+	end := min(v.n, v.last+nearKey)
+	for i := n + 1; best != n && i < end; i++ {
+		check(i)
+	}
+	for i := max(end, n+delta-nearKey); best != n && i < min(v.n, v.last+delta+nearKey); i++ {
+		check(i)
+	}
+	return index, distance, index > best
+}
+
 // Keep makes the rows of the indexes rows returns, and keeps them, whether
 // they are in view or not, where they would be: a row of an element that
 // keeps state, as a video playing or a form half filled, keeps it while
